@@ -172,7 +172,8 @@ local function machine()
 	end
 
 	column(6.4 * S, 0.8 * S, P(0, 7, 0), GOLD, m, { Material = Enum.Material.Metal })
-	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.SmoothPlastic, Transparency = 0.55, CanCollide = false } -- Glass was invisible on a phone)
+	-- SmoothPlastic, because Glass was invisible on a phone
+	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.SmoothPlastic, Transparency = 0.55, CanCollide = false })
 	light(dome, rgb(255, 230, 190), 36, 0.8)
 	local balls = Instance.new("Folder")
 	balls.Name = "Balls"
