@@ -12,6 +12,9 @@ Decor.List = {
 	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 400 },
 	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 500 },
 	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 800 },
+	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
+	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
+	{ id = "GoldCase", name = "Champion Statue", about = "A golden squishy statue on the roof. Earn it!", dex = 30 },
 	{ id = "Disco", name = "Disco Ball", about = "A glittering ball hung from the roof.", robux = 49, pass = 2129693110 },
 	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
 	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
@@ -27,7 +30,7 @@ end
 
 -- true if the row should be shown in the shop
 function Decor.onSale(item)
-	return item.coins ~= nil or (item.pass or 0) > 0
+	return item.coins ~= nil or item.dex ~= nil or (item.pass or 0) > 0
 end
 
 return Decor

@@ -27,6 +27,10 @@ local StateChanged = remote("RemoteEvent", "StateChanged")
 local Toast = remote("RemoteEvent", "Toast")
 local CoinPop = remote("RemoteEvent", "CoinPop")
 local ShowDex = remote("RemoteEvent", "ShowDex")
+local StockShelf = remote("RemoteEvent", "StockShelf") -- client: I walked into my tent with new squishies
+local Emote = remote("RemoteEvent", "Emote") -- client: show this emoji over my head
+local SetBuddy = remote("RemoteEvent", "SetBuddy") -- client: this squishy follows me ("" puts it away)
+local SeenOffer = remote("RemoteEvent", "SeenOffer") -- client: the one-time pack offer was shown
 local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
 
 local world = World.build()
@@ -58,23 +62,42 @@ local function state(player, full)
 	if full then
 		s.inv = data.inv
 	end
+	s.buddy = data.buddy
+	s.offered = data.offered
 	-- every decoration this player has, as a list of ids
 	s.decor = {}
 	for _, item in Decor.List do
-		if data.decor[item.id] or (passes[player] and passes[player][item.id]) then
+		if data.decor[item.id] or (passes[player] and passes[player][item.id]) or (item.dex and s.dex >= item.dex) then
 			table.insert(s.decor, item.id)
 		end
 	end
 	return s
 end
 
+-- Your buddy is the best one you own of the squishy you picked. Everyone's client reads this
+-- attribute and builds the little follower.
+local function showBuddy(player)
+	local data = Data.get(player)
+	local best = 0
+	local row = data and data.buddy ~= "" and data.inv[data.buddy] or nil
+	if row then
+		for r = 1, #Config.Rarities do
+			if (row[r] or 0) > 0 then
+				best = r
+			end
+		end
+	end
+	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best)) or "")
+end
+
 ---------------------------------------------------------------- gift shop decorations
 
 local function owned(player)
 	local data = Data.get(player)
+	local dex = data and Squishies.dexCount(data.inv) or 0
 	local out = {}
 	for _, item in Decor.List do
-		if (data and data.decor[item.id]) or (passes[player] and passes[player][item.id]) then
+		if (data and data.decor[item.id]) or (passes[player] and passes[player][item.id]) or (item.dex and dex >= item.dex) then
 			out[item.id] = true
 		end
 	end
@@ -189,6 +212,15 @@ OpenCapsule.OnServerInvoke = function(player)
 		end
 	end
 
+	-- your very first squishy starts following you straight away
+	if data.buddy == "" then
+		data.buddy = id
+	end
+	showBuddy(player)
+	if isNew then
+		showDecor(player) -- a new Dex entry can earn the Trophy Case
+	end
+
 	if rarity == #Config.Rarities then
 		Toast:FireAllClients(player.DisplayName .. " found a Legendary " .. id .. "!", rarity)
 	end
@@ -268,12 +300,78 @@ local function stock(player)
 	end
 end
 
+-- Walking into your tent with new squishies stocks the shelf. No button to find or read.
+StockShelf.OnServerEvent:Connect(function(player)
+	local data, tent = Data.get(player), tentOf[player]
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if data and tent and hrp and data.unstocked > 0 and (hrp.Position - tent.shelf.Position).Magnitude <= 24 then
+		stock(player)
+	end
+end)
+
+---------------------------------------------------------------- emoji and buddies
+
+local EMOJI = { "❤️", "😀", "👍", "😢", "😂", "💩" }
+local lastEmote = {}
+Emote.OnServerEvent:Connect(function(player, index)
+	local now = os.clock()
+	if type(index) ~= "number" or not EMOJI[index] or (lastEmote[player] and now - lastEmote[player] < 1) then
+		return
+	end
+	lastEmote[player] = now
+	local char = player.Character
+	local head = char and char:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("Emote")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Emote"
+	gui.Size = UDim2.fromScale(3.2, 3.2)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	gui.MaxDistance = 90
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = EMOJI[index]
+	label.Parent = gui
+	gui.Parent = head
+	task.delay(3, function()
+		gui:Destroy()
+	end)
+end)
+
+SetBuddy.OnServerEvent:Connect(function(player, id)
+	local data = Data.get(player)
+	if not data or type(id) ~= "string" then
+		return
+	end
+	if id ~= "" and not (Squishies.ById[id] and data.inv[id]) then
+		return
+	end
+	data.buddy = id
+	showBuddy(player)
+	push(player)
+end)
+
+SeenOffer.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	if data then
+		data.offered = true
+	end
+end)
+
 local function giveTent(player)
 	for _, tent in world.tents do
 		if not tent.owner then
 			tent.owner = player
 			tentOf[player] = tent
-			tent.prompt.Enabled = true
 			tent.model:SetAttribute("Owner", player.UserId)
 			return tent
 		end
@@ -378,6 +476,7 @@ local function onJoin(player)
 		showShelf(tent, player, data)
 	end
 	showDecor(player)
+	showBuddy(player)
 	push(player, true)
 	task.spawn(checkPasses, player)
 end
@@ -399,6 +498,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	tentOf[player] = nil
 	passes[player] = nil
+	lastEmote[player] = nil
 	lastOpen[player] = nil
 	Data.release(player)
 end)

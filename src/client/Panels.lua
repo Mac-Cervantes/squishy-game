@@ -20,7 +20,7 @@ local function ensure(playerGui)
 	end
 	gui = Ui.new("ScreenGui", { Name = "Panels", IgnoreGuiInset = true, DisplayOrder = 20, ResetOnSpawn = false, Enabled = false }, playerGui)
 	shade = Ui.new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false }, gui)
-	window = Ui.new("Frame", { Size = UDim2.fromScale(0.86, 0.86), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.Cream }, gui)
+	window = Ui.new("Frame", { Size = UDim2.fromScale(0.86, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), BackgroundColor3 = Ui.Cream }, gui)
 	Ui.corner(window, 0.06)
 	Ui.stroke(window, Ui.Ink, 4)
 	title = Ui.new("TextLabel", { Size = UDim2.fromScale(0.7, 0.12), Position = UDim2.fromScale(0.04, 0.025), TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, window)
@@ -63,11 +63,11 @@ local function open(playerGui, name, heading)
 	title.Text = heading
 	gui.Enabled = true
 	Audio.play("whoosh")
-	Ui.popIn(window, UDim2.fromScale(0.86, 0.86), 0.25)
+	Ui.popIn(window, UDim2.fromScale(0.86, 0.8), 0.25) -- sits low enough to clear Roblox's own top-left buttons
 end
 
 -- inv[id][rarity] = how many. Squishies you have not found yet show as dark shadows.
-function Panels.showDex(playerGui, state)
+function Panels.showDex(playerGui, state, onPick)
 	local inv = state.inv or {}
 	open(playerGui, "dex", "Squishy-dex   " .. tostring(state.dex) .. " of " .. tostring(state.total))
 	local columns = gui.AbsoluteSize.X >= gui.AbsoluteSize.Y and 6 or 3
@@ -102,6 +102,19 @@ function Panels.showDex(playerGui, state)
 		obj.model.Parent = view
 		table.insert(built, obj)
 		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
+		-- tap one you own to make it your buddy; your buddy has a gold frame and a heart
+		if best > 0 then
+			if state.buddy == sq.id then
+				Ui.stroke(cell, Ui.Gold, 6)
+				Ui.new("TextLabel", { Name = "BuddyMark", Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.72, 0.02), Text = "💛" }, cell)
+			end
+			if onPick then
+				local tap = Ui.new("TextButton", { Name = "Pick", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, cell)
+				tap.MouseButton1Click:Connect(function()
+					onPick(sq.id)
+				end)
+			end
+		end
 		-- five stars: how good your best one is. All dark until you find it.
 		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) })
 	end
@@ -173,6 +186,8 @@ function Panels.showShop(playerGui, state, onBuy)
 			local text, colour
 			if has[item.id] then
 				text, colour = "Owned", Color3.fromRGB(150, 160, 175)
+			elseif item.dex then
+				text, colour = "Dex " .. tostring(math.min(state.dex or 0, item.dex)) .. "/" .. tostring(item.dex), Color3.fromRGB(120, 150, 255)
 			elseif item.coins then
 				text, colour = tostring(item.coins) .. " Coins", (state.coins or 0) >= item.coins and Color3.fromRGB(90, 200, 120) or Color3.fromRGB(150, 160, 175)
 			else
@@ -187,6 +202,18 @@ function Panels.showShop(playerGui, state, onBuy)
 			end
 		end
 	end
+end
+
+-- The one-time offer of the Starter Decor Pack. No timer, no pressure: X closes it for good.
+function Panels.showOffer(playerGui, item, onBuy)
+	open(playerGui, "offer", item.name)
+	local about = Ui.new("TextLabel", { Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.05), Text = "🎈  " .. item.about .. "  🎈", TextColor3 = Ui.Ink }, body)
+	about.TextWrapped = true
+	Ui.new("TextLabel", { Size = UDim2.fromScale(0.9, 0.12), Position = UDim2.fromScale(0.05, 0.38), Text = "A decoration for your tent. You can also find it in the Gift Shop.", TextColor3 = Color3.fromRGB(110, 100, 130) }, body)
+	local buy = Ui.button(tostring(item.robux) .. " Robux", Ui.Pink, body, { Name = "Buy", Size = UDim2.fromScale(0.5, 0.3), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56) })
+	buy.MouseButton1Click:Connect(function()
+		onBuy(item)
+	end)
 end
 
 function Panels.current()

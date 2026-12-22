@@ -19,6 +19,8 @@ local function fresh()
 		shelf = {}, -- list of { id, rarity }
 		unstocked = 0, -- squishies got since the shelf was last stocked
 		tut = 0, -- 0 opening capsules, 1 go stock your shelf, 2 done
+		buddy = "", -- the squishy that follows you around ("" = none)
+		offered = false, -- true once the one-time Starter Decor Pack offer has been shown
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end

@@ -57,6 +57,12 @@ local function makePlayer(id, name)
 	hrp._props.Name = "HumanoidRootPart"
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 	hrp.Parent = char
+	local head = new("Part")
+	head._props.Name = "Head"
+	head.Parent = char
+	local hum = new("Humanoid")
+	hum._props.Name = "Humanoid"
+	hum.Parent = char
 	char.Parent = workspace
 	p._props.Character = char
 	local gui = new("PlayerGui")
@@ -164,16 +170,15 @@ local done = button(card, "Go to my shop") or button(card, "Done")
 done.MouseButton1Click:Fire()
 pump(1)
 check(opening.Enabled == false, "the opening closes")
-local guide = find(workspace, function(d) return d.ClassName == "BillboardGui" and d.Enabled and d:FindFirstChildOfClass("TextLabel") and string.find(textOf(d:FindFirstChildOfClass("TextLabel")), "shelf") ~= nil end)
-check(guide ~= nil, "the guide arrow now points at the shelf")
+local guide = find(workspace, function(d) return d.ClassName == "BillboardGui" and d.Enabled and d:FindFirstChildOfClass("TextLabel") and string.find(textOf(d:FindFirstChildOfClass("TextLabel")), "shop") ~= nil end)
+check(guide ~= nil, "the guide arrow now points at your shop")
 
 print("== stocking the shelf")
 local shelf = tent:FindFirstChild("Shelf")
 hrp._props.CFrame = CFrame.new(shelf.Position + Vector3.new(0, 0, 0))
-pump(0.5)
+pump(1)
 local prompt = shelf:FindFirstChildOfClass("ProximityPrompt")
-check(prompt.Enabled == true, "the shelf prompt is on for the owner")
-prompt.Triggered:Fire(me)
+check(prompt.Enabled == false, "no button to press: walking into your tent stocks the shelf")
 pump(0.5)
 local filled = 0
 for _, d in tent:GetDescendants() do
@@ -272,9 +277,10 @@ end
 print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
 check(worst <= 29, "never more than 29 capsules in a row without a Rare or better")
 check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] >= counts[5], "rarer squishies come up less often")
-pump(1)
-prompt.Triggered:Fire(me)
+hrp._props.CFrame = CFrame.new(shelf.Position)
 pump(3)
+hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+pump(1)
 if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
 
 data.coins = 1000
@@ -313,6 +319,70 @@ clicker.MouseClick:Fire(me)
 check(find(tent, function(d) return d._props.Name == "Bit" end) ~= nil, "squishing a shelf squishy throws out its rarity burst")
 pump(2)
 check(find(tent, function(d) return d._props.Name == "Bit" end) == nil, "the burst cleans itself up")
+
+print("== buddy, emoji, earned decorations, the one-time offer")
+local R = ReplicatedStorage.Remotes
+local buddyKey = me:GetAttribute("Buddy")
+check(type(buddyKey) == "string" and buddyKey ~= "" and data.buddy ~= "", "your first squishy became your buddy (" .. tostring(buddyKey) .. ")")
+pump(0.5)
+local buddyModel = find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "Buddy" end)
+check(buddyModel ~= nil, "the buddy is built and follows you")
+if buddyModel then
+	local bp = buddyModel:GetPivot().Position
+	check((Vector3.new(bp.X, 0, bp.Z) - Vector3.new(hrp._props.CFrame.Position.X, 0, hrp._props.CFrame.Position.Z)).Magnitude < 12, "the buddy stays close to you")
+end
+local hudGui = gui:FindFirstChild("Hud")
+local emojiButton = find(hudGui, function(d) return d._props.Name == "EmojiButton" end)
+check(emojiButton ~= nil and emojiButton._props.Visible == true, "the emoji button is showing")
+emojiButton.MouseButton1Click:Fire()
+local face = find(hudGui, function(d) return d._props.Name == "Face6" end)
+check(find(hudGui, function(d) return d._props.Name == "EmojiRow" end)._props.Visible == true and face ~= nil, "tapping it opens six faces")
+NOW += 2
+face.MouseButton1Click:Fire()
+pump(0.2)
+local head = me.Character:FindFirstChild("Head")
+check(head and head:FindFirstChild("Emote") ~= nil, "tapping a face shows it over your head")
+pump(4)
+check(head and head:FindFirstChild("Emote") == nil, "and it goes away after a few seconds")
+R.Emote.OnServerEvent:Fire(me, 99)
+R.Emote.OnServerEvent:Fire(me, "x")
+check(head:FindFirstChild("Emote") == nil, "nonsense emoji requests are ignored")
+-- pick another buddy from the Dex
+button(hudGui, "^Dex").MouseButton1Click:Fire()
+pump(1)
+local pick = find(panels, function(d) return d._props.Name == "Pick" end)
+check(panels.Enabled and pick ~= nil and find(panels, function(d) return d._props.Name == "BuddyMark" end) ~= nil, "the Dex marks your buddy and lets you tap one you own")
+pick.MouseButton1Click:Fire()
+pump(1)
+check(panels.Enabled == false, "picking a buddy closes the Dex")
+R.SetBuddy.OnServerEvent:Fire(me, "NotASquishy")
+R.SetBuddy.OnServerEvent:Fire(me, 5)
+check(data.buddy == "" or data.inv[data.buddy] ~= nil, "you can only have a buddy you own")
+-- Trophy Case at 10 different squishies
+local had = state().dex
+check((had >= 10) == (table.find(state().decor, "Case") ~= nil), "the Trophy Case is earned at 10 in the Dex, not before (Dex " .. had .. ")")
+check(table.find(state().decor, "GoldCase") == nil or had >= 30, "the Champion Statue needs 30")
+-- the one-time offer
+check(data.offered == false, "no offer before the player has played a while")
+data.coins = 1000
+NOW += 2
+hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+pump(1)
+local oOpening, oCard = openOne("capsule before the offer")
+button(oCard, "Done").MouseButton1Click:Fire()
+pump(3)
+local offerBuy = panels.Enabled and find(panels, function(d) return d._props.Name == "Buy" end)
+check(offerBuy and textOf(offerBuy) == "99 Robux" and data.offered == true, "after 5 capsules the Starter Decor Pack is offered once, with its Robux price")
+GUISHOT("10-offer", gui)
+if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
+pump(1)
+data.coins = 1000
+NOW += 2
+oOpening, oCard = openOne("capsule after the offer")
+button(oCard, "Done").MouseButton1Click:Fire()
+pump(3)
+check(panels.Enabled == false, "the offer never comes back")
+pump(1)
 
 print("== the gift shop")
 local BuyDecor = ReplicatedStorage.Remotes:FindFirstChild("BuyDecor")

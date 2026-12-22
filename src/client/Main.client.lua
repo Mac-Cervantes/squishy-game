@@ -20,13 +20,18 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local OpenCapsule = Remotes:WaitForChild("OpenCapsule")
 local GetState = Remotes:WaitForChild("GetState")
 local BuyDecor = Remotes:WaitForChild("BuyDecor")
+local StockShelf = Remotes:WaitForChild("StockShelf")
+local Emote = Remotes:WaitForChild("Emote")
+local SetBuddy = Remotes:WaitForChild("SetBuddy")
+local SeenOffer = Remotes:WaitForChild("SeenOffer")
+local Decor = require(Shared.Decor)
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local carnival = workspace:WaitForChild("Carnival")
 local machine = carnival:WaitForChild("CapsuleMachine")
 local machineBase = machine:WaitForChild("Base")
 
-local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {} }
+local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {} }
 local opening = false -- true from pressing the button until the reveal is closed
 
 ---------------------------------------------------------------- screen buttons
@@ -42,6 +47,22 @@ Ui.stroke(coinDot, Color3.fromRGB(200, 130, 20), 2)
 local coinText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.68, 0.7), Position = UDim2.fromScale(0.27, 0.15), Text = "0", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }, coinPill)
 
 local dexButton = Ui.button("Dex", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.13, 0.1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.42), Visible = false })
+
+-- emoji bar: one tap opens six faces, one more tap shows it over your head for everyone
+local EMOJI = { "❤️", "😀", "👍", "😢", "😂", "💩" }
+local emojiButton = Ui.button("😀", Color3.fromRGB(255, 205, 70), hud, { Name = "EmojiButton", Size = UDim2.fromScale(0.1, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.56), Visible = false })
+local emojiRow = Ui.new("Frame", { Name = "EmojiRow", Size = UDim2.fromScale(0.66, 0.11), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.085, 0.56), BackgroundColor3 = Ui.Ink, Visible = false }, hud)
+Ui.corner(emojiRow, 0.4)
+for i, face in EMOJI do
+	local b = Ui.new("TextButton", { Name = "Face" .. tostring(i), Size = UDim2.fromScale(1 / 6, 1), Position = UDim2.fromScale((i - 1) / 6, 0), BackgroundTransparency = 1, Text = face, TextColor3 = Color3.new(1, 1, 1) }, emojiRow)
+	b.MouseButton1Click:Connect(function()
+		emojiRow.Visible = false
+		Emote:FireServer(i)
+	end)
+end
+emojiButton.MouseButton1Click:Connect(function()
+	emojiRow.Visible = not emojiRow.Visible
+end)
 
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
@@ -78,6 +99,10 @@ local function refresh()
 	coinText.Text = commas(state.coins)
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
 	dexButton.Visible = state.tut >= 2 and not opening
+	emojiButton.Visible = state.opened >= 1 and not opening
+	if not emojiButton.Visible then
+		emojiRow.Visible = false
+	end
 	local show = nearMachine and not opening and not Panels.isOpen()
 	-- The "Stock shelf" prompt shows only on your own shop, and only while you have something new
 	-- to put out. Left on all the time it covered the shelf (Mac, 2026-12-22).
@@ -85,12 +110,12 @@ local function refresh()
 		local t = carnival:FindFirstChild("Tent" .. tostring(i))
 		local p = t and t:FindFirstChild("ProximityPrompt", true)
 		if p then
-			p.Enabled = i == state.tent and state.unstocked > 0 and not opening
+			p.Enabled = false -- walking into your tent stocks the shelf now, so no button is needed
 		end
 	end
 	action.Visible = show
 	oddsButton.Visible = show and state.free == 0
-	pityText.Visible = show and state.free == 0
+	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
 	if state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
 		action.BackgroundColor3 = Ui.Pink
@@ -98,7 +123,7 @@ local function refresh()
 		action.Text = "Open capsule: " .. tostring(Config.BasicPrice) .. " Coins"
 		action.BackgroundColor3 = Ui.Pink
 	else
-		action.Text = "Need " .. tostring(Config.BasicPrice) .. " Coins"
+		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) -- how close the next capsule is
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
@@ -216,6 +241,7 @@ local function machineShow(capColour)
 	chaseSpeed = 4
 end
 
+local maybeOffer
 local function openCapsule()
 	if opening or Panels.isOpen() then
 		return
@@ -262,6 +288,7 @@ local function openCapsule()
 	setControls(true)
 	opening = false
 	refresh()
+	maybeOffer()
 end
 
 action.MouseButton1Click:Connect(openCapsule)
@@ -305,11 +332,44 @@ carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPr
 	end
 end)
 
+local function pickBuddy(id)
+	local putAway = state.buddy == id
+	SetBuddy:FireServer(putAway and "" or id)
+	Audio.squeak(Squishies.ById[id])
+	toast(putAway and (id .. " takes a rest.") or (id .. " is your buddy!"))
+	Panels.close()
+	refresh()
+end
+local function showDex()
+	Panels.showDex(playerGui, state, pickBuddy)
+end
 dexButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
-	Panels.showDex(playerGui, state)
+	showDex()
 	refresh()
 end)
+
+-- The Starter Decor Pack is offered once, after a few capsules, and never again.
+function maybeOffer()
+	local item = Decor.ById.Starter
+	if state.offered or state.tut < 2 or state.opened < 5 or (item.pass or 0) == 0 or table.find(state.decor or {}, "Starter") then
+		return
+	end
+	state.offered = true
+	SeenOffer:FireServer()
+	task.delay(1.5, function()
+		if opening or Panels.isOpen() then
+			return
+		end
+		Audio.play("chime")
+		Panels.showOffer(playerGui, item, function()
+			pcall(function()
+				MarketplaceService:PromptGamePassPurchase(player, item.pass)
+			end)
+		end)
+		refresh()
+	end)
+end
 
 ---------------------------------------------------------------- squishies on shelves
 
@@ -425,10 +485,77 @@ local function guideTarget()
 	local tent = myTent()
 	if state.tut == 1 and tent and tent:FindFirstChild("Shelf") then
 		local p = tent.Shelf.Position
-		return p + Vector3.new(0, 7, 0), "Stock your shelf!", Vector3.new(p.X, 1, p.Z)
+		return p + Vector3.new(0, 7, 0), "Go to your shop!", Vector3.new(p.X, 1, p.Z)
+	end
+	-- while the loop is still new: show the way back to the machine once you can afford a capsule
+	if state.tut >= 2 and state.opened < 8 and state.coins >= Config.BasicPrice and not nearMachine then
+		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), "Open a capsule!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
 	end
 	return nil
 end
+
+---------------------------------------------------------------- buddies
+
+-- Every player's buddy squishy hops along behind them. The server sets the "Buddy" attribute
+-- ("id|rarity"); each client builds and moves the little models itself.
+local BUDDY_SCALE = 0.5
+local buddies = {} -- [player] = { obj, key, pos, face }
+local function stepBuddy(who, dt, now)
+	local key = who:GetAttribute("Buddy")
+	local rec = buddies[who]
+	if rec and rec.key ~= key then
+		Builder.destroy(rec.obj)
+		buddies[who] = nil
+		rec = nil
+	end
+	local char = who.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if type(key) ~= "string" or key == "" or not root or not hum then
+		if rec then
+			Builder.destroy(rec.obj)
+			buddies[who] = nil
+		end
+		return
+	end
+	local feet = root.Position.Y - (hum.HipHeight + root.Size.Y / 2)
+	local want = (root.CFrame * CFrame.new(2.6, 0, 3.4)).Position
+	want = Vector3.new(want.X, feet, want.Z)
+	if not rec then
+		local id, rarity = string.match(key, "^(.-)|(%d)$")
+		if not id or not Builder.has(id) then
+			return
+		end
+		rec = { obj = Builder.build(id, tonumber(rarity)), key = key, pos = want, face = root.CFrame.LookVector }
+		rec.obj.model.Name = "Buddy"
+		rec.obj.model.Parent = workspace
+		buddies[who] = rec
+	end
+	local gap = want - rec.pos
+	local flat = Vector3.new(gap.X, 0, gap.Z)
+	local moving = flat.Magnitude > 0.6
+	if flat.Magnitude > 60 then
+		rec.pos = want -- teleported or respawned
+	else
+		rec.pos += gap * math.min(1, dt * 5)
+	end
+	if moving then
+		rec.face = rec.face:Lerp(flat.Unit, math.min(1, dt * 8))
+	end
+	local hop = moving and math.abs(math.sin(now * 9)) * 0.9 or 0
+	local squash = moving and (1 + math.sin(now * 18) * 0.12) or (1 + math.sin(now * 2.2) * 0.03)
+	local wide = 1 / math.sqrt(squash)
+	local at = CFrame.lookAt(rec.pos + Vector3.new(0, hop, 0), rec.pos + Vector3.new(0, hop, 0) + Vector3.new(rec.face.X, 0, rec.face.Z))
+	-- squishy faces look toward +Z, so turn it round to look where it is going
+	Builder.place(rec.obj, at * CFrame.Angles(0, math.pi, 0), BUDDY_SCALE, Vector3.new(wide, squash, wide))
+end
+Players.PlayerRemoving:Connect(function(who)
+	if buddies[who] then
+		Builder.destroy(buddies[who].obj)
+		buddies[who] = nil
+	end
+end)
+local lastStock = 0
 
 ---------------------------------------------------------------- every frame
 
@@ -443,6 +570,10 @@ local clock = 0
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	clock += dt
+
+	for _, who in Players:GetPlayers() do
+		stepBuddy(who, dt, clock)
+	end
 
 	-- squishies settle and bounce on their shelves
 	for slot, rec in shelf do
@@ -514,6 +645,13 @@ RunService.RenderStepped:Connect(function(dt)
 		if turnWheel then
 			turnWheel(wheelHome * CFrame.Angles(clock * 0.06, 0, 0))
 		end
+		-- walking into your tent with new squishies puts them on the shelf
+		local mine = myTent()
+		local shelfPart = mine and mine:FindFirstChild("Shelf")
+		if hrp and shelfPart and state.unstocked > 0 and not opening and (hrp.Position - shelfPart.Position).Magnitude <= 16 and os.clock() - lastStock > 1.5 then
+			lastStock = os.clock()
+			StockShelf:FireServer()
+		end
 		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2
 		if near ~= nearMachine then
 			nearMachine = near
@@ -572,7 +710,7 @@ Remotes:WaitForChild("ShowDex").OnClientEvent:Connect(function()
 		task.wait(0.2)
 	end
 	Audio.play("chime")
-	Panels.showDex(playerGui, state)
+	showDex()
 	refresh()
 end)
 

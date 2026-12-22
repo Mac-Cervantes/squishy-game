@@ -179,6 +179,33 @@ function build.VIP(f, cf)
 	end
 end
 
+function build.Case(f, cf)
+	local at = cf * CFrame.new(-8.2, 0.4, 3.6)
+	block(f, Vector3.new(2.2, 1.6, 2.2), at * CFrame.new(0, 0.8, 0), rgb(120, 85, 55), Enum.Material.Wood)
+	local glass = block(f, Vector3.new(2, 2.4, 2), at * CFrame.new(0, 2.8, 0), rgb(200, 235, 255))
+	glass.Transparency = 0.65
+	column(f, 0.5, 0.3, at * CFrame.new(0, 1.75, 0), GOLD, Enum.Material.Metal)
+	column(f, 0.2, 0.5, at * CFrame.new(0, 2.1, 0), GOLD, Enum.Material.Metal)
+	ball(f, 1.1, at * CFrame.new(0, 2.8, 0), GOLD, Enum.Material.Metal)
+	block(f, Vector3.new(2.3, 0.2, 2.3), at * CFrame.new(0, 4.1, 0), rgb(120, 85, 55), Enum.Material.Wood)
+end
+
+function build.GoldCase(f, cf)
+	-- a golden squishy statue on the roof's front edge, for everyone to see
+	local at = cf * CFrame.new(0, 13.6, -9.4)
+	column(f, 2.4, 0.5, at * CFrame.new(0, 0.25, 0), GOLD, Enum.Material.Metal)
+	ball(f, 2.6, at * CFrame.new(0, 1.7, 0), GOLD, Enum.Material.Metal)
+	ball(f, 1.7, at * CFrame.new(0, 3.4, 0), GOLD, Enum.Material.Metal)
+	for _, sx in { -1, 1 } do
+		ball(f, 0.7, at * CFrame.new(sx * 0.6, 4.4, 0), GOLD, Enum.Material.Metal)
+		ball(f, 0.28, at * CFrame.new(sx * 0.35, 3.55, -0.75), rgb(40, 30, 50))
+	end
+	local star = at * CFrame.new(0, 5.6, 0)
+	for i = 0, 1 do
+		block(f, Vector3.new(1, 1, 0.3), star * CFrame.Angles(0, 0, i * math.pi / 4), rgb(255, 225, 110), Enum.Material.Neon)
+	end
+end
+
 -- owned = { [id] = true }. Rebuilds the tent's decorations from scratch.
 function TentDecor.show(tent, owned)
 	local old = tent.model:FindFirstChild("Decor")

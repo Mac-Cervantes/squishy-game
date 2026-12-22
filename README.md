@@ -72,3 +72,14 @@ parts and layout numbers, not Roblox screenshots: no Roblox lighting, no text on
 
 The models come from `tools/samples.html`, the scene that drew the pictures Mac approved. Add a builder
 there, run `node tools/gen-parts.js`, and add a line to `src/shared/Squishies.lua`.
+
+## Added after the opening (2026-12-22)
+
+- Gift Shop booth behind the machine: tent decorations for Coins, five Robux game passes (ids in `src/shared/Decor.lua`), and two earned ones (Trophy Case at 10 in the Dex, Champion Statue at 30). Decorations are for show only.
+- Five-star rarity banner (`Ui.stars`) and a squish burst per rarity (`Ui.burst`), because young players cannot read rarity names.
+- Capsule colour shows the set (`Config.SetColours`).
+- Walking into your tent stocks the shelf (no button). The capsule button shows Coins so far out of 100.
+- Buddy: your first squishy follows you; tap one in the Dex to change it.
+- Emoji bar: six faces shown over your head.
+- One-time Starter Decor Pack offer after 5 capsules.
+- Mac's rules: nothing may make capsules easier to get, no new Coin sources without asking, new squishies need a picture approved first.
