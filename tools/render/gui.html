@@ -69,9 +69,15 @@ function draw(n, x, y, w, h, parentEl) {
   if (n.c === 'ViewportFrame') { viewports.push({ n, el, w, h }); return el; }
   const list = one(n, 'UIListLayout'), grid = one(n, 'UIGridLayout');
   const children = (n.k || []).filter(k => !k.c.startsWith('UI') && k.Visible !== false);
-  if (list) {
+  if (list && list.FillDirection === 'Horizontal') {
     const sorted = [...children].sort((a, b) => (a.LayoutOrder || 0) - (b.LayoutOrder || 0));
-    const gap = inner.h * list.Padding[0] + list.Padding[1];
+    const sizes = sorted.map(k => ({ w: inner.w * k.Size[0] + k.Size[1], h: inner.h * k.Size[2] + k.Size[3] }));
+    const total = sizes.reduce((a, s) => a + s.w, 0);
+    let cx = inner.x + (inner.w - total) / 2;
+    sorted.forEach((k, i) => { draw(k, cx, inner.y + (inner.h - sizes[i].h) / 2, sizes[i].w, sizes[i].h, el); cx += sizes[i].w; });
+  } else if (list) {
+    const sorted = [...children].sort((a, b) => (a.LayoutOrder || 0) - (b.LayoutOrder || 0));
+    const lp = list.Padding || [0, 0]; const gap = inner.h * lp[0] + lp[1];
     const sizes = sorted.map(k => ({ w: inner.w * k.Size[0] + k.Size[1], h: inner.h * k.Size[2] + k.Size[3] }));
     const total = sizes.reduce((a, s) => a + s.h, 0) + gap * (sorted.length - 1);
     let cy = inner.y + (list.VerticalAlignment === 'Center' ? (inner.h - total) / 2 : 0);

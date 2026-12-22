@@ -174,31 +174,33 @@ local function fillCard(info, opts)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0.015, 0)
+	list.Padding = UDim.new(0.012, 0)
 	list.Parent = card
 
-	local stamp = line(card, info.isNew and "NEW!" or ("You have " .. tostring(info.count)), 1, 0.11, info.isNew and Ui.Pink or Ui.Ink)
+	local stamp = line(card, info.isNew and "NEW!" or ("You have " .. tostring(info.count)), 1, 0.1, info.isNew and Ui.Pink or Ui.Ink)
 	if info.isNew then
 		stamp.Rotation = -6
 		Ui.textStroke(stamp, Color3.new(1, 1, 1), 3)
 	end
-	local name = line(card, info.id, 2, 0.17, rar.color)
+	local name = line(card, info.id, 2, 0.14, rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
+	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) })
 	local chip = line(card, rar.name .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
 	chip.BackgroundTransparency = 0
 	chip.BackgroundColor3 = rar.color
-	chip.Size = UDim2.fromScale(0.9, 0.09)
+	chip.Size = UDim2.fromScale(0.9, 0.075)
+	chip.LayoutOrder = 4
 	Ui.corner(chip, 0.5)
 	Ui.stroke(chip, Ui.Ink, 3)
 	Ui.pad(chip, 0.12)
-	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 4, 0.065)
-	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 5, 0.065)
-	line(card, "Odds 1:" .. tostring(info.oneIn), 6, 0.065)
+	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
+	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
+	line(card, "Odds 1:" .. tostring(info.oneIn), 7, 0.055)
 	if info.state.free > 0 then
-		line(card, tostring(info.state.free) .. " more FREE " .. (info.state.free == 1 and "capsule!" or "capsules!"), 7, 0.08, Ui.Pink)
+		line(card, tostring(info.state.free) .. " more FREE " .. (info.state.free == 1 and "capsule!" or "capsules!"), 8, 0.07, Ui.Pink)
 	end
 
-	local row = Ui.new("Frame", { LayoutOrder = 8, Size = UDim2.fromScale(1, 0.17), BackgroundTransparency = 1 }, card)
+	local row = Ui.new("Frame", { LayoutOrder = 9, Size = UDim2.fromScale(1, 0.16), BackgroundTransparency = 1 }, card)
 	local again
 	if opts.againText then
 		again = Ui.button(opts.againText, Ui.Pink, row, { Size = UDim2.fromScale(0.6, 1) })
@@ -335,6 +337,10 @@ function Opening.play(playerGui, info, opts)
 		if phase == "reveal" and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
 			pressed = true
 			Audio.squeak(sq, 0.85)
+			Ui.burst(viewport, info.rarity)
+			if info.rarity == 5 then
+				Audio.play("zap")
+			end
 		end
 	end)
 	local releaseConn = viewport.InputEnded:Connect(function(input)

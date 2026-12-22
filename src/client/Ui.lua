@@ -91,6 +91,63 @@ function Ui.button(text, colour, parent, props)
 	return b
 end
 
+-- A banner of five stars that shows rarity without any reading (Mac: "kids can't read"). All five
+-- are always drawn; the lit ones spread out from the middle: 1 star is the middle one alone.
+local STAR_ORDER = { 3, 2, 4, 1, 5 }
+function Ui.stars(parent, rarity, props)
+	local row = Ui.new("Frame", { BackgroundTransparency = 1, Name = "Stars" }, parent)
+	for k, v in props or {} do
+		row[k] = v
+	end
+	row:SetAttribute("Lit", rarity)
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	local lit = {}
+	for i = 1, math.clamp(rarity, 0, 5) do
+		lit[STAR_ORDER[i]] = true
+	end
+	for pos = 1, 5 do
+		local star = Ui.new("TextLabel", {
+			LayoutOrder = pos, Size = UDim2.fromScale(0.19, 1), Text = "★",
+			TextColor3 = lit[pos] and Ui.Gold or Color3.fromRGB(120, 110, 140), TextTransparency = lit[pos] and 0 or 0.6,
+		}, row)
+		if lit[pos] then
+			Ui.textStroke(star, Ui.Ink, 2)
+		end
+	end
+	return row
+end
+
+-- What flies out when you squish a squishy: different for every rarity.
+Ui.Burst = {
+	{ count = 4, bits = { "💨" } },
+	{ count = 6, bits = { "🍃" } },
+	{ count = 8, bits = { "✨" } },
+	{ count = 10, bits = { "💜", "⭐" } },
+	{ count = 14, bits = { "⚡", "🌈", "⚡" } },
+}
+-- layer: any GuiObject or BillboardGui; the bits fly out from its middle and fade.
+function Ui.burst(layer, rarity, size)
+	local kind = Ui.Burst[math.clamp(rarity, 1, #Ui.Burst)]
+	size = size or 0.16
+	for i = 1, kind.count do
+		local a = (i + math.random()) / kind.count * math.pi * 2
+		local reach = 0.3 + math.random() * 0.16
+		local bit = Ui.new("TextLabel", {
+			Name = "Bit", Text = kind.bits[(i - 1) % #kind.bits + 1], Size = UDim2.fromScale(size, size), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = math.random(-30, 30), ZIndex = 5,
+		}, layer)
+		Ui.tween(bit, 0.55, { Position = UDim2.fromScale(0.5 + math.cos(a) * reach, 0.5 + math.sin(a) * reach), TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(0.6, function()
+			bit:Destroy()
+		end)
+	end
+end
+
 -- pops a thing up from small, with a bounce
 function Ui.popIn(o, size, seconds)
 	o.Size = UDim2.fromScale(0, 0)

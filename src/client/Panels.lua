@@ -102,17 +102,8 @@ function Panels.showDex(playerGui, state)
 		obj.model.Parent = view
 		table.insert(built, obj)
 		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
-		-- one dot per rarity, lit when you own it
-		for r = 1, #Config.Rarities do
-			local dot = Ui.new("Frame", {
-				Size = UDim2.fromScale(0.12, 0.12), SizeConstraint = Enum.SizeConstraint.RelativeXX, AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5 + (r - 3) * 0.16, 0.91),
-				BackgroundColor3 = (row[r] or 0) > 0 and Config.Rarities[r].color or Color3.fromRGB(120, 110, 140),
-				BackgroundTransparency = (row[r] or 0) > 0 and 0 or 0.6,
-			}, cell)
-			Ui.corner(dot, 0.5)
-			Ui.stroke(dot, Ui.Ink, 2)
-		end
+		-- five stars: how good your best one is. All dark until you find it.
+		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) })
 	end
 end
 
@@ -137,6 +128,8 @@ function Panels.showOdds(playerGui, state)
 	end
 	for _, o in Squishies.basicOdds() do
 		local l = row(string.format("%s   %s%%", o.name, tostring(o.chance)), Color3.new(1, 1, 1), 1.1)
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		Ui.stars(l, o.rarity, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) })
 		l.BackgroundTransparency = 0
 		l.BackgroundColor3 = Config.Rarities[o.rarity].color
 		Ui.corner(l, 0.3)

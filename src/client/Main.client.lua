@@ -333,11 +333,34 @@ local function fillSlot(slot)
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 40
 	click.Parent = obj.root
+	-- stars above it, seen only from close by
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "StarTag"
+	tag.Size = UDim2.fromScale(2.6, 0.6)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, obj.height * SHELF_SCALE * (obj.baseScale or 1) + 0.5, 0)
+	tag.MaxDistance = 30
+	tag.LightInfluence = 0
+	tag.Adornee = obj.root
+	tag.Parent = obj.root
+	Ui.stars(tag, rarity, { Size = UDim2.fromScale(1, 1) })
 	click.MouseClick:Connect(function()
-		-- squish!
+		-- squish! with a burst that shows the rarity
 		rec.vel = -9
 		rec.moving = true
 		Audio.squeak(Squishies.ById[id])
+		local puff = Instance.new("BillboardGui")
+		puff.Name = "Burst"
+		puff.Size = UDim2.fromScale(7, 7)
+		puff.LightInfluence = 0
+		puff.Adornee = obj.root
+		puff.Parent = obj.root
+		Ui.burst(puff, rarity, 0.2)
+		if rarity == 5 then
+			Audio.play("zap")
+		end
+		task.delay(0.7, function()
+			puff:Destroy()
+		end)
 	end)
 	shelf[slot] = rec
 	if slot:GetAttribute("Owner") == player.UserId then

@@ -300,6 +300,20 @@ task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 check(r and r.error ~= nil, "two capsules in the same instant: the second is refused")
 
+print("== stars")
+local starTag = find(tent, function(d) return d._props.Name == "StarTag" end)
+check(starTag ~= nil and #find(starTag, function(d) return d._props.Name == "Stars" end):GetChildren() == 6, "each shelf squishy has a banner of five stars")
+local lit = 0
+for _, d in find(starTag, function(d) return d._props.Name == "Stars" end):GetChildren() do
+	if d.ClassName == "TextLabel" and d._props.TextTransparency == 0 then lit += 1 end
+end
+check(lit == find(starTag, function(d) return d._props.Name == "Stars" end):GetAttribute("Lit") and lit >= 1, "as many stars are lit as the rarity (" .. lit .. ")")
+local clicker = find(tent, function(d) return d.ClassName == "ClickDetector" end)
+clicker.MouseClick:Fire(me)
+check(find(tent, function(d) return d._props.Name == "Bit" end) ~= nil, "squishing a shelf squishy throws out its rarity burst")
+pump(2)
+check(find(tent, function(d) return d._props.Name == "Bit" end) == nil, "the burst cleans itself up")
+
 print("== the gift shop")
 local BuyDecor = ReplicatedStorage.Remotes:FindFirstChild("BuyDecor")
 local Market = game:GetService("MarketplaceService")
@@ -334,7 +348,7 @@ local Decor
 for m, rec in modules do if m._props.Name == "Decor" then Decor = rec.value end end
 Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.VIP.pass, true)
 pump(1)
-check(tent:FindFirstChild("Decor"):FindFirstChild("VIP") ~= nil and string.find(textOf(find(tent, function(d) return d.ClassName == "TextLabel" end)), "VIP") ~= nil, "buying the VIP Tent pass builds it and marks the sign")
+check(tent:FindFirstChild("Decor"):FindFirstChild("VIP") ~= nil and string.find(textOf(find(tent, function(d) return d.ClassName == "TextLabel" and string.find(d._props.Text, "Shop") ~= nil end)), "VIP") ~= nil, "buying the VIP Tent pass builds it and marks the sign")
 for _, item in Decor.List do data.decor[item.id] = true end
 Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Disco.pass, true)
 pump(1)

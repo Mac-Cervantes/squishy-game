@@ -712,7 +712,7 @@ end
 -- Prints the interface as it stands as one line of JSON, for tools/render to draw.
 local GUI_PROPS = { "Name", "Size", "Position", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "Visible", "Rotation", "Text", "TextColor3",
 	"TextXAlignment", "TextWrapped", "LayoutOrder", "SizeConstraint", "Enabled", "DisplayOrder", "IgnoreGuiInset", "CornerRadius", "Color", "Thickness", "ApplyStrokeMode",
-	"AspectRatio", "AspectType", "DominantAxis", "Padding", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop",
+	"AspectRatio", "AspectType", "DominantAxis", "Padding", "HorizontalAlignment", "VerticalAlignment", "FillDirection", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop",
 	"Transparency", "FieldOfView", "ZIndex", "MaxTextSize" }
 local function jstr(s)
 	return '"' .. string.gsub(string.gsub(string.gsub(s, "\\", "\\\\"), '"', '\\"'), "\n", "\\n") .. '"'
