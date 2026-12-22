@@ -3,7 +3,10 @@
 -- "APMOfficial" and "ProSoundEffects". Nobody has listened to them yet: they were picked by name and
 -- length, so swap any that sound wrong.
 --
---   music     1842071889       Whimsical Carousel (a)                      APMOfficial  135 s
+--   music1    9040596849       Carousel (album "Fairground - Zoo")         APMOfficial  151 s
+--   music2    1838895004       Funfair (album "Barrel Organ")              APMOfficial  144 s
+--   music3    1838796580       Carnival (album "Carrousel")                APMOfficial  118 s
+--   (the first pick, 1842071889 Whimsical Carousel, sounded like a fantasy adventure game: Mac, 2026-12-22)
 --   coin      9117246569       Pay Phone Dropping Quarters Into Coin Slot 5 ProSoundEffects
 --   crank     9118047781       Ratchet Wrench Gear Winding 3               ProSoundEffects
 --   rattle    9117268552       Pebbles Movement 3                          ProSoundEffects
@@ -28,7 +31,9 @@ local SoundService = game:GetService("SoundService")
 local Audio = {}
 
 local IDS = {
-	music = 1842071889,
+	music1 = 9040596849,
+	music2 = 1838895004,
+	music3 = 1838796580,
 	coin = 9117246569,
 	crank = 9118047781,
 	rattle = 9117268552,
@@ -53,7 +58,7 @@ local IDS = {
 	squeak4 = 9118742154,
 	squeak5 = 9119536579,
 }
-local VOLUME = { music = 0.22, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
+local VOLUME = { music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
 
 local folder = Instance.new("Folder")
 folder.Name = "SquishyAudio"
@@ -103,12 +108,22 @@ function Audio.squeak(info, pitchScale)
 	Audio.play("squeak" .. tostring(info and info.squeak or 1), (info and info.pitch or 1) * (pitchScale or 1))
 end
 
+-- Three fairground tunes, one after another, round and round.
 function Audio.startMusic()
-	local s = get("music")
-	s.Looped = true
-	pcall(function()
-		s:Play()
-	end)
+	local order = { "music1", "music2", "music3" }
+	local i = 0
+	local function nextTrack()
+		i = i % #order + 1
+		local s = get(order[i])
+		pcall(function()
+			s.TimePosition = 0
+			s:Play()
+		end)
+	end
+	for _, name in order do
+		get(name).Ended:Connect(nextTrack)
+	end
+	nextTrack()
 end
 
 -- Load the opening's sounds ahead of time so the first capsule is not silent.

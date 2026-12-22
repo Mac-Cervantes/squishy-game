@@ -92,15 +92,16 @@ end
 local function lighting()
 	Lighting.ClockTime = 0
 	Lighting.GeographicLatitude = 20
-	Lighting.Brightness = 1.6
-	Lighting.Ambient = rgb(120, 118, 160)
-	Lighting.OutdoorAmbient = rgb(96, 100, 150)
+	-- Kept dim on purpose. The first version was so bright that the plaza glared pure white on a phone.
+	Lighting.Brightness = 0.8
+	Lighting.Ambient = rgb(72, 72, 104)
+	Lighting.OutdoorAmbient = rgb(58, 62, 96)
 	Lighting.ColorShift_Top = rgb(140, 150, 255)
 	Lighting.GlobalShadows = false
 	Lighting.FogColor = rgb(24, 22, 60)
 	Lighting.FogStart = 220
 	Lighting.FogEnd = 900
-	Lighting.ExposureCompensation = 0.25
+	Lighting.ExposureCompensation = -0.15
 	for _, c in Lighting:GetChildren() do
 		if c:IsA("Sky") or c:IsA("PostEffect") or c:IsA("Atmosphere") then
 			c:Destroy()
@@ -110,18 +111,14 @@ local function lighting()
 	sky.StarCount = 3000
 	sky.CelestialBodiesShown = true
 	sky.Parent = Lighting
-	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.7
-	bloom.Size = 30
-	bloom.Threshold = 1.1
-	bloom.Parent = Lighting
+	-- no bloom: it turned every lit surface into a white smear
 end
 
 local function ground()
 	block(Vector3.new(700, 4, 700), CFrame.new(0, -2.2, 0), rgb(38, 92, 74), nil, { Material = Enum.Material.Grass, Name = "Grass" })
-	column(132, 0.4, CFrame.new(0, -0.2, 0), rgb(150, 112, 92), nil, { Name = "Midway", Material = Enum.Material.Sand })
-	column(64, 0.4, CFrame.new(0, -0.1, 0), rgb(232, 196, 150), nil, { Name = "Plaza" })
-	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(250, 120, 140), nil, { Name = "MachineRug" })
+	column(132, 0.4, CFrame.new(0, -0.2, 0), rgb(112, 88, 84), nil, { Name = "Midway" })
+	column(64, 0.4, CFrame.new(0, -0.1, 0), rgb(168, 132, 110), nil, { Name = "Plaza" })
+	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(196, 84, 108), nil, { Name = "MachineRug" })
 	-- you cannot walk off into the dark
 	for i = 0, 3 do
 		local a = i * math.pi / 2
@@ -176,7 +173,7 @@ local function machine()
 
 	column(6.4 * S, 0.8 * S, P(0, 7, 0), GOLD, m, { Material = Enum.Material.Metal })
 	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.Glass, Transparency = 0.7, CanCollide = false })
-	light(dome, rgb(255, 230, 190), 60, 2.4)
+	light(dome, rgb(255, 230, 190), 36, 0.8)
 	local balls = Instance.new("Folder")
 	balls.Name = "Balls"
 	balls.Parent = m
@@ -224,7 +221,7 @@ local function lightPoles()
 		local at = CFrame.new(math.sin(a) * 34, 0, math.cos(a) * 34)
 		column(0.8, 14, at * CFrame.new(0, 7, 0), rgb(250, 240, 225), nil, { Name = "Pole" })
 		local lamp = ball(1.8, at * CFrame.new(0, 14.6, 0), rgb(255, 236, 190), nil, { Material = Enum.Material.Neon, Name = "Lamp" })
-		light(lamp, rgb(255, 226, 180), 44, 1.5)
+		light(lamp, rgb(255, 226, 180), 30, 0.45)
 		-- a bunch of balloons
 		for j = 1, 3 do
 			ball(1.7, at * CFrame.new((j - 2) * 1.1, 11.2 + (j % 2) * 0.9, 0.5), BULBS[(i + j) % #BULBS + 1], nil, { CanCollide = false, Name = "Balloon" })
@@ -279,7 +276,7 @@ local function tent(i)
 		block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m)
 	end
 	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
-	light(lamp, rgb(255, 228, 190), 26, 1.6)
+	light(lamp, rgb(255, 228, 190), 22, 0.6)
 	for j = 0, 8 do
 		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3, -7.6), i + j, m, 0.6)
 	end

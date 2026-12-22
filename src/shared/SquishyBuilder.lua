@@ -147,7 +147,7 @@ function Builder.build(id, rarity, opts)
 			local light = Instance.new("PointLight")
 			light.Color = rarColour
 			light.Range = rarity == 5 and 12 or 8
-			light.Brightness = 1.2
+			light.Brightness = 0.5
 			light.Parent = root
 		end
 	end
