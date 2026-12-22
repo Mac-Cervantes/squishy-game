@@ -318,7 +318,8 @@ local function tent(i)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Stock shelf"
 	prompt.ObjectText = "Your shop"
-	prompt.MaxActivationDistance = 16
+	prompt.MaxActivationDistance = 12
+	prompt.UIOffset = Vector2.new(0, 110) -- below the shelf, not over the squishies
 	prompt.RequiresLineOfSight = false
 	prompt.HoldDuration = 0
 	prompt.Enabled = false

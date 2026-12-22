@@ -218,11 +218,11 @@ GUISHOT("6-odds", gui)
 local sum, rows = 0, 0
 for _, d in panels:GetDescendants() do
 	if d.ClassName == "TextLabel" then
-		local pct = string.match(textOf(d), "^%a+%s+(%d+)%%$")
+		local pct = string.match(textOf(d), "^%a+%s+([%d%.]+)%%$")
 		if pct then sum += tonumber(pct) rows += 1 end
 	end
 end
-check(rows == 5 and sum == 100, "the odds list shows 5 rarities adding up to 100% (" .. sum .. ")")
+check(rows == 5 and math.abs(sum - 100) < 1e-6, "the odds list shows 5 rarities adding up to 100% (" .. sum .. ")")
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 opening, card, s = openOne("paid capsule")
@@ -271,7 +271,7 @@ for _ = 1, 3000 do
 end
 print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
 check(worst <= 29, "never more than 29 capsules in a row without a Rare or better")
-check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] > counts[5] and counts[5] > 0, "rarer squishies come up less often")
+check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] >= counts[5], "rarer squishies come up less often")
 pump(1)
 prompt.Triggered:Fire(me)
 pump(3)

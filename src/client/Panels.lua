@@ -136,13 +136,13 @@ function Panels.showOdds(playerGui, state)
 		table.insert(names, sq.id)
 	end
 	for _, o in Squishies.basicOdds() do
-		local l = row(string.format("%s   %d%%", o.name, o.chance), Color3.new(1, 1, 1), 1.1)
+		local l = row(string.format("%s   %s%%", o.name, tostring(o.chance)), Color3.new(1, 1, 1), 1.1)
 		l.BackgroundTransparency = 0
 		l.BackgroundColor3 = Config.Rarities[o.rarity].color
 		Ui.corner(l, 0.3)
 		Ui.stroke(l, Ui.Ink, 2)
 		Ui.pad(l, 0.12)
-		row(string.format("Each of the %d squishies below: %.3f%%", #names, o.each), nil, 0.8)
+		row(string.format("Each of the %d squishies below: %.4f%%", #names, o.each), nil, 0.8)
 	end
 	row("The squishies: " .. table.concat(names, ", ") .. ". Every one comes in all 5 rarities.", nil, 3.4)
 	local pityName = Config.Rarities[Config.PityRarity].name

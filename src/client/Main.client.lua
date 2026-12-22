@@ -77,6 +77,15 @@ local function refresh()
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
 	dexButton.Visible = state.tut >= 2 and not opening
 	local show = nearMachine and not opening and not Panels.isOpen()
+	-- The "Stock shelf" prompt shows only on your own shop, and only while you have something new
+	-- to put out. Left on all the time it covered the shelf (Mac, 2026-12-22).
+	for i = 1, Config.TentCount do
+		local t = carnival:FindFirstChild("Tent" .. tostring(i))
+		local p = t and t:FindFirstChild("ProximityPrompt", true)
+		if p then
+			p.Enabled = i == state.tent and state.unstocked > 0 and not opening
+		end
+	end
 	action.Visible = show
 	oddsButton.Visible = show and state.free == 0
 	pityText.Visible = show and state.free == 0
