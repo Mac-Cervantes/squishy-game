@@ -31,7 +31,7 @@ local opening = false -- true from pressing the button until the reveal is close
 
 local hud = Ui.new("ScreenGui", { Name = "Hud", ResetOnSpawn = false, DisplayOrder = 5 }, playerGui)
 
-local coinPill = Ui.new("Frame", { Size = UDim2.fromScale(0.2, 0.085), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.015), BackgroundColor3 = Ui.Ink }, hud)
+local coinPill = Ui.new("Frame", { Size = UDim2.fromScale(0.2, 0.085), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.015), BackgroundColor3 = Ui.Ink }, hud) -- top right, so it never covers the machine
 Ui.corner(coinPill, 0.5)
 Ui.stroke(coinPill, Ui.Gold, 3)
 local coinDot = Ui.new("Frame", { Size = UDim2.fromScale(0.7, 0.7), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5), BackgroundColor3 = Ui.Gold }, coinPill)

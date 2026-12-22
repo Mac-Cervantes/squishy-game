@@ -172,7 +172,7 @@ local function machine()
 	end
 
 	column(6.4 * S, 0.8 * S, P(0, 7, 0), GOLD, m, { Material = Enum.Material.Metal })
-	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.Glass, Transparency = 0.7, CanCollide = false })
+	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.SmoothPlastic, Transparency = 0.55, CanCollide = false } -- Glass was invisible on a phone)
 	light(dome, rgb(255, 230, 190), 36, 0.8)
 	local balls = Instance.new("Folder")
 	balls.Name = "Balls"
@@ -222,10 +222,7 @@ local function lightPoles()
 		column(0.8, 14, at * CFrame.new(0, 7, 0), rgb(250, 240, 225), nil, { Name = "Pole" })
 		local lamp = ball(1.8, at * CFrame.new(0, 14.6, 0), rgb(255, 236, 190), nil, { Material = Enum.Material.Neon, Name = "Lamp" })
 		light(lamp, rgb(255, 226, 180), 30, 0.45)
-		-- a bunch of balloons
-		for j = 1, 3 do
-			ball(1.7, at * CFrame.new((j - 2) * 1.1, 11.2 + (j % 2) * 0.9, 0.5), BULBS[(i + j) % #BULBS + 1], nil, { CanCollide = false, Name = "Balloon" })
-		end
+		-- (no balloons on the poles: from the plaza they hid the shop signs)
 		tops[i] = (at * CFrame.new(0, 14, 0)).Position
 	end
 	-- strings of bulbs sagging between the poles, and across the plaza to the machine
