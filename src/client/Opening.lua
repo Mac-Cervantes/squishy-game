@@ -193,7 +193,7 @@ local function fillCard(info, opts)
 	Ui.pad(chip, 0.12)
 	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 4, 0.065)
 	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 5, 0.065)
-	line(card, "A 1 in " .. tostring(info.oneIn) .. " pull!", 6, 0.065)
+	line(card, "Odds 1:" .. tostring(info.oneIn), 6, 0.065)
 	if info.state.free > 0 then
 		line(card, tostring(info.state.free) .. " more FREE " .. (info.state.free == 1 and "capsule!" or "capsules!"), 7, 0.08, Ui.Pink)
 	end
