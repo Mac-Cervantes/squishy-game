@@ -19,6 +19,8 @@ local playerGui = player:WaitForChild("PlayerGui")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local OpenCapsule = Remotes:WaitForChild("OpenCapsule")
 local GetState = Remotes:WaitForChild("GetState")
+local BuyDecor = Remotes:WaitForChild("BuyDecor")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local carnival = workspace:WaitForChild("Carnival")
 local machine = carnival:WaitForChild("CapsuleMachine")
@@ -268,6 +270,41 @@ oddsButton.MouseButton1Click:Connect(function()
 	Panels.showOdds(playerGui, state)
 	refresh()
 end)
+---------------------------------------------------------------- the gift shop
+
+local showShop
+function showShop()
+	Panels.showShop(playerGui, state, function(item)
+		Audio.play("click")
+		if item.coins then
+			local ok, result = pcall(function()
+				return BuyDecor:InvokeServer(item.id)
+			end)
+			if ok and type(result) == "table" and result.ok then
+				Audio.play("register")
+				setState(result.state)
+				toast(item.name .. " is in your tent!")
+				showShop() -- draw the list again so the row reads Owned
+			elseif ok and type(result) == "table" and result.error then
+				toast(result.error)
+			else
+				toast("Something went wrong. Try again!")
+			end
+		elseif (item.pass or 0) > 0 then
+			-- Roblox shows its own buy window; the server puts the decoration up when it is paid for
+			pcall(function()
+				MarketplaceService:PromptGamePassPurchase(player, item.pass)
+			end)
+		end
+	end)
+	refresh()
+end
+carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPrompt").Triggered:Connect(function()
+	if not opening and not Panels.isOpen() then
+		showShop()
+	end
+end)
+
 dexButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
 	Panels.showDex(playerGui, state)

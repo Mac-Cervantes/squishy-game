@@ -300,6 +300,50 @@ task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 check(r and r.error ~= nil, "two capsules in the same instant: the second is refused")
 
+print("== the gift shop")
+local BuyDecor = ReplicatedStorage.Remotes:FindFirstChild("BuyDecor")
+local Market = game:GetService("MarketplaceService")
+local giftShop = carnival:FindFirstChild("GiftShop")
+local shopPrompt = giftShop and find(giftShop, function(d) return d.ClassName == "ProximityPrompt" end)
+check(BuyDecor ~= nil and shopPrompt ~= nil, "the gift shop is built, with its prompt")
+shopPrompt.Triggered:Fire(me)
+pump(1)
+check(panels.Enabled and find(panels, function(d) return d._props.Name == "Item_Rug" end) ~= nil, "the gift shop window lists the decorations")
+local vipRow = find(panels, function(d) return d._props.Name == "Item_VIP" end)
+check(vipRow ~= nil and textOf(vipRow:FindFirstChild("Buy")) == "149 Robux", "Robux decorations show their Robux price")
+GUISHOT("9-giftshop", gui)
+data.coins = 1000
+local capsBefore = data.opened
+local rugRow = find(panels, function(d) return d._props.Name == "Item_Rug" end)
+rugRow:FindFirstChild("Buy").MouseButton1Click:Fire()
+pump(1)
+check(data.coins == 700 and data.decor.Rug == true, "buying the Cozy Rug costs exactly 300 Coins")
+check(tent:FindFirstChild("Decor") and tent:FindFirstChild("Decor"):FindFirstChild("Rug") and #tent:FindFirstChild("Decor"):FindFirstChild("Rug"):GetChildren() > 0, "the rug is built in your tent")
+local again
+task.spawn(function() again = BuyDecor.OnServerInvoke(me, "Rug") end)
+check(again and again.error ~= nil and data.coins == 700, "you cannot buy the same decoration twice")
+data.coins = 10
+task.spawn(function() again = BuyDecor.OnServerInvoke(me, "Lamp") end)
+check(again and again.error ~= nil and data.coins == 10 and not data.decor.Lamp, "not enough Coins, no decoration")
+task.spawn(function() again = BuyDecor.OnServerInvoke(me, "VIP") end)
+check(again and again.error ~= nil, "Robux decorations cannot be had for Coins")
+task.spawn(function() again = BuyDecor.OnServerInvoke(me, { 1 }) end)
+check(again and again.error ~= nil, "a nonsense request is refused")
+-- every decoration builds, and a game pass purchase puts its decoration up
+local Decor
+for m, rec in modules do if m._props.Name == "Decor" then Decor = rec.value end end
+Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.VIP.pass, true)
+pump(1)
+check(tent:FindFirstChild("Decor"):FindFirstChild("VIP") ~= nil and string.find(textOf(find(tent, function(d) return d.ClassName == "TextLabel" end)), "VIP") ~= nil, "buying the VIP Tent pass builds it and marks the sign")
+for _, item in Decor.List do data.decor[item.id] = true end
+Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Disco.pass, true)
+pump(1)
+check(#tent:FindFirstChild("Decor"):GetChildren() == #Decor.List, "all " .. #Decor.List .. " decorations build without error")
+for _, item in Decor.List do if item.id ~= "Rug" then data.decor[item.id] = nil end end
+check(data.opened == capsBefore and data.free == 0, "nothing in the gift shop gives capsules")
+if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
+data.coins = 1000
+
 print("== a second player, then leaving and coming back")
 local other = makePlayer(202, "Friend")
 pump(1)
@@ -322,6 +366,9 @@ check(back.coins == savedCoins and back.dex == savedDex and back.free == 0, "com
 pump(70, 5)
 check(SAVES >= 3, "autosave runs")
 
+-- for the picture only: put every decoration up in the first player's tent
+for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end -- (changes the ids only inside this test)
+pump(1)
 print("== scene for the preview picture")
 DUMP(workspace)
 

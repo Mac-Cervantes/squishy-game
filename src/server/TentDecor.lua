@@ -1,0 +1,206 @@
+-- Builds a player's Gift Shop decorations inside their tent. Everything here is for show only.
+-- cf is the tent's centre on the ground; -Z is the open front, +Z the back wall with the shelf.
+local TentDecor = {}
+
+local rgb = Color3.fromRGB
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
+local CREAM, GOLD, RED = rgb(255, 244, 224), rgb(255, 200, 70), rgb(225, 60, 80)
+local BRIGHT = { rgb(255, 92, 110), rgb(255, 205, 70), rgb(110, 225, 130), rgb(100, 190, 255), rgb(205, 130, 255), rgb(255, 150, 60) }
+
+local function part(parent, props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in props do
+		p[k] = v
+	end
+	p.Parent = parent
+	return p
+end
+local function block(parent, size, cf, colour, material)
+	return part(parent, { Size = size, CFrame = cf, Color = colour, Material = material or Enum.Material.SmoothPlastic })
+end
+local function column(parent, d, h, cf, colour, material)
+	return part(parent, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, d, d), CFrame = cf * UPRIGHT, Color = colour, Material = material or Enum.Material.SmoothPlastic })
+end
+local function ball(parent, d, cf, colour, material)
+	return part(parent, { Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), CFrame = cf, Color = colour, Material = material or Enum.Material.SmoothPlastic })
+end
+local function glow(p, colour, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color = colour
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Parent = p
+end
+local function words(target, face, text, colour)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = target
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = colour
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Parent = gui
+end
+
+local build = {}
+
+function build.Plant(f, cf)
+	local at = cf * CFrame.new(-8, 0.4, -5.6)
+	column(f, 1.8, 1.6, at * CFrame.new(0, 0.8, 0), rgb(200, 110, 70))
+	column(f, 2.1, 0.3, at * CFrame.new(0, 1.6, 0), rgb(220, 130, 85))
+	column(f, 0.3, 2, at * CFrame.new(0, 2.6, 0), rgb(120, 85, 55))
+	for i, o in { { 0, 4.2, 0, 2.2 }, { -0.9, 3.6, 0.3, 1.7 }, { 0.9, 3.7, -0.2, 1.7 }, { 0.1, 3.5, -0.9, 1.5 } } do
+		ball(f, o[4], at * CFrame.new(o[1], o[2], o[3]), i % 2 == 0 and rgb(80, 185, 100) or rgb(100, 205, 115))
+	end
+end
+
+function build.Rug(f, cf)
+	local at = cf * CFrame.new(0, 0.43, -1.6)
+	column(f, 10, 0.08, at, rgb(240, 110, 160))
+	column(f, 7.6, 0.1, at, CREAM)
+	column(f, 5.2, 0.12, at, rgb(120, 190, 255))
+	column(f, 2.4, 0.14, at, rgb(255, 205, 70))
+end
+
+function build.Balloons(f, cf)
+	local at = cf * CFrame.new(8.2, 0.4, -5.8)
+	for i, o in { { 0, 7.6, 0 }, { -0.9, 6.6, 0.3 }, { 0.8, 6.4, -0.3 } } do
+		ball(f, 1.7, at * CFrame.new(o[1], o[2], o[3]), BRIGHT[(i * 2 - 1) % #BRIGHT + 1])
+	end
+	column(f, 0.12, 5.6, at * CFrame.new(0, 2.8, 0), CREAM)
+	column(f, 0.9, 0.5, at * CFrame.new(0, 0.25, 0), rgb(120, 85, 55))
+end
+
+function build.Banner(f, cf)
+	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2, -7.7), CREAM)
+	for i = 0, 10 do
+		block(f, Vector3.new(1.05, 1.05, 0.1), cf * CFrame.new(-8.5 + i * 1.7, 8.55, -7.7) * CFrame.Angles(0, 0, math.pi / 4), BRIGHT[i % #BRIGHT + 1])
+	end
+end
+
+function build.Lights(f, cf)
+	for _, sx in { -1, 1 } do
+		block(f, Vector3.new(0.1, 0.1, 13), cf * CFrame.new(sx * 9.45, 8.9, 0.4), rgb(60, 45, 70))
+		for i = 0, 7 do
+			ball(f, 0.55, cf * CFrame.new(sx * 9.4, 8.6, -5.6 + i * 1.7), BRIGHT[(i + (sx > 0 and 3 or 0)) % #BRIGHT + 1], Enum.Material.Neon)
+		end
+	end
+end
+
+function build.Lamp(f, cf)
+	local at = cf * CFrame.new(-8.3, 0.4, 1.2)
+	column(f, 1.6, 0.4, at * CFrame.new(0, 0.2, 0), GOLD)
+	column(f, 1.2, 2.4, at * CFrame.new(0, 1.6, 0), RED)
+	column(f, 1.5, 0.25, at * CFrame.new(0, 2.9, 0), GOLD)
+	local globe = ball(f, 2.2, at * CFrame.new(0, 4.0, 0), rgb(255, 240, 200), Enum.Material.Neon)
+	globe.Transparency = 0.25
+	glow(globe, rgb(255, 225, 170), 12, 0.5)
+	for i, o in { { -0.4, 3.6, 0.3 }, { 0.4, 3.7, -0.2 }, { 0, 3.5, 0.5 }, { 0.1, 4.0, 0.1 } } do
+		ball(f, 0.6, at * CFrame.new(o[1], o[2], o[3]), BRIGHT[i])
+	end
+	column(f, 1, 0.3, at * CFrame.new(0, 5.2, 0), RED)
+end
+
+function build.Disco(f, cf)
+	local at = cf * CFrame.new(0, 7.6, -3)
+	column(f, 0.1, 2.2, at * CFrame.new(0, 2.1, 0), rgb(200, 200, 210))
+	local b = ball(f, 2.2, at, rgb(215, 220, 235), Enum.Material.Metal)
+	b.Reflectance = 0.35
+	b.Name = "DiscoBall"
+	glow(b, rgb(205, 130, 255), 14, 0.5)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		ball(f, 0.32, at * CFrame.new(math.cos(a) * 1.08, (i % 2) * 0.5 - 0.25, math.sin(a) * 1.08), BRIGHT[i % #BRIGHT + 1], Enum.Material.Neon)
+	end
+end
+
+function build.Neon(f, cf)
+	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, 9.0, 6.85), rgb(40, 30, 60))
+	words(board, Enum.NormalId.Front, "SQUISHY!", rgb(255, 120, 200))
+	for _, sx in { -1, 1 } do
+		ball(f, 0.7, cf * CFrame.new(sx * 4.5, 9.0, 6.8), rgb(120, 220, 255), Enum.Material.Neon)
+	end
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 9.95, 6.8), rgb(255, 120, 200), Enum.Material.Neon)
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 8.05, 6.8), rgb(255, 120, 200), Enum.Material.Neon)
+end
+
+function build.Trophy(f, cf)
+	local at = cf * CFrame.new(8.3, 0.4, 1.4)
+	column(f, 2, 0.4, at * CFrame.new(0, 0.2, 0), GOLD, Enum.Material.Metal)
+	column(f, 1.2, 2.4, at * CFrame.new(0, 1.6, 0), GOLD, Enum.Material.Metal)
+	column(f, 1.8, 0.3, at * CFrame.new(0, 2.95, 0), GOLD, Enum.Material.Metal)
+	local star = at * CFrame.new(0, 4.3, 0)
+	for i = 0, 1 do
+		block(f, Vector3.new(1.5, 1.5, 0.35), star * CFrame.Angles(0, 0, i * math.pi / 4), rgb(255, 225, 110), Enum.Material.Neon)
+	end
+end
+
+function build.Starter(f, cf)
+	-- a balloon arch over the way in, and a welcome mat
+	for i = 0, 20 do
+		local t = i / 20 * math.pi
+		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * 8.6, -8.7), BRIGHT[i % #BRIGHT + 1])
+	end
+	local mat = block(f, Vector3.new(5, 0.1, 2.4), cf * CFrame.new(0, 0.45, -5.9), rgb(120, 80, 60))
+	words(mat, Enum.NormalId.Top, "WELCOME", rgb(255, 232, 150))
+end
+
+function build.VIP(f, cf)
+	block(f, Vector3.new(4.4, 0.1, 9), cf * CFrame.new(0, 0.08, -11.6), RED) -- red carpet out the front
+	for _, sx in { -1, 1 } do
+		for _, z in { -8.6, -15 } do
+			column(f, 0.35, 2.6, cf * CFrame.new(sx * 2.7, 1.3, z), GOLD, Enum.Material.Metal)
+			ball(f, 0.6, cf * CFrame.new(sx * 2.7, 2.75, z), GOLD, Enum.Material.Metal)
+		end
+		block(f, Vector3.new(0.18, 0.18, 6.4), cf * CFrame.new(sx * 2.7, 2.2, -11.8), RED)
+		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6, -6.9), GOLD, Enum.Material.Metal)
+	end
+	-- crown on the roof
+	local top = cf * CFrame.new(0, 18.6, 0)
+	column(f, 2.6, 0.9, top, GOLD, Enum.Material.Metal)
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2
+		ball(f, 0.7, top * CFrame.new(math.cos(a) * 1.15, 0.85, math.sin(a) * 1.15), i % 2 == 0 and RED or rgb(120, 190, 255), Enum.Material.Neon)
+	end
+end
+
+-- owned = { [id] = true }. Rebuilds the tent's decorations from scratch.
+function TentDecor.show(tent, owned)
+	local old = tent.model:FindFirstChild("Decor")
+	if old then
+		old:Destroy()
+	end
+	if not owned then
+		return
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Decor"
+	for id in owned do
+		if build[id] then
+			local g = Instance.new("Folder")
+			g.Name = id
+			g.Parent = f
+			build[id](g, tent.cf)
+		end
+	end
+	f.Parent = tent.model
+end
+
+TentDecor.kinds = build
+
+return TentDecor

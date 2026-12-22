@@ -1,0 +1,33 @@
+-- The Gift Shop catalogue: decorations for your tent. They are for show only: nothing here earns
+-- Coins or gives capsules (Mac's rule, 2026-12-22). Coin items are bought with Coins. Robux items are
+-- game passes, so they are bought once and kept for good.
+-- pass = the game pass id on experience 5066113888 (0 = not on sale yet, the row is hidden).
+-- The five passes were made on 2026-12-22; their icons are in art/pass-icons.
+local Decor = {}
+
+Decor.List = {
+	{ id = "Plant", name = "Potted Palm", about = "A leafy friend by the door.", coins = 250 },
+	{ id = "Rug", name = "Cozy Rug", about = "A big soft rug for the floor.", coins = 300 },
+	{ id = "Balloons", name = "Balloon Bunch", about = "Three balloons tied to a post.", coins = 350 },
+	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 400 },
+	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 500 },
+	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 800 },
+	{ id = "Disco", name = "Disco Ball", about = "A glittering ball hung from the roof.", robux = 49, pass = 2129693110 },
+	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
+	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
+	{ id = "Starter", name = "Starter Decor Pack", about = "A balloon arch over the door and a welcome mat.", robux = 99, pass = 2129995380 },
+	{ id = "VIP", name = "VIP Tent", about = "Red carpet, golden ropes, a crown on the roof and a VIP sign.", robux = 149, pass = 2128716882 },
+}
+
+Decor.ById = {}
+for i, item in Decor.List do
+	item.index = i
+	Decor.ById[item.id] = item
+end
+
+-- true if the row should be shown in the shop
+function Decor.onSale(item)
+	return item.coins ~= nil or (item.pass or 0) > 0
+end
+
+return Decor

@@ -411,6 +411,69 @@ local function bigTop()
 	end
 end
 
+-- The Gift Shop: one booth for the whole carnival, behind the capsule machine. It sells tent
+-- decorations. The client opens the shop window when you use the prompt at the counter.
+local function giftShop()
+	local m = Instance.new("Model")
+	m.Name = "GiftShop"
+	m.Parent = root
+	local cf = CFrame.new(0, 0, -41) * CFrame.Angles(0, math.pi, 0) -- its -Z (the open front) faces the plaza
+	local PINK, TEAL, WOOD = rgb(240, 110, 170), rgb(60, 195, 200), rgb(150, 100, 70)
+	block(Vector3.new(18, 0.4, 11), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
+	for j = 0, 8 do
+		block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-8 + j * 2, 5.4, 5.2), j % 2 == 0 and PINK or CREAM, m)
+	end
+	for _, sx in { -1, 1 } do
+		for j = 0, 4 do
+			block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 8.8, 5.4, -3.6 + j * 2), j % 2 == 0 and CREAM or PINK, m)
+		end
+		column(0.7, 10, cf * CFrame.new(sx * 8.6, 5.2, -5), CREAM, m)
+	end
+	-- counter across the front, with a gap at each end
+	block(Vector3.new(13, 3, 1.6), cf * CFrame.new(0, 1.9, -4.4), TEAL, m, { Name = "Counter" })
+	block(Vector3.new(13.6, 0.4, 2.2), cf * CFrame.new(0, 3.6, -4.4), CREAM, m)
+	-- roof stepped up to a point, and a scalloped edge
+	for j, sz in { { 20, 13 }, { 15, 10 }, { 10, 7 }, { 5, 4 } } do
+		block(Vector3.new(sz[1], 1.3, sz[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and TEAL or CREAM, m, { CanCollide = false })
+	end
+	for j = 0, 9 do
+		ball(2, cf * CFrame.new(-9 + j * 2, 10.4, -6.3), j % 2 == 0 and CREAM or TEAL, m, { CanCollide = false })
+	end
+	-- shelves of gifts along the back
+	for row = 0, 1 do
+		block(Vector3.new(14, 0.4, 2), cf * CFrame.new(0, 3 + row * 3, 4), WOOD, m, { Material = Enum.Material.Wood })
+		for k = 0, 5 do
+			local c = BULBS[(k + row * 2) % #BULBS + 1]
+			local at = cf * CFrame.new(-5.5 + k * 2.2, 3.2 + row * 3, 4)
+			if (k + row) % 3 == 0 then
+				ball(1.5, at * CFrame.new(0, 0.75, 0), c, m, { CanCollide = false })
+			elseif (k + row) % 3 == 1 then
+				block(Vector3.new(1.5, 1.5, 1.5), at * CFrame.new(0, 0.75, 0), c, m, { CanCollide = false })
+				block(Vector3.new(1.56, 0.3, 1.56), at * CFrame.new(0, 0.75, 0), CREAM, m, { CanCollide = false })
+			else
+				column(1.3, 1.8, at * CFrame.new(0, 0.9, 0), c, m, { CanCollide = false })
+			end
+		end
+	end
+	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
+	light(lamp, rgb(255, 228, 190), 22, 0.6)
+	for j = 0, 7 do
+		bulb(cf * CFrame.new(-8 + j * 2.3, 9.3, -5.7), j + 1, m, 0.6)
+	end
+	local board = block(Vector3.new(12, 2.4, 0.5), cf * CFrame.new(0, 12.2, -6.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
+	sign(board, Enum.NormalId.Front, "GIFT SHOP", rgb(255, 232, 150))
+
+	local till = part({ Name = "Till", Size = Vector3.new(2, 2, 2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 3, -5.6) }, m)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Browse"
+	prompt.ObjectText = "Gift Shop"
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Parent = till
+	return m
+end
+
 function World.build()
 	root = Instance.new("Folder")
 	root.Name = "Carnival"
@@ -425,6 +488,7 @@ function World.build()
 	end
 	ferrisWheel()
 	bigTop()
+	giftShop()
 
 	-- players arrive in the middle, facing the machine
 	local spawn = Instance.new("SpawnLocation")

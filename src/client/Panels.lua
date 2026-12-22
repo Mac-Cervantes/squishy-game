@@ -153,4 +153,51 @@ function Panels.showOdds(playerGui, state)
 	row("A new player's first free capsule is always a Rare Bunny, Dragon or Whale.", nil, 2.2)
 end
 
+-- The Gift Shop: decorations for your tent. onBuy(item) is called when a price button is pressed.
+function Panels.showShop(playerGui, state, onBuy)
+	local Decor = require(Shared.Decor)
+	open(playerGui, "shop", "Gift Shop")
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 8)
+	list.Parent = body
+	local h = math.max(44, math.floor(gui.AbsoluteSize.Y * 0.15))
+	local has = {}
+	for _, id in state.decor or {} do
+		has[id] = true
+	end
+	local note = Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.new(1, -12, 0, math.floor(h * 0.45)), Text = "Decorations for your tent. Just for show!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, body)
+	note.TextWrapped = true
+	for _, item in Decor.List do
+		if Decor.onSale(item) or has[item.id] then
+			local row = Ui.new("Frame", { LayoutOrder = item.index, Size = UDim2.new(1, -12, 0, h), BackgroundColor3 = Color3.new(1, 1, 1) }, body)
+			row.Name = "Item_" .. item.id
+			Ui.corner(row, 0.2)
+			Ui.stroke(row, Ui.Ink, 2)
+			Ui.new("TextLabel", { Size = UDim2.fromScale(0.6, 0.48), Position = UDim2.fromScale(0.03, 0.06), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, row)
+			local about = Ui.new("TextLabel", { Size = UDim2.fromScale(0.6, 0.36), Position = UDim2.fromScale(0.03, 0.56), Text = item.about, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 100, 130) }, row)
+			about.TextWrapped = true
+			local text, colour
+			if has[item.id] then
+				text, colour = "Owned", Color3.fromRGB(150, 160, 175)
+			elseif item.coins then
+				text, colour = tostring(item.coins) .. " Coins", (state.coins or 0) >= item.coins and Color3.fromRGB(90, 200, 120) or Color3.fromRGB(150, 160, 175)
+			else
+				text, colour = tostring(item.robux) .. " Robux", Ui.Pink
+			end
+			local buy = Ui.button(text, colour, row, { Size = UDim2.fromScale(0.3, 0.7), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.975, 0.5) })
+			buy.Name = "Buy"
+			if not has[item.id] then
+				buy.MouseButton1Click:Connect(function()
+					onBuy(item)
+				end)
+			end
+		end
+	end
+end
+
+function Panels.current()
+	return current
+end
+
 return Panels

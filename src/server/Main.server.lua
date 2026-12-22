@@ -2,13 +2,16 @@
 --   join -> free capsule from the machine -> two more -> stock your tent's shelf -> shelf earns Coins.
 -- The server decides every result. The client only shows it.
 local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Squishies = require(Shared.Squishies)
+local Decor = require(Shared.Decor)
 local World = require(script.Parent.World)
 local Data = require(script.Parent.Data)
+local TentDecor = require(script.Parent.TentDecor)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -24,12 +27,14 @@ local StateChanged = remote("RemoteEvent", "StateChanged")
 local Toast = remote("RemoteEvent", "Toast")
 local CoinPop = remote("RemoteEvent", "CoinPop")
 local ShowDex = remote("RemoteEvent", "ShowDex")
+local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
 
 local world = World.build()
 remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
 local lastOpen = {} -- [player] = time of the last capsule
+local passes = {} -- [player] = { [decor id] = true } for the game passes they own
 local rng = Random.new()
 
 local function state(player, full)
@@ -53,7 +58,36 @@ local function state(player, full)
 	if full then
 		s.inv = data.inv
 	end
+	-- every decoration this player has, as a list of ids
+	s.decor = {}
+	for _, item in Decor.List do
+		if data.decor[item.id] or (passes[player] and passes[player][item.id]) then
+			table.insert(s.decor, item.id)
+		end
+	end
 	return s
+end
+
+---------------------------------------------------------------- gift shop decorations
+
+local function owned(player)
+	local data = Data.get(player)
+	local out = {}
+	for _, item in Decor.List do
+		if (data and data.decor[item.id]) or (passes[player] and passes[player][item.id]) then
+			out[item.id] = true
+		end
+	end
+	return out
+end
+
+local function showDecor(player)
+	local tent = tentOf[player]
+	if tent then
+		local has = owned(player)
+		TentDecor.show(tent, has)
+		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
+	end
 end
 
 local function push(player, full)
@@ -239,7 +273,6 @@ local function giveTent(player)
 		if not tent.owner then
 			tent.owner = player
 			tentOf[player] = tent
-			tent.label.Text = player.DisplayName .. "'s Shop"
 			tent.prompt.Enabled = true
 			tent.model:SetAttribute("Owner", player.UserId)
 			return tent
@@ -274,6 +307,64 @@ task.spawn(function()
 	end
 end)
 
+---------------------------------------------------------------- gift shop buying
+
+BuyDecor.OnServerInvoke = function(player, id)
+	local data = Data.get(player)
+	local item = type(id) == "string" and Decor.ById[id] or nil
+	if not data or not item then
+		return { error = "Try again in a moment." }
+	end
+	if not item.coins then
+		return { error = "That one is bought with Robux." }
+	end
+	if data.decor[id] then
+		return { error = "You already have it!" }
+	end
+	if data.coins < item.coins then
+		return { error = "You need " .. tostring(item.coins - data.coins) .. " more Coins." }
+	end
+	data.coins -= item.coins
+	data.decor[id] = true
+	showDecor(player)
+	return { ok = true, state = state(player) }
+end
+
+-- Robux decorations are game passes. Roblox tells us when one is bought, and we also ask on joining.
+local function grantPass(player, item)
+	passes[player] = passes[player] or {}
+	if not passes[player][item.id] then
+		passes[player][item.id] = true
+		showDecor(player)
+		push(player)
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
+	if not bought then
+		return
+	end
+	for _, item in Decor.List do
+		if item.pass == passId and passId > 0 then
+			grantPass(player, item)
+			Toast:FireClient(player, item.name .. " is in your tent!")
+		end
+	end
+end)
+
+local function checkPasses(player)
+	for _, item in Decor.List do
+		if (item.pass or 0) > 0 then
+			local ok, has = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.pass)
+			end)
+			if ok and has and player.Parent then
+				grantPass(player, item)
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------- players
 
 local function onJoin(player)
@@ -286,7 +377,9 @@ local function onJoin(player)
 	if tent then
 		showShelf(tent, player, data)
 	end
+	showDecor(player)
 	push(player, true)
+	task.spawn(checkPasses, player)
 end
 
 Players.PlayerAdded:Connect(onJoin)
@@ -302,8 +395,10 @@ Players.PlayerRemoving:Connect(function(player)
 		tent.prompt.Enabled = false
 		tent.model:SetAttribute("Owner", 0)
 		showShelf(tent, nil, nil)
+		TentDecor.show(tent, nil)
 	end
 	tentOf[player] = nil
+	passes[player] = nil
 	lastOpen[player] = nil
 	Data.release(player)
 end)
