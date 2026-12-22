@@ -1,0 +1,103 @@
+-- Saving. A player's data is only written back if it loaded properly, so a Roblox outage can never
+-- wipe a collection.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
+local Data = {}
+local store
+local sessions = {} -- [player] = { data = ..., loaded = bool }
+
+local function fresh()
+	return {
+		coins = 0,
+		free = Config.FreeCapsules, -- free capsules left
+		opened = 0,
+		pity = 0, -- capsules since the last Rare or better
+		inv = {}, -- inv[id][rarity] = how many
+		shelf = {}, -- list of { id, rarity }
+		unstocked = 0, -- squishies got since the shelf was last stocked
+		tut = 0, -- 0 opening capsules, 1 go stock your shelf, 2 done
+	}
+end
+
+local function getStore()
+	if store == nil then
+		local ok, result = pcall(function()
+			return DataStoreService:GetDataStore(Config.DataStore)
+		end)
+		store = ok and result or false
+	end
+	return store
+end
+
+function Data.load(player)
+	local data, loaded = nil, false
+	local s = getStore()
+	if s then
+		for attempt = 1, 3 do
+			local ok, result = pcall(function()
+				return s:GetAsync("p_" .. player.UserId)
+			end)
+			if ok then
+				data, loaded = result, true
+				break
+			end
+			warn("load failed for", player.Name, result)
+			task.wait(attempt)
+		end
+	end
+	if type(data) ~= "table" then
+		data = fresh()
+	end
+	for k, v in fresh() do
+		if data[k] == nil then
+			data[k] = v
+		end
+	end
+	sessions[player] = { data = data, loaded = loaded }
+	return data
+end
+
+function Data.get(player)
+	local s = sessions[player]
+	return s and s.data
+end
+
+function Data.save(player)
+	local session = sessions[player]
+	local s = getStore()
+	if not session or not session.loaded or not s then
+		return
+	end
+	local ok, err = pcall(function()
+		s:SetAsync("p_" .. player.UserId, session.data)
+	end)
+	if not ok then
+		warn("save failed for", player.Name, err)
+	end
+end
+
+function Data.release(player)
+	Data.save(player)
+	sessions[player] = nil
+end
+
+function Data.start()
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for _, player in Players:GetPlayers() do
+				task.spawn(Data.save, player)
+			end
+		end
+	end)
+	game:BindToClose(function()
+		for _, player in Players:GetPlayers() do
+			Data.save(player)
+		end
+	end)
+end
+
+return Data

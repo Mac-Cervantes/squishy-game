@@ -1,0 +1,55 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<!-- Draws the scene the test dumped (scene.json) so the carnival can be looked at without Roblox.
+     It is a rough stand-in: no Roblox lighting, no text on signs, no particles. -->
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1560), H = +(q.get('h') || 720);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+  vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'varying vec3 p; float h(vec3 v){return fract(sin(dot(floor(v*90.),vec3(12.9,78.2,37.7)))*43758.5);} void main(){vec3 n=normalize(p); float t=clamp(n.y*1.4+.1,0.,1.); vec3 c=mix(vec3(.16,.13,.38),vec3(.02,.03,.12),t); float s=step(.9975,h(n))*step(0.,n.y); gl_FragColor=vec4(c+s,1.);}' }));
+scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xb8b6ff, 0x6a5a88, 1.5));
+const moon = new THREE.DirectionalLight(0xcfd6ff, 1.0); moon.position.set(-30, 60, 40); scene.add(moon);
+const geoBall = new THREE.SphereGeometry(0.5, 28, 18), geoBox = new THREE.BoxGeometry(1, 1, 1);
+const geoCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 32); geoCyl.rotateZ(Math.PI / 2);
+const mats = new Map();
+function mat(p) {
+  const k = p.c.join() + p.m + p.t; if (mats.has(k)) return mats.get(k);
+  const c = new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace); let m;
+  if (p.m === 'Neon') m = new THREE.MeshBasicMaterial({ color: c });
+  else m = new THREE.MeshStandardMaterial({ color: c, roughness: p.m === 'Metal' ? .35 : .7, metalness: p.m === 'Metal' ? .3 : 0 });
+  if (p.t > 0) { m.transparent = true; m.opacity = 1 - p.t; m.depthWrite = false; }
+  mats.set(k, m); return m;
+}
+const parts = await (await fetch('scene.json')).json();
+for (const p of parts) {
+  const geo = p.s === 'Ball' || p.s === 'Ellipsoid' ? geoBall : p.s === 'Cylinder' ? geoCyl : geoBox;
+  const m = new THREE.Mesh(geo, mat(p)); const r = p.r; let s = p.z;
+  if (p.s === 'Ball') { const d = Math.min(...s); s = [d, d, d]; }
+  m.matrixAutoUpdate = false;
+  m.matrix.set(r[0], r[1], r[2], p.p[0], r[3], r[4], r[5], p.p[1], r[6], r[7], r[8], p.p[2], 0, 0, 0, 1).multiply(new THREE.Matrix4().makeScale(s[0], s[1], s[2]));
+  if (p.m === 'Neon' && Math.max(...p.z) < 3) { // warm pool of light around small bulbs and lamps
+    const l = new THREE.PointLight(new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace), 6, 22, 1.6); l.position.set(...p.p); if (Math.random() < .12) scene.add(l);
+  }
+  scene.add(m);
+}
+const views = {
+  spawn: { at: [0, 8.5, 29], look: [0, 12, -4], fov: 70 },   // what a new player sees first
+  machine: { at: [8, 6, 16], look: [0, 12, -4], fov: 60 },
+  tent: { at: [17.2, 5.2, 41.8], look: [22, 4.8, 53], fov: 62 },   // inside the first player's tent
+  top: { at: [0, 190, 1], look: [0, 0, 0], fov: 50 },
+  wide: { at: [70, 46, 95], look: [0, 8, -20], fov: 60 },
+};
+const v = views[q.get('v') || 'spawn'];
+const cam = new THREE.PerspectiveCamera(v.fov, W / H, 0.2, 2000);
+const at = q.get('at') ? q.get('at').split(',').map(Number) : v.at, look = q.get('look') ? q.get('look').split(',').map(Number) : v.look;
+cam.position.set(...at); cam.lookAt(...look);
+renderer.render(scene, cam);
+window.done = true;
+</script></body></html>

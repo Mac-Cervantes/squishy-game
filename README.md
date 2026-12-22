@@ -1,0 +1,74 @@
+# Squishy Carnival
+
+A Roblox collecting game set at a night carnival: drop a coin in the capsule machine, pop the capsule,
+collect cute squishies, and show them off in your own tent shop.
+
+Design plan: https://claude.ai/artifact/Q1vkFMXrFyuQcEtehMRvQW
+
+## What is built (step one: the opening two minutes)
+
+- **The carnival.** A plaza with a big capsule machine, 8 striped tent shops in a ring, strings of
+  coloured bulbs, a Ferris wheel and a big top. All built from code, at night, with music.
+- **The capsule machine.** Coin flies into the slot, the crank turns, capsules rattle in the dome, one
+  drops into the tray. Bulbs chase around the machine. Every step has its own sound.
+- **The full-screen opening.** The capsule drops in front of a shiny background with turning light
+  rays. Tap it three times: it shakes harder and light in the rarity's colour leaks from the seam. Then
+  it pops with a party horn, bell and confetti, and the squishy bounces out. Rare or better adds a
+  crowd, a fanfare and coloured spotlights. Legendary adds a drum roll, fireworks, a rainbow background
+  and a message to the whole server.
+- **The reveal card.** Name, rarity, set, NEW! or "You have 3", Dex count, what it earns on a shelf,
+  how rare the pull was, and Open another / Done buttons. Hold the squishy to squish it.
+- **A new player's first minutes.** One instruction at a time. Three free capsules (the first is always
+  a Rare Bunny, Dragon or Whale), then a gold arrow and a line of light lead to their tent. Stocking the
+  shelf starts Coins popping out, and the Dex opens once by itself.
+- **18 squishies in 5 rarities (90 to collect).** Each has its own model, taken part for part from
+  the approved pictures. Common is plain, Uncommon pastel two-tone, Rare sparkles, Epic has a glowing
+  halo, Legendary is rainbow and bigger.
+- **Shelves earn Coins.** Your tent shows your 8 best squishies and pays every 5 seconds. Tap a
+  squishy on a shelf to squish it.
+- **Basic capsule for 100 Coins** with a labelled Odds button listing every outcome and its exact
+  chance, and a lucky streak: a Rare or better at least every 10 capsules, with the count on screen.
+- **Squishy-dex.** Squishies you have not found show as dark shadows.
+- **Saving** with DataStores: autosave every 60 seconds, and a failed load never overwrites a save.
+
+Not built yet (later steps of the plan): the store and Robux capsules, the claw machine, the other 22
+squishies, selling, fusing, trading, watching a friend open, the emoji bar, the squishy pit.
+
+Every price, chance and payout is a first guess in `src/shared/Config.lua`.
+
+## Layout
+
+- `src/shared` - `Config` (numbers to tune), `Squishies` (the catalogue), `SquishyParts` (generated
+  model data), `SquishyBuilder` (builds and squashes a squishy)
+- `src/server` - `Main` (capsule rules, tents, payouts), `World` (builds the carnival), `Data` (saving)
+- `src/client` - `Main` (buttons, machine, shelves, guide arrow), `Opening` (the full-screen opening),
+  `Panels` (Dex and Odds windows), `Audio` (every sound and where it came from), `Ui` (helpers)
+
+## Build and publish
+
+    rojo build -o SquishyCarnival.rbxl
+
+Then publish the file to the place (Roblox Open Cloud place publishing, or open it in Studio).
+Set the place's **Server Size to 8** in the Creator Dashboard: there are 8 tent shops per server.
+
+## Check before publishing
+
+    LUAU=/path/to/luau sh tools/check/run.sh
+
+This plays the whole opening against a stand-in Roblox world: a new player joins, opens the three free
+capsules, stocks the shelf, earns Coins, pays for a capsule, leaves and comes back. It also opens 3,000
+capsules to check the odds. Every class, property, method and Enum the code touches is checked against
+Roblox's public API list, including value types. A line starting `FAIL` means do not publish.
+
+It cannot prove how things look or sound in Roblox. For a rough look without Roblox:
+
+    (cd tools/render && npm i three)
+    LUAU=/path/to/luau sh tools/render/run.sh
+
+draws the carnival and each screen into `tools/out/`. These are stand-in drawings from the game's own
+parts and layout numbers, not Roblox screenshots: no Roblox lighting, no text on signs, no particles.
+
+## Adding squishies
+
+The models come from `tools/samples.html`, the scene that drew the pictures Mac approved. Add a builder
+there, run `node tools/gen-parts.js`, and add a line to `src/shared/Squishies.lua`.

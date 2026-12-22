@@ -1,0 +1,415 @@
+-- Builds the night carnival from code: plaza, capsule machine, ring of tent shops, string lights,
+-- and a Ferris wheel and big top in the distance. Nothing here needs a model from the store.
+local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
+local World = {}
+World.MachineScale = 1.4
+
+local rgb = Color3.fromRGB
+local BULBS = { rgb(255, 92, 110), rgb(255, 205, 70), rgb(110, 225, 130), rgb(100, 190, 255), rgb(205, 130, 255), rgb(255, 150, 60) }
+local TENTS = { rgb(235, 72, 88), rgb(70, 150, 240), rgb(245, 170, 50), rgb(90, 200, 120), rgb(180, 110, 240), rgb(240, 110, 170), rgb(60, 195, 200), rgb(240, 120, 60) }
+local CREAM = rgb(255, 246, 232)
+local GOLD = rgb(255, 200, 70)
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
+
+local root
+
+local function part(props, parent)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	p.CastShadow = false
+	for k, v in props do
+		p[k] = v
+	end
+	p.Parent = parent or root
+	return p
+end
+
+local function block(size, cf, colour, parent, extra)
+	local props = { Size = size, CFrame = cf, Color = colour }
+	for k, v in extra or {} do
+		props[k] = v
+	end
+	return part(props, parent)
+end
+
+-- a cylinder standing upright: d wide, h tall, centred at cf
+local function column(d, h, cf, colour, parent, extra)
+	local props = { Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, d, d), CFrame = cf * UPRIGHT, Color = colour }
+	for k, v in extra or {} do
+		props[k] = v
+	end
+	return part(props, parent)
+end
+
+local function ball(d, cf, colour, parent, extra)
+	local props = { Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), CFrame = cf, Color = colour }
+	for k, v in extra or {} do
+		props[k] = v
+	end
+	return part(props, parent)
+end
+
+local function bulb(cf, i, parent, d)
+	return ball(d or 0.7, cf, BULBS[(i - 1) % #BULBS + 1], parent, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Name = "Bulb" })
+end
+
+local function light(parent, colour, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color = colour
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Parent = parent
+	return l
+end
+
+-- text painted on one face of a part
+local function sign(target, face, text, colour, font)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = target
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = colour
+	label.TextScaled = true
+	label.Font = font or Enum.Font.FredokaOne
+	label.Parent = gui
+	return label
+end
+
+local function lighting()
+	Lighting.ClockTime = 0
+	Lighting.GeographicLatitude = 20
+	Lighting.Brightness = 1.6
+	Lighting.Ambient = rgb(120, 118, 160)
+	Lighting.OutdoorAmbient = rgb(96, 100, 150)
+	Lighting.ColorShift_Top = rgb(140, 150, 255)
+	Lighting.GlobalShadows = false
+	Lighting.FogColor = rgb(24, 22, 60)
+	Lighting.FogStart = 220
+	Lighting.FogEnd = 900
+	Lighting.ExposureCompensation = 0.25
+	for _, c in Lighting:GetChildren() do
+		if c:IsA("Sky") or c:IsA("PostEffect") or c:IsA("Atmosphere") then
+			c:Destroy()
+		end
+	end
+	local sky = Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.CelestialBodiesShown = true
+	sky.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.7
+	bloom.Size = 30
+	bloom.Threshold = 1.1
+	bloom.Parent = Lighting
+end
+
+local function ground()
+	block(Vector3.new(700, 4, 700), CFrame.new(0, -2.2, 0), rgb(38, 92, 74), nil, { Material = Enum.Material.Grass, Name = "Grass" })
+	column(132, 0.4, CFrame.new(0, -0.2, 0), rgb(150, 112, 92), nil, { Name = "Midway", Material = Enum.Material.Sand })
+	column(64, 0.4, CFrame.new(0, -0.1, 0), rgb(232, 196, 150), nil, { Name = "Plaza" })
+	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(250, 120, 140), nil, { Name = "MachineRug" })
+	-- you cannot walk off into the dark
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		block(Vector3.new(360, 60, 2), CFrame.new(math.sin(a) * 180, 28, math.cos(a) * 180) * CFrame.Angles(0, a, 0), CREAM, nil, { Transparency = 1, Name = "Edge" })
+	end
+end
+
+local function machine()
+	local m = Instance.new("Model")
+	m.Name = "CapsuleMachine"
+	m.Parent = root
+	local at = CFrame.new(0, 0, -4) -- front of the machine faces +Z, toward where players spawn
+	local S = World.MachineScale -- the machine is the star of the plaza, so it is built big
+	m:SetAttribute("Scale", S)
+	local function P(x, y, z)
+		return at * CFrame.new(x * S, y * S, z * S)
+	end
+	local function V(x, y, z)
+		return Vector3.new(x * S, y * S, z * S)
+	end
+	local RED = rgb(240, 70, 90)
+
+	column(11 * S, 0.6 * S, P(0, 0.3, 0), GOLD, m, { Name = "Step" })
+	local base = block(V(7, 6, 7), P(0, 3.6, 0), RED, m, { Name = "Base" })
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			column(1 * S, 6.2 * S, P(sx * 3.5, 3.7, sz * 3.5), GOLD, m)
+		end
+	end
+	local plate = block(V(4.6, 3, 0.3), P(0, 4.6, 3.6), GOLD, m, { Name = "Plate", Material = Enum.Material.Metal })
+	block(V(0.5, 1.5, 0.2), P(-1.35, 4.7, 3.8), rgb(40, 30, 50), m, { Name = "Slot" })
+	local price = block(V(4.4, 0.9, 0.1), P(0, 6.25, 3.56), rgb(60, 36, 80), m, { Name = "Price" })
+	sign(price, Enum.NormalId.Back, tostring(Config.BasicPrice) .. " Coins", rgb(255, 232, 150))
+
+	-- the crank: the client turns this whole model around the hub
+	local crank = Instance.new("Model")
+	crank.Name = "Crank"
+	crank.Parent = m
+	local hubAt = P(0.8, 4.5, 3.95)
+	local hub = part({ Shape = Enum.PartType.Cylinder, Size = V(0.5, 1.5, 1.5), CFrame = hubAt * CFrame.Angles(0, math.pi / 2, 0), Color = rgb(250, 250, 255), Material = Enum.Material.Metal, Name = "Hub" }, crank)
+	block(V(0.4, 2.2, 0.3), hubAt * CFrame.new((0) * S, (0) * S, (0.3) * S), rgb(250, 250, 255), crank, { Material = Enum.Material.Metal })
+	ball(0.8 * S, hubAt * CFrame.new((0) * S, (1.05) * S, (0.5) * S), RED, crank)
+	ball(0.8 * S, hubAt * CFrame.new((0) * S, (-1.05) * S, (0.5) * S), RED, crank)
+	crank.PrimaryPart = hub
+
+	block(V(3, 1.8, 0.2), P(0, 1.7, 3.56), rgb(40, 30, 50), m, { Name = "Chute" })
+	local tray = block(V(3.8, 0.4, 2.2), P(0, 0.9, 4.5), GOLD, m, { Name = "Tray", Material = Enum.Material.Metal })
+	block(V(3.8, 0.9, 0.3), P(0, 1.3, 5.5), GOLD, m, { Material = Enum.Material.Metal })
+	for _, sx in { -1, 1 } do
+		block(V(0.3, 0.9, 2.2), P(sx * 1.9, 1.3, 4.5), GOLD, m, { Material = Enum.Material.Metal })
+	end
+
+	column(6.4 * S, 0.8 * S, P(0, 7, 0), GOLD, m, { Material = Enum.Material.Metal })
+	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.Glass, Transparency = 0.7, CanCollide = false })
+	light(dome, rgb(255, 230, 190), 60, 2.4)
+	local balls = Instance.new("Folder")
+	balls.Name = "Balls"
+	balls.Parent = m
+	local rng = Random.new(7)
+	for i = 1, 26 do
+		-- piled in the lower half of the dome
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0, 3.1)
+		local y = rng:NextNumber(-3.3, -0.2)
+		local reach = math.sqrt(math.max(0, 16 - y * y)) * 0.8
+		r = math.min(r, reach)
+		local b = ball(1.5 * S, P(math.cos(a) * r, 11.6 + y, math.sin(a) * r), BULBS[i % #BULBS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
+		b.Name = "Ball"
+	end
+	column(4.4 * S, 1 * S, P(0, 16.6, 0), RED, m)
+	ball(1.6 * S, P(0, 17.7, 0), GOLD, m)
+
+	-- lit sign on top and chasing bulbs
+	local board = block(V(10, 2.6, 0.6), P(0, 20.3, 0), rgb(60, 36, 80), m, { Name = "Sign" })
+	sign(board, Enum.NormalId.Back, "CAPSULES", rgb(255, 232, 150))
+	column(0.5 * S, 2 * S, P(0, 18.6, 0), GOLD, m)
+	local bulbs = Instance.new("Folder")
+	bulbs.Name = "Bulbs"
+	bulbs.Parent = m
+	local n = 0
+	for i = 0, 7 do
+		for _, y in { 18.75, 21.85 } do
+			n += 1
+			bulb(P(-4.9 + i * 1.4, y, 0.2), n, bulbs, 0.6 * S)
+		end
+	end
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		n += 1
+		bulb(P(math.cos(a) * 3.3, 7.55, math.sin(a) * 3.3), n, bulbs, 0.55 * S)
+	end
+	m.PrimaryPart = base
+	return m
+end
+
+local function lightPoles()
+	local n = 12
+	local tops = {}
+	for i = 1, n do
+		local a = (i - 0.5) / n * math.pi * 2
+		local at = CFrame.new(math.sin(a) * 34, 0, math.cos(a) * 34)
+		column(0.8, 14, at * CFrame.new(0, 7, 0), rgb(250, 240, 225), nil, { Name = "Pole" })
+		local lamp = ball(1.8, at * CFrame.new(0, 14.6, 0), rgb(255, 236, 190), nil, { Material = Enum.Material.Neon, Name = "Lamp" })
+		light(lamp, rgb(255, 226, 180), 44, 1.5)
+		-- a bunch of balloons
+		for j = 1, 3 do
+			ball(1.7, at * CFrame.new((j - 2) * 1.1, 11.2 + (j % 2) * 0.9, 0.5), BULBS[(i + j) % #BULBS + 1], nil, { CanCollide = false, Name = "Balloon" })
+		end
+		tops[i] = (at * CFrame.new(0, 14, 0)).Position
+	end
+	-- strings of bulbs sagging between the poles, and across the plaza to the machine
+	local k = 0
+	local function strand(a, b, count, sag)
+		for j = 1, count do
+			local t = j / (count + 1)
+			local p = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+			k += 1
+			bulb(CFrame.new(p), k)
+		end
+	end
+	for i = 1, n do
+		strand(tops[i], tops[i % n + 1], 6, 2.2)
+	end
+	for i = 1, n, 2 do
+		strand(tops[i], Vector3.new(0, 22.4 * World.MachineScale, -4), 9, 2.5)
+	end
+end
+
+local function tent(i)
+	local a = (i - 0.5) / Config.TentCount * math.pi * 2
+	local pos = Vector3.new(math.sin(a) * 52, 0, math.cos(a) * 52)
+	local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0)) -- -Z is the open front, facing the plaza
+	local colour = TENTS[(i - 1) % #TENTS + 1]
+	local m = Instance.new("Model")
+	m.Name = "Tent" .. i
+	m.Parent = root
+
+	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			column(0.7, 10, cf * CFrame.new(sx * 9.4, 5.2, sz * 6.9), CREAM, m)
+		end
+	end
+	-- striped roof, stepped up to a point
+	local sizes = { { 22, 17 }, { 17, 13 }, { 12, 9 }, { 7, 5 }, { 2.5, 2 } }
+	for j, s in sizes do
+		block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false })
+	end
+	ball(1.2, cf * CFrame.new(0, 17.6, 0), GOLD, m, { CanCollide = false })
+	-- scalloped edge along the front
+	for j = 0, 10 do
+		ball(2, cf * CFrame.new(-10 + j * 2, 10.4, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false })
+	end
+	-- striped back wall
+	for j = 0, 9 do
+		block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m)
+	end
+	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
+	light(lamp, rgb(255, 228, 190), 26, 1.6)
+	for j = 0, 8 do
+		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3, -7.6), i + j, m, 0.6)
+	end
+
+	-- the shelf: two boards, four spots each
+	local WOOD = rgb(150, 100, 70)
+	local slots = {}
+	for row = 0, 1 do
+		local y = 2.9 + row * 3.5
+		block(Vector3.new(15, 0.4, 2.6), cf * CFrame.new(0, y, 5.6), WOOD, m, { Material = Enum.Material.Wood, Name = "Board" })
+		for col = 0, 3 do
+			local slot = part({
+				Name = "Slot",
+				Size = Vector3.new(1, 0.2, 1),
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				-- squishy faces look toward +Z of their spot, so turn the spot to face the plaza
+				CFrame = cf * CFrame.new(-5.25 + col * 3.5, y + 0.2, 5.5) * CFrame.Angles(0, math.pi, 0),
+			}, m)
+			slot:SetAttribute("Squishy", "")
+			slot:SetAttribute("Rarity", 0)
+			slot:SetAttribute("Owner", 0)
+			CollectionService:AddTag(slot, "SquishySlot")
+			table.insert(slots, slot)
+		end
+	end
+	for _, sx in { -1, 1 } do
+		block(Vector3.new(0.5, 7.2, 2.6), cf * CFrame.new(sx * 7.5, 3.8, 5.6), WOOD, m, { Material = Enum.Material.Wood })
+	end
+	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Stock shelf"
+	prompt.ObjectText = "Your shop"
+	prompt.MaxActivationDistance = 16
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Enabled = false
+	prompt.Parent = till
+
+	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
+	local label = sign(board, Enum.NormalId.Front, "Open shop", rgb(255, 232, 150))
+
+	return { index = i, model = m, cf = cf, slots = slots, shelf = till, prompt = prompt, label = label, owner = nil, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+end
+
+local function ferrisWheel()
+	local m = Instance.new("Model")
+	m.Name = "FerrisWheel"
+	m.Parent = root
+	-- off to one side, so it does not sit right behind the capsule machine when you arrive
+	local centre = CFrame.lookAt(Vector3.new(112, 58, -118), Vector3.new(0, 58, 30))
+	local wheel = Instance.new("Model")
+	wheel.Name = "Wheel"
+	wheel.Parent = m
+	local R = 44
+	local hub = part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 9, 9), CFrame = centre * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Neon, Name = "Hub" }, wheel)
+	local quiet = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local n = 12
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		local spin = centre * CFrame.Angles(0, 0, a)
+		block(Vector3.new(1, R, 1), spin * CFrame.new(0, R / 2, 0), CREAM, wheel, quiet)
+		-- the rim piece joining this spoke to the next
+		local chord = 2 * R * math.sin(math.pi / n)
+		block(Vector3.new(chord, 1.2, 1.2), centre * CFrame.Angles(0, 0, a + math.pi / n) * CFrame.new(0, R * math.cos(math.pi / n), 0), TENTS[(i - 1) % #TENTS + 1], wheel, { CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon })
+		local cabin = ball(9, spin * CFrame.new(0, R, 0) * CFrame.new(0, -5, 0), TENTS[(i + 2) % #TENTS + 1], wheel, quiet)
+		cabin.Name = "Cabin"
+		for j = 1, 3 do
+			bulb(spin * CFrame.new(0, R * j / 3.4, 1), i + j, wheel, 2.2)
+		end
+	end
+	wheel.PrimaryPart = hub
+	for _, sx in { -1, 1 } do
+		block(Vector3.new(3, 66, 3), centre * CFrame.new(sx * 17, -29, 0) * CFrame.Angles(0, 0, sx * 0.3), CREAM, m, quiet)
+	end
+	return m
+end
+
+local function bigTop()
+	local at = CFrame.new(-118, 0, -92)
+	local RED = rgb(235, 72, 88)
+	local quiet = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local n = 20
+	for i = 1, n do
+		local a = i / n * math.pi * 2
+		block(Vector3.new(11.2, 22, 1), at * CFrame.Angles(0, a, 0) * CFrame.new(0, 11, 35), i % 2 == 0 and RED or CREAM, nil, quiet)
+	end
+	local layers = 9
+	for j = 1, layers do
+		local d = 76 * (1 - (j - 1) / layers)
+		column(d, 3.4, at * CFrame.new(0, 22 + (j - 0.5) * 3.2, 0), j % 2 == 1 and RED or CREAM, nil, quiet)
+	end
+	column(0.8, 12, at * CFrame.new(0, 56, 0), GOLD, nil, quiet)
+	block(Vector3.new(7, 4, 0.4), at * CFrame.new(3.6, 60, 0), rgb(255, 205, 70), nil, { CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon })
+	for i = 1, n do
+		local a = (i + 0.5) / n * math.pi * 2
+		bulb(at * CFrame.Angles(0, a, 0) * CFrame.new(0, 22.6, 36.5), i, nil, 2)
+	end
+end
+
+function World.build()
+	root = Instance.new("Folder")
+	root.Name = "Carnival"
+	root.Parent = workspace
+	lighting()
+	ground()
+	local machineModel = machine()
+	lightPoles()
+	local tents = {}
+	for i = 1, Config.TentCount do
+		tents[i] = tent(i)
+	end
+	ferrisWheel()
+	bigTop()
+
+	-- players arrive in the middle, facing the machine
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.CanQuery = false
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.CFrame = CFrame.new(0, 0.6, 15) -- front of a spawn is -Z, which is toward the machine
+	spawn.Parent = root
+
+	return { root = root, machine = machineModel, tents = tents, spawn = spawn }
+end
+
+return World

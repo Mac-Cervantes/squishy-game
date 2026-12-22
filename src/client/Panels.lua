@@ -1,0 +1,162 @@
+-- The two pop-up windows: the Squishy-dex and the capsule Odds list.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Squishies = require(Shared.Squishies)
+local Builder = require(Shared.SquishyBuilder)
+local Audio = require(script.Parent.Audio)
+local Ui = require(script.Parent.Ui)
+
+local Panels = {}
+
+local gui, shade, window, title, body
+local current
+local built = {}
+
+local function ensure(playerGui)
+	if gui then
+		return
+	end
+	gui = Ui.new("ScreenGui", { Name = "Panels", IgnoreGuiInset = true, DisplayOrder = 20, ResetOnSpawn = false, Enabled = false }, playerGui)
+	shade = Ui.new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false }, gui)
+	window = Ui.new("Frame", { Size = UDim2.fromScale(0.86, 0.86), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.Cream }, gui)
+	Ui.corner(window, 0.06)
+	Ui.stroke(window, Ui.Ink, 4)
+	title = Ui.new("TextLabel", { Size = UDim2.fromScale(0.7, 0.12), Position = UDim2.fromScale(0.04, 0.025), TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, window)
+	local close = Ui.button("X", Ui.Pink, window, { Size = UDim2.fromScale(0.1, 0.12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.025) })
+	Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, close)
+	body = Ui.new("ScrollingFrame", {
+		Size = UDim2.fromScale(0.94, 0.8), Position = UDim2.fromScale(0.03, 0.17), BackgroundTransparency = 1,
+		ScrollBarThickness = 8, CanvasSize = UDim2.fromScale(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+	}, window)
+	close.MouseButton1Click:Connect(Panels.close)
+	shade.MouseButton1Click:Connect(Panels.close)
+end
+
+local function clear()
+	for _, obj in built do
+		Builder.destroy(obj)
+	end
+	table.clear(built)
+	body:ClearAllChildren()
+	body.CanvasPosition = Vector2.new(0, 0)
+end
+
+function Panels.close()
+	if gui and gui.Enabled then
+		Audio.play("click")
+		clear()
+		gui.Enabled = false
+		current = nil
+	end
+end
+
+function Panels.isOpen()
+	return current ~= nil
+end
+
+local function open(playerGui, name, heading)
+	ensure(playerGui)
+	clear()
+	current = name
+	title.Text = heading
+	gui.Enabled = true
+	Audio.play("whoosh")
+	Ui.popIn(window, UDim2.fromScale(0.86, 0.86), 0.25)
+end
+
+-- inv[id][rarity] = how many. Squishies you have not found yet show as dark shadows.
+function Panels.showDex(playerGui, state)
+	local inv = state.inv or {}
+	open(playerGui, "dex", "Squishy-dex   " .. tostring(state.dex) .. " of " .. tostring(state.total))
+	local columns = gui.AbsoluteSize.X >= gui.AbsoluteSize.Y and 6 or 3
+	local width = math.max(60, math.floor((gui.AbsoluteSize.X * 0.86 * 0.94 - 8) / columns) - 10)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(width, math.floor(width * 1.25))
+	grid.CellPadding = UDim2.fromOffset(10, 10)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = body
+	for i, sq in Squishies.List do
+		local row = inv[sq.id] or {}
+		local best = 0
+		for r = 1, #Config.Rarities do
+			if (row[r] or 0) > 0 then
+				best = r
+			end
+		end
+		local cell = Ui.new("Frame", { LayoutOrder = i, BackgroundColor3 = best > 0 and Color3.fromRGB(255, 232, 240) or Color3.fromRGB(78, 62, 110) }, body)
+		Ui.corner(cell, 0.12)
+		Ui.stroke(cell, Ui.Ink, 3)
+		local view = Ui.new("ViewportFrame", {
+			Size = UDim2.fromScale(1, 0.66), BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(215, 210, 225), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(0.5, -1, -0.8),
+		}, cell)
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.CFrame = CFrame.lookAt(Vector3.new(1.5, 3.6, 13.5), Vector3.new(0, 2, 0))
+		cam.Parent = view
+		view.CurrentCamera = cam
+		local obj = Builder.build(sq.id, math.max(best, 1), { plain = true, shadow = best == 0 })
+		Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
+		obj.model.Parent = view
+		table.insert(built, obj)
+		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
+		-- one dot per rarity, lit when you own it
+		for r = 1, #Config.Rarities do
+			local dot = Ui.new("Frame", {
+				Size = UDim2.fromScale(0.12, 0.12), SizeConstraint = Enum.SizeConstraint.RelativeXX, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5 + (r - 3) * 0.16, 0.91),
+				BackgroundColor3 = (row[r] or 0) > 0 and Config.Rarities[r].color or Color3.fromRGB(120, 110, 140),
+				BackgroundTransparency = (row[r] or 0) > 0 and 0 or 0.6,
+			}, cell)
+			Ui.corner(dot, 0.5)
+			Ui.stroke(dot, Ui.Ink, 2)
+		end
+	end
+end
+
+-- Every outcome of a Basic capsule with its exact chance.
+function Panels.showOdds(playerGui, state)
+	open(playerGui, "odds", "Capsule odds")
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 8)
+	list.Parent = body
+	local h = math.max(26, math.floor(gui.AbsoluteSize.Y * 0.07))
+	local order = 0
+	local function row(text, colour, tall)
+		order += 1
+		local l = Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -12, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
+		return l
+	end
+	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins. What can come out:")
+	local names = {}
+	for _, sq in Squishies.List do
+		table.insert(names, sq.id)
+	end
+	for _, o in Squishies.basicOdds() do
+		local l = row(string.format("%s   %d%%", o.name, o.chance), Color3.new(1, 1, 1), 1.1)
+		l.BackgroundTransparency = 0
+		l.BackgroundColor3 = Config.Rarities[o.rarity].color
+		Ui.corner(l, 0.3)
+		Ui.stroke(l, Ui.Ink, 2)
+		Ui.pad(l, 0.12)
+		row(string.format("Each of the %d squishies below: %.3f%%", #names, o.each), nil, 0.8)
+	end
+	row("The squishies: " .. table.concat(names, ", ") .. ". Every one comes in all 5 rarities.", nil, 3.4)
+	local pool, bits = 0, {}
+	for r = Config.PityRarity, #Config.Rarities do
+		pool += Config.Rarities[r].chance
+	end
+	for r = Config.PityRarity, #Config.Rarities do
+		table.insert(bits, string.format("%s %.1f%%", Config.Rarities[r].name, Config.Rarities[r].chance / pool * 100))
+	end
+	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is sure to be one (%s).", Config.PityEvery - 1, Config.Rarities[Config.PityRarity].name, table.concat(bits, ", ")), nil, 3.4)
+	if state and state.pityLeft then
+		row("Your next sure Rare or better: within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
+	end
+	row("A new player's first free capsule is always a Rare Bunny, Dragon or Whale.", nil, 2.2)
+end
+
+return Panels

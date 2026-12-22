@@ -1,0 +1,121 @@
+-- Every sound in the game. All ids are free sounds from Roblox's own library, looked up on Roblox's
+-- public toolbox API (apis.roblox.com/toolbox-service) from the licensed uploaders "Roblox",
+-- "APMOfficial" and "ProSoundEffects". Nobody has listened to them yet: they were picked by name and
+-- length, so swap any that sound wrong.
+--
+--   music     1842071889       Whimsical Carousel (a)                      APMOfficial  135 s
+--   coin      9117246569       Pay Phone Dropping Quarters Into Coin Slot 5 ProSoundEffects
+--   crank     9118047781       Ratchet Wrench Gear Winding 3               ProSoundEffects
+--   rattle    9117268552       Pebbles Movement 3                          ProSoundEffects
+--   thunk     9117582906       Plastic Impacts Dish Shaped Planter 4       ProSoundEffects
+--   pop       9113263649       Balloon Pop 3                               ProSoundEffects
+--   horn      9117240797       Party Horn 6                                ProSoundEffects
+--   horn2     9117241274       Party Horn 12                               ProSoundEffects
+--   bell      9114058992       Desk Bell Rings 7                           ProSoundEffects
+--   cheer     9113137529       Applause Nightclub 1                        ProSoundEffects
+--   fanfare   1844584698       Winner                                      APMOfficial  5 s
+--   drumroll  1840444182       Drum Rolls (A)                              APMOfficial  8 s
+--   fireworks 9114447104       Fireworks Fast 2                            ProSoundEffects
+--   stamp     9114026047       Date Stamp Big Office Impact Good Squeak 2  ProSoundEffects
+--   chime     9116394545       Magic Glows Soft Clusters Of Chiming Hits 1 ProSoundEffects
+--   register  9113728625       Cash Register 1                             ProSoundEffects
+--   coins     127645268874265  CoinTransfer_01                             Roblox
+--   click     15675032796      Roblox_UI_Small_Click                       Roblox
+--   whoosh    15675024286      Roblox_UI_Whoosh_01                         Roblox
+--   squeak1-5 9125994570 9125994553 9125994773 9118742154 9119536579  squeeze toys   ProSoundEffects
+local SoundService = game:GetService("SoundService")
+
+local Audio = {}
+
+local IDS = {
+	music = 1842071889,
+	coin = 9117246569,
+	crank = 9118047781,
+	rattle = 9117268552,
+	thunk = 9117582906,
+	pop = 9113263649,
+	horn = 9117240797,
+	horn2 = 9117241274,
+	bell = 9114058992,
+	cheer = 9113137529,
+	fanfare = 1844584698,
+	drumroll = 1840444182,
+	fireworks = 9114447104,
+	stamp = 9114026047,
+	chime = 9116394545,
+	register = 9113728625,
+	coins = 127645268874265,
+	click = 15675032796,
+	whoosh = 15675024286,
+	squeak1 = 9125994570,
+	squeak2 = 9125994553,
+	squeak3 = 9125994773,
+	squeak4 = 9118742154,
+	squeak5 = 9119536579,
+}
+local VOLUME = { music = 0.22, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
+
+local folder = Instance.new("Folder")
+folder.Name = "SquishyAudio"
+folder.Parent = SoundService
+local sounds = {}
+
+local function get(name)
+	local s = sounds[name]
+	if not s and IDS[name] then
+		s = Instance.new("Sound")
+		s.Name = name
+		s.SoundId = "rbxassetid://" .. tostring(IDS[name])
+		s.Volume = VOLUME[name] or 0.7
+		s.Parent = folder
+		sounds[name] = s
+	end
+	return s
+end
+
+-- Never errors: a missing sound is just silence.
+function Audio.play(name, pitch, volume)
+	local s = get(name)
+	if not s then
+		return nil
+	end
+	pcall(function()
+		s.PlaybackSpeed = pitch or 1
+		if volume then
+			s.Volume = volume
+		end
+		s.TimePosition = 0
+		s:Play()
+	end)
+	return s
+end
+
+function Audio.stop(name)
+	local s = sounds[name]
+	if s then
+		pcall(function()
+			s:Stop()
+		end)
+	end
+end
+
+function Audio.squeak(info, pitchScale)
+	Audio.play("squeak" .. tostring(info and info.squeak or 1), (info and info.pitch or 1) * (pitchScale or 1))
+end
+
+function Audio.startMusic()
+	local s = get("music")
+	s.Looped = true
+	pcall(function()
+		s:Play()
+	end)
+end
+
+-- Load the opening's sounds ahead of time so the first capsule is not silent.
+function Audio.preload()
+	for _, name in { "coin", "crank", "rattle", "thunk", "pop", "horn", "bell", "cheer", "chime", "stamp" } do
+		get(name)
+	end
+end
+
+return Audio

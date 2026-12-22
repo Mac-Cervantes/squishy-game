@@ -1,0 +1,171 @@
+<!doctype html><html><head><style>
+body{margin:0;background:#fff;font-family:"Nunito","Baloo 2","Arial Rounded MT Bold","DejaVu Sans",Arial,sans-serif}
+#wrap{position:relative;width:900px;height:1350px}
+canvas{position:absolute;left:0;top:0}
+.lab{position:absolute;width:450px;text-align:center;pointer-events:none}
+.lab b{display:block;font-size:30px;color:#3b3350;letter-spacing:.5px}
+.lab span{display:inline-block;margin-top:4px;font-size:16px;font-weight:700;color:#fff;padding:3px 12px;border-radius:20px}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head>
+<body><div id="wrap"></div>
+<script type="module">
+import * as THREE from 'three';
+const W=900,H=1350,TW=450,TH=450;
+const wrap=document.getElementById('wrap');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(2);renderer.setSize(W,H);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setScissorTest(true);wrap.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0xffe6f0,1.9));
+const sun=new THREE.DirectionalLight(0xfff6e8,1.9);sun.position.set(-5,10,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-5,right:5,top:6,bottom:-2,near:1,far:30});sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.03;sun.shadow.radius=6;scene.add(sun);
+const gBall=new THREE.SphereGeometry(.5,40,28),gBox=new THREE.BoxGeometry(1,1,1),gCyl=new THREE.CylinderGeometry(.5,.5,1,36);
+const wv=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]],wf=[[0,1,2],[0,2,3],[3,2,5],[3,5,4],[0,4,5],[0,5,1],[0,3,4],[1,5,2]];
+const gWedge=new THREE.BufferGeometry();gWedge.setAttribute('position',new THREE.Float32BufferAttribute(wf.flat().flatMap(i=>wv[i]),3));gWedge.computeVertexNormals();
+const mats={};const M=(c,o={})=>{const k=c+JSON.stringify(o);return mats[k]??=new THREE.MeshStandardMaterial({color:c,roughness:o.r??.55,side:THREE.DoubleSide,...(o.e?{emissive:c,emissiveIntensity:o.e}:{})})};
+const D=Math.PI/180;
+function mk(g,geo,c,s,p,r=[0,0,0],o){const m=new THREE.Mesh(geo,M(c,o));m.scale.set(...s);m.position.set(...p);m.rotation.set(r[0]*D,r[1]*D,r[2]*D);m.castShadow=!(o&&o.ns);m.receiveShadow=true;g.add(m);return m}
+const E=(g,c,s,p,r,o)=>mk(g,gBall,c,s,p,r,o), B=(g,c,s,p,r,o)=>mk(g,gBox,c,s,p,r,o), C=(g,c,s,p,r,o)=>mk(g,gCyl,c,s,p,r,o), Wd=(g,c,s,p,r,o)=>mk(g,gWedge,c,s,p,r,o);
+// z of ellipsoid front surface at x,y. el={p:[..],s:[..]}
+const sz=(el,x,y)=>{const a=(x-el.p[0])/(el.s[0]/2),b=(y-el.p[1])/(el.s[1]/2);const t=1-a*a-b*b;return t<=0?null:el.p[2]+el.s[2]/2*Math.sqrt(t)};
+const BLK=0x2a2233,PINK=0xff9fb5;
+function face(g,el,o={}){const y=o.y??el.p[1],cx=o.x??el.p[0],sp=o.sp??.5,es=o.es??.34;
+  for(const sgn of[-1,1]){const x=cx+sgn*sp,z=sz(el,x,y);
+    E(g,BLK,[es,es*1.15,es*.45],[x,y,z],[0,sgn*12,0],{r:.25,ns:1});
+    E(g,0xffffff,[es*.38,es*.38,es*.2],[x-es*.14,y+es*.2,z+es*.2],[0,0,0],{r:.3,e:.5,ns:1});
+    E(g,0xffffff,[es*.18,es*.18,es*.12],[x+es*.16,y-es*.18,z+es*.21],[0,0,0],{r:.3,e:.5,ns:1});
+    if(!o.nocheek){const xc=cx+sgn*(sp+es*.95),yc=y-es*.75,zc=sz(el,xc,yc);E(g,o.cheek??PINK,[.42,.26,.14],[xc,yc,zc-.02],[0,sgn*28,0],{r:.7,ns:1});}}
+  if(!o.nomouth){const ym=y-es*.62;E(g,o.mouth??0x8a2d4a,[.2,.17,.1],[cx,ym,sz(el,cx,ym)],[0,0,0],{r:.4,ns:1});}
+}
+const el=(g,c,s,p,r,o)=>{E(g,c,s,p,r,o);return{p,s}};
+const builders={
+'Carrot':g=>{const O=0xff9838,O2=0xf07f1c,G=0x58c247,G2=0x7fd957;
+  const top=el(g,O,[2.1,1.9,1.95],[0,2.15,0]);E(g,O,[1.7,1.6,1.6],[0,1.4,0]);E(g,O,[1.2,1.3,1.15],[0,.8,0]);E(g,O,[.7,.8,.7],[0,.42,0]);
+  for(const[x,y,w,rz]of[[-.35,1.25,.45,6],[.3,.95,.4,-6],[-.1,.62,.3,4]])E(g,O2,[w,.07,.1],[x,y,sz({p:[0,y<1?.8:1.4,0],s:y<1?[1.2,1.3,1.15]:[1.7,1.6,1.6]},x,y)-.01],[0,x*-25,rz],{ns:1});
+  E(g,G,[.55,1.3,.45],[0,3.55,0]);E(g,G2,[.5,1.15,.42],[-.45,3.4,0],[0,0,28]);E(g,G2,[.5,1.15,.42],[.45,3.4,0],[0,0,-28]);
+  E(g,O,[.5,.36,.4],[-1.05,1.75,.3],[0,0,-35]);E(g,O,[.5,.36,.4],[1.05,1.75,.3],[0,0,35]);
+  face(g,top,{y:2.2,sp:.48});},
+'Strawberry':g=>{const R=0xff4f6d,G=0x4fbf4a,Y=0xffe27a;
+  const a=el(g,R,[2.7,2.0,2.3],[0,1.95,0]),b=el(g,R,[1.9,2.0,1.8],[0,1.1,0]);
+  for(const[x,y]of[[-.95,1.55],[.95,1.55],[-.5,1.15],[.5,1.15],[0,.85],[-.3,.5],[.35,.55],[0,1.42],[-1.1,2.2],[1.1,2.2],[-.7,.82],[.72,.85]]){const z=Math.max(sz(a,x,y)??-9,sz(b,x,y)??-9);E(g,Y,[.13,.2,.1],[x,y,z],[0,x*25,0],{ns:1});}
+  for(let i=0;i<6;i++){const t=i*60*D+.5;E(g,G,[1.15,.2,.55],[Math.cos(t)*.6,2.9-.0,Math.sin(t)*.6],[0,-t/D,-22]);}
+  C(g,0x3f9e3d,[.22,.5,.22],[0,3.15,0],[0,0,8]);
+  face(g,a,{y:2.05,sp:.56});},
+'Bunny':g=>{const Wt=0xfff6ec,P=0xffb3c6;
+  E(g,Wt,[2.0,1.7,1.8],[0,.9,0]);const h=el(g,Wt,[2.4,2.0,2.1],[0,2.25,.1]);
+  E(g,Wt,[.6,1.6,.42],[-.55,3.7,0],[0,0,8]);E(g,P,[.3,1.15,.2],[-.55,3.7,.15],[0,0,8],{ns:1});
+  E(g,Wt,[.6,1.1,.42],[.6,3.45,0],[0,0,-12]);E(g,Wt,[.6,1.1,.42],[1.05,3.75,.12],[0,0,-78]);E(g,P,[.3,.8,.2],[1.08,3.72,.26],[0,0,-78],{ns:1});
+  E(g,Wt,[.75,.42,.95],[-.6,.22,.75]);E(g,Wt,[.75,.42,.95],[.6,.22,.75]);E(g,P,[.3,.18,.3],[-.6,.2,1.15],[60,0,0],{ns:1});E(g,P,[.3,.18,.3],[.6,.2,1.15],[60,0,0],{ns:1});
+  E(g,Wt,[.5,.6,.45],[-.95,1.15,.55],[0,0,-25]);E(g,Wt,[.5,.6,.45],[.95,1.15,.55],[0,0,25]);
+  E(g,Wt,[.7,.7,.7],[0,.6,-1.0]);
+  face(g,h,{y:2.2,sp:.6,nomouth:1});E(g,P,[.2,.15,.12],[0,2.02,sz(h,0,2.02)],[0,0,0],{ns:1});
+  E(g,0xfff0f4,[1.1,1.0,.5],[0,.9,.72],[0,0,0],{ns:1});},
+'Dragon':g=>{const Gn=0x7fe0b0,Cr=0xfff1c9,Pu=0xb98cff,Or=0xffb347;
+  E(g,Gn,[2.1,1.9,2.0],[0,.95,0]);E(g,Cr,[1.4,1.3,.7],[0,.9,.72]);
+  const h=el(g,Gn,[2.5,2.0,2.1],[0,2.35,.2]);
+  const sn=el(g,0xa8f0cc,[1.2,.75,.7],[0,1.95,1.0]);E(g,BLK,[.09,.11,.06],[-.2,2.08,sz(sn,-.2,2.08)],[0,0,0],{ns:1});E(g,BLK,[.09,.11,.06],[.2,2.08,sz(sn,.2,2.08)],[0,0,0],{ns:1});
+  E(g,0x8a2d4a,[.26,.12,.1],[0,1.82,sz(sn,0,1.82)],[0,0,0],{ns:1});
+  E(g,Cr,[.34,.75,.34],[-.75,3.45,.1],[0,0,22]);E(g,Cr,[.34,.75,.34],[.75,3.45,.1],[0,0,-22]);
+  for(const[y,z,s]of[[3.42,.1,.42],[3.3,-.45,.36]])E(g,Or,[s*.7,s*1.3,s],[0,y,z],[-20,0,0]);
+  for(const sg of[-1,1]){E(g,Pu,[.5,1.5,.2],[sg*1.5,1.5,-.6],[0,0,sg*-38]);E(g,Pu,[.5,1.3,.2],[sg*1.85,1.2,-.6],[0,0,sg*-62]);E(g,Pu,[.45,1.0,.2],[sg*1.9,.85,-.6],[0,0,sg*-88]);
+    E(g,Gn,[.72,.45,.9],[sg*.62,.22,.7]);E(g,Gn,[.5,.55,.45],[sg*.98,1.25,.6],[0,0,sg*25]);}
+  E(g,Gn,[.9,.7,.8],[1.25,.4,-.3]);E(g,Gn,[.65,.5,.6],[1.8,.32,.05]);E(g,Gn,[.45,.38,.42],[2.15,.42,.4]);E(g,Or,[.42,.5,.3],[2.35,.72,.6],[0,0,-30]);
+  face(g,h,{y:2.55,sp:.66,es:.36,nomouth:1});},
+'Octopus':g=>{const P=0xc59bff,P2=0xd9bcff;
+  const h=el(g,P,[2.7,2.4,2.5],[0,2.0,0]);
+  for(let i=0;i<8;i++){const t=(i*45+22.5)*D,cx=Math.cos(t),cz=Math.sin(t),up=i%2?.12:0;
+    E(g,P,[.8,.75,.8],[cx*.95,.62,cz*.95]);E(g,P,[.68,.5,.68],[cx*1.5,.3,cz*1.5]);E(g,P,[.5,.45,.5],[cx*1.92,.36+up,cz*1.92]);E(g,P2,[.34,.34,.34],[cx*2.08,.66+up*2,cz*2.08]);}
+  for(const[x,y]of[[-.75,2.85],[.6,2.95],[0,3.02],[-.3,2.7],[.95,2.6]])E(g,P2,[.26,.26,.1],[x,y,sz(h,x,y)],[-(y-2)*40,x*30,0],{ns:1});
+  face(g,h,{y:1.75,sp:.62,es:.36});},
+'Whale':g=>{const Bl=0x6fb8ff,Cr=0xf4fbff,Dk=0x4f9ef0;
+  const b=el(g,Bl,[3.5,2.1,2.3],[-.2,1.15,0]);E(g,Cr,[3.1,1.3,2.15],[-.25,.72,.06]);
+  E(g,Bl,[1.3,.8,.9],[1.55,1.35,0],[0,0,32]);E(g,Bl,[.7,.55,.6],[2.1,1.85,0],[0,0,45]);
+  E(g,Dk,[1.0,.4,.55],[2.1,2.45,0],[0,0,65]);E(g,Dk,[1.0,.4,.55],[2.7,2.05,0],[0,0,5]);
+  E(g,Dk,[.8,.3,.55],[.15,.55,1.1],[0,20,-30]);
+  C(g,0xbfe6ff,[.16,.5,.16],[-.6,2.4,0]);for(const[x,y,s]of[[-.6,2.85,.3],[-1.0,3.1,.26],[-.2,3.1,.26],[-1.25,2.8,.2],[.05,2.8,.2]])E(g,0xbfe6ff,[s,s*1.2,s],[x,y,0],[0,0,0],{r:.25});
+  face(g,b,{x:-.85,y:1.35,sp:.5,es:.32});}
+
+,'Oak Tree':g=>{const Br=0xb07a4f,G=0x5fcf6a,G2=0x79dd7c;
+  C(g,Br,[1.0,1.5,1.0],[0,.75,0]);E(g,Br,[.7,.4,.6],[-.5,.18,.3]);E(g,Br,[.7,.4,.6],[.5,.18,.3]);E(g,Br,[.6,.4,.6],[0,.18,-.5]);
+  const m=el(g,G,[2.8,2.3,2.5],[0,2.55,0]);
+  for(const[x,y,z,d]of[[-1.15,2.2,-.15,1.5],[1.15,2.2,-.15,1.5],[-.75,3.3,-.1,1.5],[.75,3.3,-.1,1.5],[0,3.6,0,1.3],[0,2.3,-.9,1.8]])E(g,G2,[d,d,d],[x,y,z]);
+  for(const[x,y]of[[-.7,3.15],[.8,3.0],[.1,3.35]])E(g,0xff5d6c,[.3,.3,.3],[x,y,sz(m,x,y)+.02]);
+  face(g,m,{y:2.45,sp:.55});},
+'Pine Tree':g=>{const Br=0xb07a4f,G=0x3fb87a,G2=0x57cc8c;
+  C(g,Br,[.8,.7,.8],[0,.35,0]);
+  const t=el(g,G,[2.9,1.6,2.7],[0,1.3,0]);E(g,G2,[2.3,1.4,2.1],[0,2.2,0]);E(g,G,[1.7,1.25,1.6],[0,2.95,0]);E(g,G2,[1.0,1.0,1.0],[0,3.45,0]);
+  E(g,0xffd84a,[.42,.42,.42],[0,3.95,0],[0,0,0],{e:.5});
+  for(const[x,y,el2]of[[-.75,2.15,{p:[0,2.2,0],s:[2.3,1.4,2.1]}],[.6,2.35,{p:[0,2.2,0],s:[2.3,1.4,2.1]}],[-.3,3.0,{p:[0,2.95,0],s:[1.7,1.25,1.6]}],[.45,3.05,{p:[0,2.95,0],s:[1.7,1.25,1.6]}]])E(g,0xffffff,[.2,.2,.14],[x,y,sz(el2,x,y)],[0,x*25,0],{ns:1});
+  face(g,t,{y:1.2,sp:.58});},
+'Cactus':g=>{const T=0xe58f62,T2=0xf0a47a,G=0x66c97f,W=0xffffff;
+  C(g,T,[1.7,1.05,1.7],[0,.52,0]);C(g,T2,[2.0,.35,2.0],[0,1.1,0]);C(g,0x7a5238,[1.75,.1,1.75],[0,1.3,0]);
+  const b=el(g,G,[1.6,2.5,1.5],[0,2.4,0]);
+  E(g,G,[.95,.5,.5],[-.95,2.15,0]);E(g,G,[.5,.95,.5],[-1.35,2.55,0]);E(g,G,[.95,.5,.5],[.95,2.75,0]);E(g,G,[.5,.85,.5],[1.35,3.1,0]);
+  E(g,0xff8fb3,[.55,.3,.55],[.2,3.62,.15]);E(g,0xffe27a,[.24,.24,.24],[.2,3.74,.15]);
+  for(const[x,y]of[[-.45,3.15],[.4,3.2],[0,3.35],[-.5,1.75],[.5,1.7],[0,1.6],[-.25,1.95],[.28,1.92]])E(g,W,[.07,.2,.07],[x,y,sz(b,x,y)],[0,0,0],{ns:1});
+  face(g,b,{y:2.6,sp:.4,es:.3});},
+'Leafy Pot':g=>{const P=0xffc2d4,P2=0xffd6e2,G=0x4fbf6a,G2=0x74d88a;
+  C(g,P,[2.3,1.5,2.3],[0,.75,0]);C(g,P2,[2.6,.4,2.6],[0,1.6,0]);C(g,0x7a5238,[2.3,.1,2.3],[0,1.82,0]);
+  [-62,-32,0,32,62].forEach((a,i)=>{const r=a*D,L=i==2?1.9:1.6;E(g,i%2?G2:G,[1.05,L,.28],[Math.sin(r)*1.15,1.85+Math.cos(r)*1.15,i%2?.25:-.1],[0,0,-a]);E(g,i%2?G:G2,[.08,L*.8,.08],[Math.sin(r)*1.15,1.85+Math.cos(r)*1.15,(i%2?.25:-.1)+.13],[0,0,-a],{ns:1});});
+  face(g,{p:[0,.75,0],s:[2.3,1e6,2.3]},{y:.85,sp:.55,cheek:0xff8fa8});},
+'Sunflower':g=>{const T=0x8fd3f0,T2=0xa9e0f7,G=0x58c247,Y=0xffd23f,Y2=0xffe066;
+  C(g,T,[1.5,.95,1.5],[0,.47,0]);C(g,T2,[1.8,.3,1.8],[0,1.0,0]);C(g,0x7a5238,[1.55,.1,1.55],[0,1.17,0]);
+  C(g,G,[.26,1.3,.26],[0,1.7,0]);E(g,G,[.95,.25,.5],[-.55,1.7,.1],[0,0,-25]);E(g,G,[.95,.25,.5],[.55,1.85,.1],[0,0,25]);
+  for(let i=0;i<12;i++){const a=i*30*D;E(g,i%2?Y:Y2,[.5,.95,.22],[Math.sin(a)*.95,2.85+Math.cos(a)*.95,i%2?0:.08],[0,0,-i*30]);}
+  const c=el(g,0x9a653f,[1.6,1.6,.7],[0,2.85,.12]);
+  face(g,c,{y:2.92,sp:.34,es:.27,cheek:0xff9f7a,mouth:0x4a2a1a});},
+'Mushroom':g=>{const Cr=0xfff3dc,R=0xff5d6c;
+  const st=el(g,Cr,[1.8,2.0,1.7],[0,1.0,0]);const cap=el(g,R,[3.3,1.8,3.1],[0,2.75,0]);
+  C(g,Cr,[2.7,.2,2.7],[0,2.05,0]);
+  for(const[x,y,d]of[[-.9,3.0,.55],[.2,3.25,.6],[1.05,2.85,.45],[-.25,2.75,.35],[.65,2.5,.3],[-1.3,2.55,.3]])E(g,0xffffff,[d,d*.85,.16],[x,y,sz(cap,x,y)-.03],[-(y-2.75)*45,x*28,0],{ns:1});
+  E(g,Cr,[.6,.4,.7],[-.5,.2,.5]);E(g,Cr,[.6,.4,.7],[.5,.2,.5]);
+  face(g,st,{y:1.2,sp:.42,es:.32});}
+
+,'Donut':g=>{const Dg=0xe9b77a,Pk=0xff9ec4,cols=[0xffffff,0x7fd6ff,0xffe066,0x9be88a,0xc59bff];
+  for(let i=0;i<16;i++){const a=i*22.5*D,x=Math.sin(a)*1.1,y=1.75+Math.cos(a)*1.1;E(g,Dg,[1.1,1.1,1.1],[x,y,0]);E(g,Pk,[1.0,1.0,.9],[x,y,.22]);}
+  for(let i=0;i<11;i++){const a=(-100+i*20)*D,r=1.1+((i*7)%5-2)*.11;E(g,cols[i%5],[.3,.11,.11],[Math.sin(a)*r,1.75+Math.cos(a)*r,.68],[0,0,i*47],{ns:1});}
+  face(g,{p:[0,0,.22],s:[1e6,1e6,.94]},{y:.86,sp:.56,es:.3,cheek:0xff6f9f});},
+'Cupcake':g=>{const Wr=0x8fd3f0,Wr2=0xa9e0f7,Fr=0xfff3f7,Fr2=0xffd0e0;
+  C(g,Wr,[2.0,1.1,2.0],[0,.55,0]);C(g,Wr2,[2.3,.35,2.3],[0,1.22,0]);
+  E(g,Fr2,[2.7,.95,2.7],[0,1.75,0]);E(g,Fr,[2.1,.85,2.1],[0,2.3,0]);E(g,Fr2,[1.5,.75,1.5],[0,2.8,0]);E(g,Fr,[.9,.65,.9],[0,3.2,0]);
+  E(g,0xff4f6d,[.5,.5,.5],[0,3.68,0],[0,0,0],{r:.25});C(g,0x4fbf4a,[.07,.4,.07],[.08,4.0,0],[0,0,-15]);
+  [[-.9,1.85,0x7fd6ff],[.3,1.95,0xffe066],[.95,1.75,0x9be88a],[-.4,2.4,0xc59bff],[.5,2.45,0x7fd6ff],[0,2.9,0xffe066]].forEach(([x,y,c],i)=>{const e=y<2.05?{p:[0,1.75,0],s:[2.7,.95,2.7]}:y<2.6?{p:[0,2.3,0],s:[2.1,.85,2.1]}:{p:[0,2.8,0],s:[1.5,.75,1.5]};E(g,c,[.28,.1,.1],[x,y,sz(e,x,y)],[0,0,i*50],{ns:1});});
+  face(g,{p:[0,.72,0],s:[2.0,1e6,2.0]},{y:.68,sp:.48,es:.3});},
+'Ice Cream':g=>{const Wf=0xe8b06a,Wf2=0xd99c52,Pk=0xffb3cf,Ch=0x7a4a32;
+  [[.35,.4],[.6,.38],[.85,.38],[1.1,.38],[1.35,.38],[1.6,.38]].forEach(([d,h],i)=>C(g,i%2?Wf2:Wf,[d,h,d],[0,.2+i*.36,0]));
+  const sc=el(g,Pk,[2.2,2.0,2.1],[0,2.95,0]);
+  for(let i=0;i<10;i++){const a=i*36*D;E(g,Pk,[.6,.5,.6],[Math.sin(a)*.85,2.25,Math.cos(a)*.85]);}
+  E(g,Ch,[1.5,.7,1.45],[0,3.68,0],[0,0,0],{r:.3});E(g,Ch,[.35,.6,.3],[-.6,3.5,.45]);E(g,Ch,[.3,.5,.3],[.55,3.5,.5]);
+  E(g,0xff4f6d,[.42,.42,.42],[0,4.1,0],[0,0,0],{r:.25});
+  face(g,sc,{y:2.85,sp:.5});},
+'Macaron':g=>{const L=0xc9a8ff,L2=0xb893f5,Cr=0xfff3f7;
+  E(g,L,[3.0,1.15,2.8],[0,.6,0]);const top=el(g,L,[3.0,1.25,2.8],[0,1.85,0]);C(g,Cr,[2.6,.5,2.6],[0,1.2,0]);
+  for(let i=0;i<22;i++){const a=i*(360/22)*D;E(g,L2,[.36,.3,.36],[Math.sin(a)*1.36,.98,Math.cos(a)*1.3]);E(g,L2,[.36,.3,.36],[Math.sin(a)*1.36,1.45,Math.cos(a)*1.3]);}
+  face(g,top,{y:1.95,sp:.58});},
+'Pudding':g=>{const Y=0xffd97a,Y2=0xffe39a,Ca=0x9a5a2c,Wh=0xffffff;
+  C(g,Wh,[3.6,.14,3.6],[0,.07,0]);C(g,Y,[2.7,.7,2.7],[0,.49,0]);C(g,Y2,[2.4,.7,2.4],[0,1.19,0]);C(g,Y,[2.1,.6,2.1],[0,1.84,0]);
+  C(g,Ca,[2.12,.22,2.12],[0,2.2,0],[0,0,0],{r:.25});
+  for(const[a,l]of[[-70,.7],[-35,.45],[5,.8],[40,.5],[75,.65],[130,.5],[180,.7],[230,.5]]){const r=a*D;E(g,Ca,[.42,l,.3],[Math.sin(r)*1.0,2.2-l*.35,Math.cos(r)*1.0],[0,a,0],{r:.25});}
+  E(g,Wh,[1.1,.6,1.1],[0,2.5,0]);E(g,Wh,[.7,.5,.7],[0,2.85,0]);E(g,0xff4f6d,[.42,.42,.42],[0,3.25,0],[0,0,0],{r:.25});
+  face(g,{p:[0,1.19,0],s:[2.4,1e6,2.4]},{y:1.25,sp:.52,es:.32,cheek:0xff9f7a});},
+'Lollipop':g=>{const Pk=0xff7fb0,Wh=0xfff6fa,Bl=0x7fd6ff;
+  C(g,0xffffff,[.24,2.0,.24],[0,1.0,0]);E(g,0xffffff,[.5,.3,.5],[0,.15,0]);
+  C(g,Pk,[2.7,.55,2.7],[0,2.95,0],[90,0,0]);C(g,Wh,[2.15,.57,2.15],[0,2.95,0],[90,0,0]);C(g,Pk,[1.6,.59,1.6],[0,2.95,0],[90,0,0]);C(g,Wh,[1.05,.61,1.05],[0,2.95,0],[90,0,0]);C(g,Pk,[.5,.63,.5],[0,2.95,0],[90,0,0]);
+  E(g,0xffd23f,[.75,.5,.3],[-.42,1.55,.15],[0,0,25]);E(g,0xffd23f,[.75,.5,.3],[.42,1.55,.15],[0,0,-25]);E(g,0xffb300,[.32,.32,.32],[0,1.52,.2]);
+  face(g,{p:[0,0,0],s:[1e6,1e6,.64]},{y:2.7,sp:.6,es:.32,cheek:0xff5d9a});}
+};
+const SETS={base:[['Carrot','Veggie Patch',0xffe9d1,'#f39a3d'],['Strawberry','Fruit Bowl',0xffdfe6,'#f0597a'],['Bunny','Animal Pals',0xe3f3ff,'#6aa9e8'],['Dragon','Mythical Beasts',0xe0f7ea,'#49b98a'],['Octopus','Sea Creatures',0xefe4ff,'#9a72e0'],['Whale','Sea Creatures',0xdff0ff,'#4f9ef0']],nature:[['Oak Tree','Nature',0xe4f6dc,'#4fae5a'],['Pine Tree','Nature',0xdff5ec,'#3fa878'],['Cactus','Nature',0xfff0d9,'#e0884f'],['Leafy Pot','Nature',0xffe6ee,'#ee7fa0'],['Sunflower','Nature',0xe2f4fd,'#4aa8d8'],['Mushroom','Nature',0xffe3e3,'#ee5d6c']],dessert:[['Donut','Sweet Treats',0xffe6f1,'#ee6fa5'],['Cupcake','Sweet Treats',0xe2f4fd,'#4aa8d8'],['Ice Cream','Sweet Treats',0xfff0d9,'#d99247'],['Macaron','Sweet Treats',0xefe4ff,'#9a72e0'],['Pudding','Sweet Treats',0xfff6d6,'#d9a020'],['Lollipop','Sweet Treats',0xffe3ec,'#ee5d8f']]};
+const tiles=SETS[new URLSearchParams(location.search).get('set')||'base'];
+const only=new URLSearchParams(location.search).get('only');
+const cam=new THREE.PerspectiveCamera(26,TW/TH,.1,100);
+tiles.forEach(([name,set,bg,chip],i)=>{const col=i%2,row=Math.floor(i/2);
+  const g=new THREE.Group();builders[name](g);
+  const ped=new THREE.Mesh(gCyl,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}));ped.scale.set(5.2,.3,5.2);ped.position.y=-.15;ped.receiveShadow=true;g.add(ped);
+  const bb=new THREE.Box3().setFromObject(g);const cx=(bb.min.x+bb.max.x)/2;
+  scene.add(g);
+  cam.position.set(cx+2.4,4.2,12.8);cam.lookAt(cx,1.35,0);
+  renderer.setViewport(col*TW,H-(row+1)*TH,TW,TH);renderer.setScissor(col*TW,H-(row+1)*TH,TW,TH);renderer.setClearColor(bg);renderer.render(scene,cam);scene.remove(g);
+  const d=document.createElement('div');d.className='lab';d.style.left=col*TW+'px';d.style.top=row*TH+362+'px';d.innerHTML=`<b>${name}</b><span style="background:${chip}">${set}</span>`;wrap.appendChild(d);
+});
+window.done=true;
+</script></body></html>

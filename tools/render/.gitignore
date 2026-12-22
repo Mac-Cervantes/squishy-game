@@ -1,0 +1,5 @@
+scene.json
+node_modules/
+package*.json
+gui/
+bg.png

@@ -1,0 +1,30 @@
+-- Every number a playtest might change lives here. All of them are first guesses.
+local Config = {}
+
+Config.GameName = "Squishy Carnival"
+Config.DataStore = "SquishyData_v1"
+
+-- Rarities in order. chance = percent in a Basic capsule (must add up to 100).
+-- earn = Coins per payout while on a shelf. sell = fixed value (selling comes in a later step).
+Config.Rarities = {
+	{ name = "Common", chance = 60, earn = 1, sell = 10, color = Color3.fromRGB(170, 180, 196) },
+	{ name = "Uncommon", chance = 25, earn = 2, sell = 40, color = Color3.fromRGB(94, 214, 122) },
+	{ name = "Rare", chance = 10, earn = 5, sell = 200, color = Color3.fromRGB(84, 160, 255) },
+	{ name = "Epic", chance = 4, earn = 15, sell = 1000, color = Color3.fromRGB(190, 110, 255) },
+	{ name = "Legendary", chance = 1, earn = 50, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
+}
+
+Config.BasicPrice = 100 -- Coins for a Basic capsule
+Config.FreeCapsules = 3 -- free openings for a new player
+Config.StarterChoices = { "Bunny", "Dragon", "Whale" } -- the first capsule is always a Rare one of these
+Config.StarterRarity = 3
+Config.PityEvery = 10 -- a Rare or better at least every 10 capsules
+Config.PityRarity = 3
+
+Config.ShelfSlots = 8
+Config.PayoutSeconds = 5 -- shelves pay every 5 seconds
+Config.MachineRange = 30 -- studs: how close you must be to use the machine
+
+Config.TentCount = 8 -- one tent shop per player; also the most players a server should hold
+
+return Config

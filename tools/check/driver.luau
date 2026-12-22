@@ -1,0 +1,328 @@
+---------------------------------------------------------------- the play-through
+local function check(ok, what)
+	if ok then
+		print("ok  ", what)
+	else
+		fail(what)
+	end
+end
+
+-- the same tree default.project.json builds
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = new("Folder")
+Shared.Name = "Shared"
+Shared.Parent = ReplicatedStorage
+local ServerScriptService = game:GetService("ServerScriptService")
+local Server = new("Folder")
+Server.Name = "Server"
+Server.Parent = ServerScriptService
+local Players = game:GetService("Players")
+local mainServer, mainClient
+local clientFolder = new("Folder")
+clientFolder.Name = "Client"
+for key in SOURCES do
+	local kind, file = string.match(key, "^(%w+)/(.+)%.lua$")
+	if kind == "shared" then
+		addScript("ModuleScript", key, file, Shared)
+	elseif kind == "server" then
+		if string.find(file, "%.server$") then
+			mainServer = addScript("Script", key, (string.gsub(file, "%.server$", "")), Server)
+		else
+			addScript("ModuleScript", key, file, Server)
+		end
+	elseif kind == "client" then
+		if string.find(file, "%.client$") then
+			mainClient = addScript("LocalScript", key, (string.gsub(file, "%.client$", "")), clientFolder)
+		else
+			addScript("ModuleScript", key, file, clientFolder)
+		end
+	end
+end
+
+print("== server starts")
+runScript(mainServer)
+pump(0.5)
+local carnival = workspace:FindFirstChild("Carnival")
+check(carnival ~= nil, "the carnival is built")
+check(ReplicatedStorage:FindFirstChild("Remotes") ~= nil, "remotes exist")
+
+local function makePlayer(id, name)
+	local p = new("Player")
+	p._props.Name = name
+	p._props.DisplayName = name
+	p._props.UserId = id
+	local char = new("Model")
+	char._props.Name = name
+	local hrp = new("Part")
+	hrp._props.Name = "HumanoidRootPart"
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+	hrp.Parent = char
+	char.Parent = workspace
+	p._props.Character = char
+	local gui = new("PlayerGui")
+	gui._props.Name = "PlayerGui"
+	gui.Parent = p
+	local ps = new("PlayerScripts")
+	ps._props.Name = "PlayerScripts"
+	ps.Parent = p
+	-- Roblox puts its own PlayerModule here; this one just counts the calls
+	SOURCES["test/PlayerModule.lua"] = "return { GetControls = function() return { Enable = function() CONTROLS = true end, Disable = function() CONTROLS = false end } end }"
+	addScript("ModuleScript", "test/PlayerModule.lua", "PlayerModule", ps)
+	p.Parent = Players
+	Players.PlayerAdded:Fire(p)
+	return p, hrp
+end
+
+print("== a new player joins")
+local me, hrp = makePlayer(101, "Tester")
+LOCAL = me
+Players._props.LocalPlayer = me
+clientFolder.Parent = me.PlayerScripts
+pump(0.5)
+runScript(mainClient)
+pump(2)
+
+local gui = me.PlayerGui
+local hud = gui:FindFirstChild("Hud")
+check(hud ~= nil, "the screen buttons are built")
+local function find(root, pred)
+	for _, d in root:GetDescendants() do
+		if pred(d) then return d end
+	end
+	return nil
+end
+local function textOf(d) return d._props.Text end
+local function button(root, pattern)
+	return find(root, function(d) return d.ClassName == "TextButton" and type(textOf(d)) == "string" and string.find(textOf(d), pattern) ~= nil end)
+end
+local action = button(hud, "Drop your coin")
+check(action ~= nil and action.Visible == true, "a new player sees the Drop your coin button at once")
+GUISHOT("1-arrive", gui)
+local tent = find(carnival, function(d) return d.ClassName == "Model" and d:GetAttribute("Owner") == 101 end)
+check(tent ~= nil, "the player got a tent shop")
+
+local GetState = ReplicatedStorage.Remotes.GetState
+local function state()
+	local out
+	task.spawn(function() out = GetState:InvokeServer() end)
+	return out
+end
+
+local seen = {}
+local function openOne(label, pick)
+	local before = state()
+	local b = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
+	if not pick then
+		check(b ~= nil, label .. ": the capsule button is showing (" .. tostring(b and textOf(b)) .. ")")
+		b.MouseButton1Click:Fire()
+	end
+	pump(3.2)
+	local opening = gui:FindFirstChild("Opening")
+	check(opening ~= nil and opening.Enabled == true, label .. ": the full-screen opening is up within 3.2 s")
+	local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+	pump(0.8)
+	for i = 1, 3 do
+		tap.MouseButton1Down:Fire()
+		pump(0.3)
+		if i == 2 then GUISHOT("2-shake-" .. label, gui) end
+	end
+	pump(0.45)
+	GUISHOT("3-pop-" .. label, gui)
+	pump(3.05) -- long enough for a Legendary's drum roll
+	local card = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and #d:GetChildren() > 5 and d:FindFirstChildOfClass("UIListLayout") end)
+	check(card ~= nil, label .. ": the reveal card is showing")
+	local lines = {}
+	for _, d in card:GetDescendants() do
+		if (d.ClassName == "TextLabel" or d.ClassName == "TextButton") then table.insert(lines, textOf(d)) end
+	end
+	print("      card: " .. table.concat(lines, " | "))
+	GUISHOT("4-card-" .. label, gui)
+	local after = state()
+	check(after.opened == before.opened + 1, label .. ": the server counted one capsule")
+	-- squish it
+	local view = find(opening, function(d) return d.ClassName == "ViewportFrame" end)
+	view.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch })
+	pump(0.4)
+	view.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+	pump(0.6)
+	return opening, card, after
+end
+
+print("== the three free capsules")
+local opening, card, s = openOne("capsule 1")
+check(s.free == 2 and s.coins == 0, "capsule 1 was free")
+local firstId
+for id, row in s.inv do firstId = id check(row[3] == 1, "the first squishy is a Rare (" .. id .. ")") end
+check(firstId == "Bunny" or firstId == "Dragon" or firstId == "Whale", "the first squishy is one of the three starters")
+button(card, "Open another").MouseButton1Click:Fire()
+opening, card, s = openOne("capsule 2", true)
+button(card, "Open another").MouseButton1Click:Fire()
+opening, card, s = openOne("capsule 3", true)
+check(s.free == 0 and s.tut == 1, "after three capsules the game sends you to your shop")
+check(button(card, "Open another") == nil, "no Open another button with 0 Coins")
+local done = button(card, "Go to my shop") or button(card, "Done")
+done.MouseButton1Click:Fire()
+pump(1)
+check(opening.Enabled == false, "the opening closes")
+local guide = find(workspace, function(d) return d.ClassName == "BillboardGui" and d.Enabled and d:FindFirstChildOfClass("TextLabel") and string.find(textOf(d:FindFirstChildOfClass("TextLabel")), "shelf") ~= nil end)
+check(guide ~= nil, "the guide arrow now points at the shelf")
+
+print("== stocking the shelf")
+local shelf = tent:FindFirstChild("Shelf")
+hrp._props.CFrame = CFrame.new(shelf.Position + Vector3.new(0, 0, 0))
+pump(0.5)
+local prompt = shelf:FindFirstChildOfClass("ProximityPrompt")
+check(prompt.Enabled == true, "the shelf prompt is on for the owner")
+prompt.Triggered:Fire(me)
+pump(0.5)
+local filled = 0
+for _, d in tent:GetDescendants() do
+	if d._props.Name == "Slot" and d:GetAttribute("Squishy") ~= "" then
+		filled += 1
+		check(d:FindFirstChildOfClass("Model") ~= nil, "a squishy model stands on the shelf (" .. d:GetAttribute("Squishy") .. ")")
+		local click = find(d, function(x) return x.ClassName == "ClickDetector" end)
+		click.MouseClick:Fire(me)
+	end
+end
+check(filled >= 1 and filled <= 3, "the shelf shows the squishies (" .. filled .. ")")
+pump(2.5)
+local panels = gui:FindFirstChild("Panels")
+check(panels ~= nil and panels.Enabled == true, "the Dex opens by itself after the first stocking")
+local views = 0
+for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
+check(views == 18, "the Dex shows all 18 squishies (" .. views .. ")")
+GUISHOT("5-dex", gui)
+button(panels, "^X$").MouseButton1Click:Fire()
+pump(0.5)
+check(panels.Enabled == false, "the Dex closes")
+
+print("== shelf earnings")
+local c0 = state().coins
+pump(21, 15)
+local c1 = state().coins
+check(c1 > c0, "the shelf paid Coins (" .. c0 .. " -> " .. c1 .. " in 21 s)")
+local secondsTo100 = 100 / ((c1 - c0) / 20)
+print(string.format("      a new player needs about %.0f s of shelf time for the next capsule", secondsTo100))
+
+print("== paying for a capsule")
+hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+pump(math.max(1, secondsTo100 + 6), 10)
+local pay = button(hud, "Open capsule")
+check(pay ~= nil and pay.Visible, "the button offers a capsule for Coins")
+GUISHOT("7-hud-coins", gui)
+local odds = button(hud, "^Odds$")
+check(odds ~= nil and odds.Visible, "a labelled Odds button is beside it")
+odds.MouseButton1Click:Fire()
+pump(0.5)
+GUISHOT("6-odds", gui)
+local sum, rows = 0, 0
+for _, d in panels:GetDescendants() do
+	if d.ClassName == "TextLabel" then
+		local pct = string.match(textOf(d), "^%a+%s+(%d+)%%$")
+		if pct then sum += tonumber(pct) rows += 1 end
+	end
+end
+check(rows == 5 and sum == 100, "the odds list shows 5 rarities adding up to 100% (" .. sum .. ")")
+button(panels, "^X$").MouseButton1Click:Fire()
+pump(0.5)
+opening, card, s = openOne("paid capsule")
+button(card, "Done").MouseButton1Click:Fire()
+pump(1)
+
+print("== every squishy in every rarity, straight through the opening screen")
+local Opening = modules[clientFolder:FindFirstChild("Opening")].value
+local Squishies = modules[Shared:FindFirstChild("Squishies")].value
+for i, sq in Squishies.List do
+	local rarity = (i - 1) % 5 + 1
+	local result
+	task.spawn(function()
+		result = Opening.play(gui, { id = sq.id, rarity = rarity, isNew = i % 2 == 0, count = 2, setLeft = 3, oneIn = 30, state = { dex = 5, total = 90, free = 0 } }, { againText = "Open another: 100 Coins" })
+	end)
+	pump(1)
+	local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+	for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.2) end
+	pump(4)
+	if rarity >= 4 then GUISHOT("8-" .. sq.id .. "-rarity" .. rarity, gui) end
+	local c = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") end)
+	local b = c and button(c, "Done")
+	if b then b.MouseButton1Click:Fire() end
+	pump(0.5)
+	if result ~= "done" then fail("opening " .. sq.id .. " rarity " .. rarity .. " did not finish") end
+end
+check(true, "18 openings played")
+pump(1)
+local leftovers = 0
+for _, d in opening:GetDescendants() do if d.ClassName == "Part" then leftovers += 1 end end
+check(leftovers == 0, "no model parts left behind in the opening screen (" .. leftovers .. ")")
+
+print("== 3,000 capsules on the server: odds, lucky streak, saving")
+local OpenCapsule = ReplicatedStorage.Remotes.OpenCapsule
+local Data = modules[Server:FindFirstChild("Data")].value
+local data = Data.get(me)
+local counts, worst, streak = { 0, 0, 0, 0, 0 }, 0, 0
+for _ = 1, 3000 do
+	data.coins = 1000
+	NOW += 2
+	local r
+	task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+	if not r or r.error then fail("server refused a capsule: " .. tostring(r and r.error)) break end
+	counts[r.rarity] += 1
+	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
+end
+print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
+check(worst <= 9, "never more than 9 capsules in a row without a Rare or better")
+check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] > counts[5] and counts[5] > 0, "rarer squishies come up less often")
+pump(1)
+prompt.Triggered:Fire(me)
+pump(3)
+if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
+
+data.coins = 1000
+NOW += 2
+local paid
+task.spawn(function() paid = OpenCapsule.OnServerInvoke(me) end)
+check(paid and data.coins == 1000 - 100, "a capsule costs exactly 100 Coins")
+
+-- cheats the server must refuse
+data.coins = 0
+NOW += 2
+local r
+task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+check(r and r.error ~= nil, "no Coins, no capsule (" .. tostring(r and r.error) .. ")")
+data.coins = 1000
+hrp._props.CFrame = CFrame.new(300, 3, 300)
+NOW += 2
+task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+check(r and r.error ~= nil, "too far from the machine, no capsule (" .. tostring(r and r.error) .. ")")
+hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+NOW += 2
+task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+check(r and r.error ~= nil, "two capsules in the same instant: the second is refused")
+
+print("== a second player, then leaving and coming back")
+local other = makePlayer(202, "Friend")
+pump(1)
+local tent2 = find(carnival, function(d) return d.ClassName == "Model" and d:GetAttribute("Owner") == 202 end)
+check(tent2 ~= nil and tent2 ~= tent, "the second player gets a different tent")
+local savedCoins, savedDex = data.coins, state().dex
+Players.PlayerRemoving:Fire(me)
+me.Parent = nil
+pump(1)
+check(SAVES >= 1, "leaving saves the player")
+check(tent:GetAttribute("Owner") == 0, "the tent is free again")
+local empty = true
+for _, d in tent:GetDescendants() do if d._props.Name == "Slot" and d:FindFirstChildOfClass("Model") then empty = false end end
+check(empty, "the shelf is cleared when its owner leaves")
+me.Parent = Players
+Players.PlayerAdded:Fire(me)
+pump(1)
+local back = state()
+check(back.coins == savedCoins and back.dex == savedDex and back.free == 0, "coming back loads the same Coins and collection")
+pump(70, 5)
+check(SAVES >= 3, "autosave runs")
+
+print("== scene for the preview picture")
+DUMP(workspace)
+
+print(string.format("== done: %d failures, %d warnings", FAILS, WARNED))

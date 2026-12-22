@@ -1,0 +1,118 @@
+<!doctype html><html><head>
+<!-- Draws an interface snapshot from the test (gui/<name>.json) roughly the way Roblox lays it out:
+     UDim2 sizes, anchor points, corners, strokes, gradients, list and grid layouts, scaled text, and
+     the 3D models inside viewports. A rough stand-in, good for catching layout mistakes. -->
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&display=block" rel="stylesheet">
+<style>body{margin:0;background:#223;overflow:hidden} .g{position:absolute;box-sizing:border-box} .t{display:flex;align-items:center;justify-content:center;text-align:center;font-family:'Fredoka','Arial Rounded MT Bold',sans-serif;font-weight:600;line-height:1.05;white-space:nowrap}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head><body>
+<script>window.addEventListener('error', () => { window.done = true; }); window.addEventListener('unhandledrejection', () => { window.done = true; });</script>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1560), H = +(q.get('h') || 720);
+const guis = await (await fetch('gui/' + q.get('f') + '.json')).json();
+if (q.get('bg')) { const b = document.createElement('img'); b.src = q.get('bg'); b.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px`; document.body.appendChild(b); }
+const rgb = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
+const kids = (n, cls) => (n.k || []).filter(k => k.c === cls);
+const one = (n, cls) => kids(n, cls)[0];
+const viewports = [];
+function place(n, box, parentEl) {
+  // box = content box of the parent {x,y,w,h} in px, relative to parentEl
+  if (n.Visible === false) return null;
+  const s = n.Size, p = n.Position, a = n.AnchorPoint || [0, 0];
+  let w = box.w * s[0] + s[1], h = box.h * s[2] + s[3];
+  if (n.SizeConstraint === 'RelativeYY') w = box.h * s[0] + s[1];
+  if (n.SizeConstraint === 'RelativeXX') h = box.w * s[2] + s[3];
+  const ar = one(n, 'UIAspectRatioConstraint');
+  if (ar) {
+    if (ar.AspectType === 'ScaleWithParentSize') { if (ar.DominantAxis === 'Width') h = w / ar.AspectRatio; else w = h * ar.AspectRatio; }
+    else if (w / h > ar.AspectRatio) w = h * ar.AspectRatio; else h = w / ar.AspectRatio;
+  }
+  const x = box.x + box.w * p[0] + p[1] - a[0] * w, y = box.y + box.h * p[2] + p[3] - a[1] * h;
+  return draw(n, x, y, w, h, parentEl);
+}
+function draw(n, x, y, w, h, parentEl) {
+  const el = document.createElement('div'); el.className = 'g';
+  Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const bt = n.BackgroundTransparency ?? 0;
+  const grad = one(n, 'UIGradient');
+  if (grad) {
+    const c = grad.Color || [[1, 1, 1], [1, 1, 1]], t = grad.Transparency || [[0, 0], [1, 0]];
+    const stops = t.map(([time, tr]) => { const k = c[0].map((v, i) => v + (c[1][i] - v) * time); const base = n.BackgroundColor3 || [1, 1, 1]; return rgb(k.map((v, i) => v * base[i]), (1 - tr) * (1 - bt)) + ' ' + time * 100 + '%'; });
+    el.style.background = `linear-gradient(${(grad.Rotation || 0) + 90}deg, ${stops.join(',')})`;
+  } else if (bt < 1 && n.BackgroundColor3) el.style.background = rgb(n.BackgroundColor3, 1 - bt);
+  const corner = one(n, 'UICorner'); if (corner) el.style.borderRadius = Math.min(w, h) * corner.CornerRadius[0] + corner.CornerRadius[1] + 'px';
+  const stroke = one(n, 'UIStroke');
+  const isText = n.c === 'TextLabel' || n.c === 'TextButton';
+  const borderStroke = stroke && (!isText || stroke.ApplyStrokeMode === 'Border');
+  if (borderStroke) el.style.boxShadow = `0 0 0 ${stroke.Thickness}px ${rgb(stroke.Color)}`;
+  if (n.Rotation) el.style.transform = `rotate(${n.Rotation}deg)`;
+  if (n.c === 'ScrollingFrame') el.style.overflow = 'hidden';
+  parentEl.appendChild(el);
+  const pad = one(n, 'UIPadding');
+  const px = pad ? w * pad.PaddingLeft[0] + pad.PaddingLeft[1] : 0, py = pad ? h * pad.PaddingTop[0] + pad.PaddingTop[1] : 0;
+  const inner = { x: px, y: py, w: w - 2 * px, h: h - 2 * py };
+  if (isText && n.Text) {
+    const t = document.createElement('div'); t.className = 'g t'; t.textContent = n.Text;
+    Object.assign(t.style, { left: inner.x + 'px', top: inner.y + 'px', width: inner.w + 'px', height: inner.h + 'px', color: rgb(n.TextColor3 || [0, 0, 0]) });
+    if (n.TextXAlignment === 'Left') t.style.justifyContent = 'flex-start';
+    if (n.TextWrapped) t.style.whiteSpace = 'normal';
+    if (stroke && !borderStroke) { t.style.webkitTextStroke = `${stroke.Thickness * 2}px ${rgb(stroke.Color)}`; t.style.paintOrder = 'stroke fill'; }
+    el.appendChild(t);
+    // TextScaled: the biggest size that fits the box (Roblox stops at 100)
+    let lo = 4, hi = 100;
+    const m = document.createElement('span'); m.style.cssText = 'position:absolute;visibility:hidden;font-family:Fredoka;font-weight:600;line-height:1.05;' + (n.TextWrapped ? `white-space:normal;display:block;width:${inner.w}px` : 'white-space:nowrap');
+    m.textContent = n.Text; document.body.appendChild(m);
+    while (hi - lo > 0.5) { const mid = (lo + hi) / 2; m.style.fontSize = mid + 'px'; if (m.offsetWidth <= inner.w + 0.5 && m.offsetHeight <= inner.h + 0.5) lo = mid; else hi = mid; }
+    m.remove(); const cap = one(n, 'UITextSizeConstraint'); if (cap && cap.MaxTextSize) lo = Math.min(lo, cap.MaxTextSize); t.style.fontSize = lo + 'px';
+  }
+  if (n.c === 'ViewportFrame') { viewports.push({ n, el, w, h }); return el; }
+  const list = one(n, 'UIListLayout'), grid = one(n, 'UIGridLayout');
+  const children = (n.k || []).filter(k => !k.c.startsWith('UI') && k.Visible !== false);
+  if (list) {
+    const sorted = [...children].sort((a, b) => (a.LayoutOrder || 0) - (b.LayoutOrder || 0));
+    const gap = inner.h * list.Padding[0] + list.Padding[1];
+    const sizes = sorted.map(k => ({ w: inner.w * k.Size[0] + k.Size[1], h: inner.h * k.Size[2] + k.Size[3] }));
+    const total = sizes.reduce((a, s) => a + s.h, 0) + gap * (sorted.length - 1);
+    let cy = inner.y + (list.VerticalAlignment === 'Center' ? (inner.h - total) / 2 : 0);
+    sorted.forEach((k, i) => { const cx = inner.x + (list.HorizontalAlignment === 'Center' ? (inner.w - sizes[i].w) / 2 : 0); draw(k, cx, cy, sizes[i].w, sizes[i].h, el); cy += sizes[i].h + gap; });
+    if (total > inner.h + 1 && n.c !== 'ScrollingFrame') console.log('OVERFLOW list in', n.Name, Math.round(total), '>', Math.round(inner.h));
+  } else if (grid) {
+    const cw = grid.CellSize[1] + inner.w * grid.CellSize[0], ch = grid.CellSize[3] + inner.h * grid.CellSize[2], gx = grid.CellPadding[1], gy = grid.CellPadding[3];
+    const cols = Math.max(1, Math.floor((inner.w + gx) / (cw + gx)));
+    [...children].sort((a, b) => (a.LayoutOrder || 0) - (b.LayoutOrder || 0)).forEach((k, i) => draw(k, inner.x + (i % cols) * (cw + gx), inner.y + Math.floor(i / cols) * (ch + gy), cw, ch, el));
+  } else for (const k of children) place(k, inner, el);
+  return el;
+}
+const top = +(q.get('inset') || 0);
+for (const g of [...guis].sort((a, b) => (a.DisplayOrder || 0) - (b.DisplayOrder || 0))) {
+  if (g.Enabled === false) continue;
+  const root = document.createElement('div'); root.className = 'g';
+  const inset = g.IgnoreGuiInset ? 0 : top;
+  Object.assign(root.style, { left: 0, top: inset + 'px', width: W + 'px', height: H - inset + 'px', overflow: 'hidden' });
+  document.body.appendChild(root);
+  for (const k of g.k) if (!k.c.startsWith('UI')) place(k, { x: 0, y: 0, w: W, h: H - inset }, root);
+}
+// 3D models inside viewports
+const geoBall = new THREE.SphereGeometry(0.5, 28, 18), geoBox = new THREE.BoxGeometry(1, 1, 1);
+const geoCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 32); geoCyl.rotateZ(Math.PI / 2);
+for (const v of viewports) {
+  if (!v.n.parts.length || !v.n.cam || v.w < 4) continue;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(v.w, v.h); r.outputColorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0xe8dcf0, 2.0)); const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-5, 10, 8); sc.add(sun);
+  for (const p of v.n.parts) {
+    const c = new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace);
+    const mat = p.m === 'Neon' ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: .55 });
+    if (p.t > 0) { mat.transparent = true; mat.opacity = 1 - p.t; mat.depthWrite = false; }
+    const m = new THREE.Mesh(p.s === 'Ball' || p.s === 'Ellipsoid' ? geoBall : p.s === 'Cylinder' ? geoCyl : geoBox, mat); const R = p.r; let s = p.z;
+    if (p.s === 'Ball') { const d = Math.min(...s); s = [d, d, d]; }
+    m.matrixAutoUpdate = false; m.matrix.set(R[0], R[1], R[2], p.p[0], R[3], R[4], R[5], p.p[1], R[6], R[7], R[8], p.p[2], 0, 0, 0, 1).multiply(new THREE.Matrix4().makeScale(s[0], s[1], s[2])); sc.add(m);
+  }
+  const cm = v.n.cam, cam = new THREE.PerspectiveCamera(cm[6], v.w / v.h, 0.1, 500); cam.position.set(cm[0], cm[1], cm[2]); cam.lookAt(cm[3], cm[4], cm[5]);
+  r.render(sc, cam);
+  const img = new Image(); img.src = r.domElement.toDataURL(); img.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; v.el.appendChild(img);
+  r.dispose(); r.forceContextLoss();
+}
+await document.fonts.ready; await new Promise(r => setTimeout(r, 300));
+window.done = true;
+</script></body></html>

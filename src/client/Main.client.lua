@@ -1,0 +1,526 @@
+-- Squishy Carnival client: the buttons on screen, the capsule machine's moving parts, the guide arrow,
+-- the squishies on shelves, and Coins popping out of your shop.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Squishies = require(Shared.Squishies)
+local Builder = require(Shared.SquishyBuilder)
+local Audio = require(script.Parent.Audio)
+local Ui = require(script.Parent.Ui)
+local Opening = require(script.Parent.Opening)
+local Panels = require(script.Parent.Panels)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local OpenCapsule = Remotes:WaitForChild("OpenCapsule")
+local GetState = Remotes:WaitForChild("GetState")
+
+local carnival = workspace:WaitForChild("Carnival")
+local machine = carnival:WaitForChild("CapsuleMachine")
+local machineBase = machine:WaitForChild("Base")
+
+local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {} }
+local opening = false -- true from pressing the button until the reveal is closed
+
+---------------------------------------------------------------- screen buttons
+
+local hud = Ui.new("ScreenGui", { Name = "Hud", ResetOnSpawn = false, DisplayOrder = 5 }, playerGui)
+
+local coinPill = Ui.new("Frame", { Size = UDim2.fromScale(0.2, 0.085), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.015), BackgroundColor3 = Ui.Ink }, hud)
+Ui.corner(coinPill, 0.5)
+Ui.stroke(coinPill, Ui.Gold, 3)
+local coinDot = Ui.new("Frame", { Size = UDim2.fromScale(0.7, 0.7), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5), BackgroundColor3 = Ui.Gold }, coinPill)
+Ui.corner(coinDot, 0.5)
+Ui.stroke(coinDot, Color3.fromRGB(200, 130, 20), 2)
+local coinText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.68, 0.7), Position = UDim2.fromScale(0.27, 0.15), Text = "0", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }, coinPill)
+
+local dexButton = Ui.button("Dex", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.13, 0.1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.42), Visible = false })
+
+local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
+local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
+local pityText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.5, 0.045), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.815), TextColor3 = Color3.new(1, 1, 1), Visible = false, Text = "" }, hud)
+Ui.textStroke(pityText, Ui.Ink, 2)
+
+local toastText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.7, 0.07), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12), TextColor3 = Color3.new(1, 1, 1), Visible = false, Text = "" }, hud)
+Ui.textStroke(toastText, Ui.Ink, 3)
+local toastId = 0
+local function toast(text, colour)
+	toastId += 1
+	local id = toastId
+	toastText.Text = text
+	toastText.TextColor3 = colour or Color3.new(1, 1, 1)
+	toastText.Visible = true
+	task.delay(3.5, function()
+		if toastId == id then
+			toastText.Visible = false
+		end
+	end)
+end
+
+local function commas(n)
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return out
+end
+
+local nearMachine = false
+local function refresh()
+	coinText.Text = commas(state.coins)
+	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
+	dexButton.Visible = state.tut >= 2 and not opening
+	local show = nearMachine and not opening and not Panels.isOpen()
+	action.Visible = show
+	oddsButton.Visible = show and state.free == 0
+	pityText.Visible = show and state.free == 0
+	if state.free > 0 then
+		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
+		action.BackgroundColor3 = Ui.Pink
+	elseif state.coins >= Config.BasicPrice then
+		action.Text = "Open capsule: " .. tostring(Config.BasicPrice) .. " Coins"
+		action.BackgroundColor3 = Ui.Pink
+	else
+		action.Text = "Need " .. tostring(Config.BasicPrice) .. " Coins"
+		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
+	end
+	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
+end
+
+local function setState(s)
+	if not s then
+		return
+	end
+	local inv = s.inv or state.inv
+	local before = state.coins
+	state = s
+	state.inv = inv
+	if s.coins > before then
+		Ui.tween(coinPill, 0.08, { Size = UDim2.fromScale(0.22, 0.095) }).Completed:Connect(function()
+			Ui.tween(coinPill, 0.15, { Size = UDim2.fromScale(0.2, 0.085) })
+		end)
+	end
+	refresh()
+end
+
+---------------------------------------------------------------- the capsule machine
+
+-- Moves a whole model by setting every part from its saved place. (Turning a model a little at a
+-- time with PivotTo lets tiny maths errors pile up until the parts drift apart.)
+local function rig(model)
+	local home = model:GetPivot()
+	local offsets = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			offsets[d] = home:ToObjectSpace(d.CFrame)
+		end
+	end
+	return function(cf)
+		for p, off in offsets do
+			p.CFrame = cf * off
+		end
+	end, home
+end
+
+local S = machine:GetAttribute("Scale") or 1 -- how much bigger than life the machine is built
+local turnCrank, crankHome = rig(machine:WaitForChild("Crank"))
+local ballHome = {}
+for _, b in machine:WaitForChild("Balls"):GetChildren() do
+	ballHome[b] = b.CFrame
+end
+local bulbs = machine:WaitForChild("Bulbs"):GetChildren()
+local bulbColour = {}
+for _, b in bulbs do
+	bulbColour[b] = b.Color
+end
+local chaseSpeed = 4
+local rattleUntil = 0
+
+local function setControls(on)
+	pcall(function()
+		local controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls()
+		if on then
+			controls:Enable()
+		else
+			controls:Disable()
+		end
+	end)
+end
+
+-- Coin in, crank round, capsules rattle, one drops into the tray. About 2.5 seconds.
+local function machineShow()
+	local at = machineBase.CFrame
+	chaseSpeed = 16
+	-- the coin flies from you into the slot
+	local coin = Instance.new("Part")
+	coin.Shape = Enum.PartType.Cylinder
+	coin.Size = Vector3.new(0.2, 1.1, 1.1)
+	coin.Color = Ui.Gold
+	coin.Material = Enum.Material.Neon
+	coin.Anchored = true
+	coin.CanCollide = false
+	coin.CanQuery = false
+	local slot = (at * CFrame.new(-1.35 * S, 1.1 * S, 3.6 * S)).Position
+	local char = player.Character
+	local from = char and char:FindFirstChild("HumanoidRootPart") and char.HumanoidRootPart.Position or slot + Vector3.new(0, 0, 8)
+	coin.CFrame = CFrame.new(from) * CFrame.Angles(0, math.pi / 2, 0)
+	coin.Parent = workspace
+	Ui.tween(coin, 0.35, { CFrame = CFrame.new(slot) * CFrame.Angles(0, math.pi / 2, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.wait(0.35)
+	coin:Destroy()
+	Audio.play("coin")
+	task.wait(0.3)
+	-- two turns of the crank, with a click each half turn
+	Audio.play("crank")
+	rattleUntil = os.clock() + 1.5
+	Audio.play("rattle", 1, 0.6)
+	local t0 = os.clock()
+	while os.clock() - t0 < 1.1 do
+		local k = (os.clock() - t0) / 1.1
+		turnCrank(crankHome * CFrame.Angles(k * math.pi * 4, 0, 0))
+		task.wait()
+	end
+	turnCrank(crankHome)
+	Audio.play("rattle", 1.3, 0.6)
+	-- a capsule rolls out of the chute into the tray
+	local cap = Instance.new("Part")
+	cap.Shape = Enum.PartType.Ball
+	cap.Size = Vector3.new(1.5, 1.5, 1.5) * S
+	cap.Color = Ui.Pink
+	cap.Material = Enum.Material.SmoothPlastic
+	cap.Anchored = true
+	cap.CanCollide = false
+	cap.CFrame = at * CFrame.new(0, -1.9 * S, 3.2 * S)
+	cap.Parent = workspace
+	Ui.tween(cap, 0.45, { CFrame = at * CFrame.new(0, -1.75 * S, 4.5 * S) }, Enum.EasingStyle.Bounce)
+	task.wait(0.4)
+	Audio.play("thunk")
+	task.wait(0.3)
+	cap:Destroy()
+	chaseSpeed = 4
+end
+
+local function openCapsule()
+	if opening or Panels.isOpen() then
+		return
+	end
+	opening = true
+	refresh()
+	Audio.play("click")
+	local again = true
+	local first = true
+	while again do
+		again = false
+		local ok, result = pcall(function()
+			return OpenCapsule:InvokeServer()
+		end)
+		if not ok or type(result) ~= "table" then
+			toast("Something went wrong. Try again!")
+			break
+		end
+		if result.error then
+			toast(result.error)
+			break
+		end
+		setState(result.state)
+		if first then
+			setControls(false)
+			first = false
+		end
+		machineShow()
+		local s = result.state
+		local againText
+		if s.free > 0 then
+			againText = "Open another (FREE)"
+		elseif s.coins >= Config.BasicPrice then
+			againText = "Open another: " .. tostring(Config.BasicPrice) .. " Coins"
+		end
+		local doneText = "Done"
+		if s.free == 0 and s.tut == 1 then
+			doneText = againText and "Done" or "Go to my shop!"
+		end
+		local choice = Opening.play(playerGui, result, { againText = againText, doneText = doneText })
+		again = choice == "again"
+	end
+	setControls(true)
+	opening = false
+	refresh()
+end
+
+action.MouseButton1Click:Connect(openCapsule)
+oddsButton.MouseButton1Click:Connect(function()
+	Audio.play("click")
+	Panels.showOdds(playerGui, state)
+	refresh()
+end)
+dexButton.MouseButton1Click:Connect(function()
+	Audio.play("click")
+	Panels.showDex(playerGui, state)
+	refresh()
+end)
+
+---------------------------------------------------------------- squishies on shelves
+
+local SHELF_SCALE = 0.62
+local shelf = {} -- [slot part] = { obj, squash, vel }
+
+local function fillSlot(slot)
+	local old = shelf[slot]
+	if old then
+		Builder.destroy(old.obj)
+		shelf[slot] = nil
+	end
+	local id, rarity = slot:GetAttribute("Squishy"), slot:GetAttribute("Rarity")
+	if type(id) ~= "string" or id == "" or not Builder.has(id) or type(rarity) ~= "number" or rarity < 1 then
+		return
+	end
+	local obj = Builder.build(id, rarity)
+	local rec = { obj = obj, squash = 0.3, vel = 0, slot = slot, moving = true }
+	Builder.place(obj, slot.CFrame, SHELF_SCALE, Vector3.new(1, 0.3, 1))
+	obj.model.Parent = slot
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 40
+	click.Parent = obj.root
+	click.MouseClick:Connect(function()
+		-- squish!
+		rec.vel = -9
+		rec.moving = true
+		Audio.squeak(Squishies.ById[id])
+	end)
+	shelf[slot] = rec
+	if slot:GetAttribute("Owner") == player.UserId then
+		Audio.squeak(Squishies.ById[id])
+	end
+end
+
+local function watchSlot(slot)
+	fillSlot(slot)
+	slot:GetAttributeChangedSignal("Squishy"):Connect(function()
+		fillSlot(slot)
+	end)
+	slot:GetAttributeChangedSignal("Rarity"):Connect(function()
+		fillSlot(slot)
+	end)
+end
+for _, slot in CollectionService:GetTagged("SquishySlot") do
+	watchSlot(slot)
+end
+CollectionService:GetInstanceAddedSignal("SquishySlot"):Connect(watchSlot)
+
+---------------------------------------------------------------- guide arrow
+
+local guidePart = Instance.new("Part")
+guidePart.Anchored = true
+guidePart.CanCollide = false
+guidePart.CanQuery = false
+guidePart.Transparency = 1
+guidePart.Size = Vector3.new(1, 1, 1)
+guidePart.Parent = workspace
+local guideGui = Ui.new("BillboardGui", { Size = UDim2.fromScale(11, 5.5), AlwaysOnTop = true, Enabled = false, LightInfluence = 0 }, guidePart)
+local guideText = Ui.new("TextLabel", { Size = UDim2.fromScale(1, 0.5), Text = "", TextColor3 = Color3.new(1, 1, 1) }, guideGui)
+Ui.textStroke(guideText, Ui.Ink, 3)
+local guideArrow = Ui.new("TextLabel", { Size = UDim2.fromScale(1, 0.5), Position = UDim2.fromScale(0, 0.5), Text = "▼", TextColor3 = Ui.Gold }, guideGui)
+Ui.textStroke(guideArrow, Ui.Ink, 3)
+local guideA0 = Instance.new("Attachment")
+guideA0.Parent = guidePart
+local guideA1 = Instance.new("Attachment")
+local beam = Instance.new("Beam")
+beam.Attachment0 = guideA1
+beam.Attachment1 = guideA0
+beam.FaceCamera = true
+beam.Width0, beam.Width1 = 1.2, 1.2
+beam.Color = ColorSequence.new(Ui.Gold)
+beam.Transparency = NumberSequence.new(0.35)
+beam.LightEmission = 1
+beam.Enabled = false
+beam.Parent = guidePart
+
+local function myTent()
+	return state.tent > 0 and carnival:FindFirstChild("Tent" .. tostring(state.tent)) or nil
+end
+
+-- One instruction at a time, four words at most.
+local function guideTarget()
+	if opening or Panels.isOpen() then
+		return nil
+	end
+	if state.free > 0 then
+		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), state.opened == 0 and "Drop your coin!" or "Open another!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
+	end
+	local tent = myTent()
+	if state.tut == 1 and tent and tent:FindFirstChild("Shelf") then
+		local p = tent.Shelf.Position
+		return p + Vector3.new(0, 7, 0), "Stock your shelf!", Vector3.new(p.X, 1, p.Z)
+	end
+	return nil
+end
+
+---------------------------------------------------------------- every frame
+
+local wheel = carnival:FindFirstChild("FerrisWheel") and carnival.FerrisWheel:FindFirstChild("Wheel")
+local turnWheel, wheelHome
+if wheel then
+	turnWheel, wheelHome = rig(wheel)
+end
+local slow = 0
+local clock = 0
+
+RunService.RenderStepped:Connect(function(dt)
+	dt = math.min(dt, 0.1)
+	clock += dt
+
+	-- squishies settle and bounce on their shelves
+	for slot, rec in shelf do
+		local animated = rec.obj.rarity >= 4
+		if rec.moving then
+			rec.vel += (1 - rec.squash) * 220 * dt
+			rec.vel *= math.max(0, 1 - 8 * dt)
+			rec.squash = math.clamp(rec.squash + rec.vel * dt, 0.3, 1.5)
+			local wide = 1 / math.sqrt(rec.squash)
+			Builder.place(rec.obj, slot.CFrame, SHELF_SCALE, Vector3.new(wide, rec.squash, wide))
+			if math.abs(rec.vel) < 0.02 and math.abs(1 - rec.squash) < 0.005 then
+				rec.moving = false
+				Builder.place(rec.obj, slot.CFrame, SHELF_SCALE)
+			end
+		end
+		if animated then
+			Builder.animate(rec.obj, clock)
+		end
+	end
+
+	-- capsules jump around in the dome while the crank turns
+	if os.clock() < rattleUntil then
+		for b, home in ballHome do
+			b.CFrame = home + Vector3.new(math.random() - 0.5, math.random() * 0.9, math.random() - 0.5) * (0.7 * S)
+		end
+	elseif rattleUntil ~= 0 then
+		rattleUntil = 0
+		for b, home in ballHome do
+			b.CFrame = home
+		end
+	end
+
+	-- bulbs chase around the machine
+	local step = math.floor(clock * chaseSpeed)
+	for i, b in bulbs do
+		local on = (i + step) % 3 ~= 0
+		b.Color = on and bulbColour[b] or bulbColour[b]:Lerp(Color3.new(0, 0, 0), 0.6)
+	end
+
+	-- guide arrow bobs over the next thing to do, with a line of light leading there
+	local at, text, ground = guideTarget()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if at then
+		guidePart.Position = at + Vector3.new(0, math.sin(clock * 4) * 0.8, 0)
+		guideText.Text = text
+		guideGui.Enabled = true
+		if hrp and ground then
+			if guideA1.Parent ~= hrp then
+				-- a respawn destroys the old attachment along with the old character
+				guideA1 = Instance.new("Attachment")
+				guideA1.Parent = hrp
+				beam.Attachment0 = guideA1
+			end
+			guideA0.WorldPosition = ground
+			beam.Enabled = (hrp.Position - ground).Magnitude > 14
+		else
+			beam.Enabled = false
+		end
+	else
+		guideGui.Enabled = false
+		beam.Enabled = false
+	end
+
+	-- a few slower jobs, ten times a second
+	slow += dt
+	if slow >= 0.1 then
+		slow = 0
+		if turnWheel then
+			turnWheel(wheelHome * CFrame.Angles(clock * 0.06, 0, 0))
+		end
+		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2
+		if near ~= nearMachine then
+			nearMachine = near
+			refresh()
+		end
+		if action.Visible and state.free > 0 then
+			local s = 1 + math.sin(clock * 6) * 0.04
+			action.Size = UDim2.fromScale(0.34 * s, 0.13 * s)
+		end
+	end
+end)
+
+---------------------------------------------------------------- messages from the server
+
+Remotes:WaitForChild("StateChanged").OnClientEvent:Connect(setState)
+
+Remotes:WaitForChild("Toast").OnClientEvent:Connect(function(text, rarity)
+	toast(text, rarity and Config.Rarities[rarity] and Config.Rarities[rarity].color or nil)
+	Audio.play("bell")
+end)
+
+-- Coins pop out of your shelf
+Remotes:WaitForChild("CoinPop").OnClientEvent:Connect(function(amount)
+	local tent = myTent()
+	local shelfPart = tent and tent:FindFirstChild("Shelf")
+	if not shelfPart then
+		return
+	end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp or (hrp.Position - shelfPart.Position).Magnitude > 70 then
+		return
+	end
+	Audio.play("register", 1, 0.3)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.Position = shelfPart.Position + Vector3.new(0, 3, 0)
+	anchor.Parent = workspace
+	local bb = Ui.new("BillboardGui", { Size = UDim2.fromScale(7, 2.4), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 80 }, anchor)
+	local label = Ui.new("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "+" .. commas(amount) .. " Coins", TextColor3 = Ui.Gold }, bb)
+	Ui.textStroke(label, Ui.Ink, 3)
+	Ui.tween(anchor, 1.3, { Position = anchor.Position + Vector3.new(0, 5, 0) })
+	task.delay(1.4, function()
+		anchor:Destroy()
+	end)
+end)
+
+-- After the first shelf is stocked the Dex opens by itself, once.
+Remotes:WaitForChild("ShowDex").OnClientEvent:Connect(function()
+	task.wait(1.2)
+	while opening do
+		task.wait(0.2)
+	end
+	Audio.play("chime")
+	Panels.showDex(playerGui, state)
+	refresh()
+end)
+
+---------------------------------------------------------------- start
+
+Audio.preload()
+Audio.startMusic()
+setState(GetState:InvokeServer())
+-- the Dex and Odds windows change which buttons show; keep them in step
+task.spawn(function()
+	local was = false
+	while true do
+		task.wait(0.25)
+		local now = Panels.isOpen()
+		if now ~= was then
+			was = now
+			refresh()
+		end
+	end
+end)
