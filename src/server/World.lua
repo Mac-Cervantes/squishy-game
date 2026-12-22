@@ -13,6 +13,17 @@ local BULBS = { rgb(255, 92, 110), rgb(255, 205, 70), rgb(110, 225, 130), rgb(10
 local TENTS = { rgb(235, 72, 88), rgb(70, 150, 240), rgb(245, 170, 50), rgb(90, 200, 120), rgb(180, 110, 240), rgb(240, 110, 170), rgb(60, 195, 200), rgb(240, 120, 60) }
 local CREAM = rgb(255, 246, 232)
 local GOLD = rgb(255, 200, 70)
+local SETCOLS = {} -- the capsules in the globe come in the seven set colours
+do
+	local names = {}
+	for name in Config.SetColours do
+		table.insert(names, name)
+	end
+	table.sort(names) -- a fixed order, so the globe looks the same on every server
+	for _, name in names do
+		table.insert(SETCOLS, Config.SetColours[name])
+	end
+end
 local TENT_RADIUS = 68 -- far enough out that 16 tents, 22 studs wide, stand side by side
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
 
@@ -192,7 +203,7 @@ local function machine()
 		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0, 3.4)
 		local y = rng:NextNumber(-3.3, -0.2)
 		r = math.min(r, math.sqrt(math.max(0, 13.7 - y * y)) * 0.95)
-		local b = ball(1.4 * S, P(math.cos(a) * r, 11.5 + y, math.sin(a) * r), BULBS[i % #BULBS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
+		local b = ball(1.4 * S, P(math.cos(a) * r, 11.5 + y, math.sin(a) * r), SETCOLS[i % #SETCOLS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
 		b.Name = "Ball"
 	end
 	column(4.2 * S, 0.9 * S, P(0, 15.9, 0), RED, m)

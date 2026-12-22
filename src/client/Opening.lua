@@ -251,9 +251,8 @@ function Opening.play(playerGui, info, opts)
 	gui.Enabled = true
 	Audio.play("whoosh")
 
-	-- Always pink: a random shell colour looked like it meant something (Mac, 2026-12-22). The other
-	-- colours are kept for later capsule kinds. Rarity shows only in the glow from the seam.
-	local parts, seam = capsuleModel(SHELL[1])
+	-- the shell colour shows the set; rarity shows only in the glow from the seam
+	local parts, seam = capsuleModel(Config.SetColours[Squishies.ById[info.id].set] or SHELL[1])
 	local squishy = Builder.build(info.id, info.rarity, { plain = true })
 	Builder.place(squishy, CFrame.new(0, -100, 0), 1)
 	squishy.model.Parent = viewport

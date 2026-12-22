@@ -163,7 +163,7 @@ local function setControls(on)
 end
 
 -- Coin in, crank round, capsules rattle, one drops into the tray. About 2.5 seconds.
-local function machineShow()
+local function machineShow(capColour)
 	chaseSpeed = 16
 	-- the coin flies from you into the slot
 	local coin = Instance.new("Part")
@@ -200,7 +200,7 @@ local function machineShow()
 	local cap = Instance.new("Part")
 	cap.Shape = Enum.PartType.Ball
 	cap.Size = Vector3.new(1.3, 1.3, 1.3) * S
-	cap.Color = Ui.Pink
+	cap.Color = capColour or Ui.Pink
 	cap.Material = Enum.Material.SmoothPlastic
 	cap.Anchored = true
 	cap.CanCollide = false
@@ -241,7 +241,8 @@ local function openCapsule()
 			setControls(false)
 			first = false
 		end
-		machineShow()
+		local sq = Squishies.ById[result.id]
+		machineShow(sq and Config.SetColours[sq.set])
 		local s = result.state
 		local againText
 		if s.free > 0 then

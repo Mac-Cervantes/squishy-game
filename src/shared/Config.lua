@@ -15,6 +15,17 @@ Config.Rarities = {
 	{ name = "Legendary", chance = 0.1, earn = 50, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
 }
 
+-- A capsule's shell colour tells you which set is inside (Mac's idea, 2026-12-22).
+Config.SetColours = {
+	["Veggie Patch"] = Color3.fromRGB(255, 150, 60), -- orange
+	["Fruit Bowl"] = Color3.fromRGB(240, 70, 80), -- red
+	["Animal Pals"] = Color3.fromRGB(255, 205, 70), -- yellow
+	["Mythical Beasts"] = Color3.fromRGB(175, 110, 245), -- purple
+	["Sea Creatures"] = Color3.fromRGB(80, 170, 255), -- blue
+	["Nature Nook"] = Color3.fromRGB(100, 205, 115), -- green
+	["Dessert Cart"] = Color3.fromRGB(255, 120, 175), -- pink
+}
+
 Config.BasicPrice = 100 -- Coins for a Basic capsule
 Config.FreeCapsules = 3 -- free openings for a new player
 Config.StarterChoices = { "Bunny", "Dragon", "Whale" } -- the first capsule is always a Rare one of these
