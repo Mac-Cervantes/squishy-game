@@ -155,7 +155,6 @@ end
 
 -- Coin in, crank round, capsules rattle, one drops into the tray. About 2.5 seconds.
 local function machineShow()
-	local at = machineBase.CFrame
 	chaseSpeed = 16
 	-- the coin flies from you into the slot
 	local coin = Instance.new("Part")
@@ -166,7 +165,7 @@ local function machineShow()
 	coin.Anchored = true
 	coin.CanCollide = false
 	coin.CanQuery = false
-	local slot = (at * CFrame.new(-1.35 * S, 1.1 * S, 3.6 * S)).Position
+	local slot = machine:WaitForChild("Slot").Position
 	local char = player.Character
 	local from = char and char:FindFirstChild("HumanoidRootPart") and char.HumanoidRootPart.Position or slot + Vector3.new(0, 0, 8)
 	coin.CFrame = CFrame.new(from) * CFrame.Angles(0, math.pi / 2, 0)
@@ -191,14 +190,14 @@ local function machineShow()
 	-- a capsule rolls out of the chute into the tray
 	local cap = Instance.new("Part")
 	cap.Shape = Enum.PartType.Ball
-	cap.Size = Vector3.new(1.5, 1.5, 1.5) * S
+	cap.Size = Vector3.new(1.3, 1.3, 1.3) * S
 	cap.Color = Ui.Pink
 	cap.Material = Enum.Material.SmoothPlastic
 	cap.Anchored = true
 	cap.CanCollide = false
-	cap.CFrame = at * CFrame.new(0, -1.9 * S, 3.2 * S)
+	cap.CFrame = CFrame.new(machine:WaitForChild("Chute").Position)
 	cap.Parent = workspace
-	Ui.tween(cap, 0.45, { CFrame = at * CFrame.new(0, -1.75 * S, 4.5 * S) }, Enum.EasingStyle.Bounce)
+	Ui.tween(cap, 0.45, { CFrame = CFrame.new(machine:WaitForChild("Tray").Position + Vector3.new(0, 0.8 * S, 0)) }, Enum.EasingStyle.Bounce)
 	task.wait(0.4)
 	Audio.play("thunk")
 	task.wait(0.3)

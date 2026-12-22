@@ -6,7 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local World = {}
-World.MachineScale = 1.4
+World.MachineScale = 1.3
 
 local rgb = Color3.fromRGB
 local BULBS = { rgb(255, 92, 110), rgb(255, 205, 70), rgb(110, 225, 130), rgb(100, 190, 255), rgb(205, 130, 255), rgb(255, 150, 60) }
@@ -142,74 +142,81 @@ local function machine()
 	end
 	local RED = rgb(240, 70, 90)
 
-	column(11 * S, 0.6 * S, P(0, 0.3, 0), GOLD, m, { Name = "Step" })
-	local base = block(V(7, 6, 7), P(0, 3.6, 0), RED, m, { Name = "Base" })
-	for _, sx in { -1, 1 } do
-		for _, sz in { -1, 1 } do
-			column(1 * S, 6.2 * S, P(sx * 3.5, 3.7, sz * 3.5), GOLD, m)
-		end
-	end
-	local plate = block(V(4.6, 3, 0.3), P(0, 4.6, 3.6), GOLD, m, { Name = "Plate", Material = Enum.Material.Metal })
-	block(V(0.5, 1.5, 0.2), P(-1.35, 4.7, 3.8), rgb(40, 30, 50), m, { Name = "Slot" })
-	local price = block(V(4.4, 0.9, 0.1), P(0, 6.25, 3.56), rgb(60, 36, 80), m, { Name = "Price" })
+	local DARK = rgb(40, 30, 50)
+	local METAL = { Material = Enum.Material.Metal }
+
+	-- A classic gumball-machine shape: round red body, gold trim, glass globe, red cap, lit sign.
+	column(10 * S, 0.5 * S, P(0, 0.25, 0), GOLD, m, { Name = "Step" })
+	column(7.4 * S, 0.7 * S, P(0, 0.85, 0), rgb(200, 50, 72), m, { Name = "Foot" })
+	local base = column(6.6 * S, 5.6 * S, P(0, 3.9, 0), RED, m, { Name = "Base" })
+	column(7 * S, 0.4 * S, P(0, 1.35, 0), GOLD, m, METAL)
+	column(7 * S, 0.4 * S, P(0, 6.7, 0), GOLD, m, METAL)
+
+	-- front panel: price on top, coin slot on the left, crank on the right
+	block(V(4.2, 3.6, 1.2), P(0, 4.7, 2.85), GOLD, m, { Name = "Plate", Material = Enum.Material.Metal })
+	local price = block(V(3.8, 0.7, 0.1), P(0, 6.0, 3.47), rgb(60, 36, 80), m, { Name = "Price" })
 	sign(price, Enum.NormalId.Back, tostring(Config.BasicPrice) .. " Coins", rgb(255, 232, 150))
+	block(V(0.9, 1.7, 0.1), P(-1.2, 4.5, 3.47), rgb(250, 250, 255), m, METAL)
+	block(V(0.35, 1.2, 0.15), P(-1.2, 4.5, 3.52), DARK, m, { Name = "Slot" }) -- the client flies the coin here
 
 	-- the crank: the client turns this whole model around the hub
 	local crank = Instance.new("Model")
 	crank.Name = "Crank"
 	crank.Parent = m
-	local hubAt = P(0.8, 4.5, 3.95)
-	local hub = part({ Shape = Enum.PartType.Cylinder, Size = V(0.5, 1.5, 1.5), CFrame = hubAt * CFrame.Angles(0, math.pi / 2, 0), Color = rgb(250, 250, 255), Material = Enum.Material.Metal, Name = "Hub" }, crank)
-	block(V(0.4, 2.2, 0.3), hubAt * CFrame.new((0) * S, (0) * S, (0.3) * S), rgb(250, 250, 255), crank, { Material = Enum.Material.Metal })
-	ball(0.8 * S, hubAt * CFrame.new((0) * S, (1.05) * S, (0.5) * S), RED, crank)
-	ball(0.8 * S, hubAt * CFrame.new((0) * S, (-1.05) * S, (0.5) * S), RED, crank)
+	local hubAt = P(0.75, 4.4, 3.65)
+	local hub = part({ Shape = Enum.PartType.Cylinder, Size = V(0.4, 1.9, 1.9), CFrame = hubAt * CFrame.Angles(0, math.pi / 2, 0), Color = rgb(250, 250, 255), Material = Enum.Material.Metal, Name = "Hub" }, crank)
+	block(V(0.45, 1.9, 0.35), hubAt * CFrame.new(0, 0, 0.35 * S), RED, crank)
+	ball(0.7 * S, hubAt * CFrame.new(0, 0.85 * S, 0.5 * S), RED, crank)
+	ball(0.7 * S, hubAt * CFrame.new(0, -0.85 * S, 0.5 * S), RED, crank)
 	crank.PrimaryPart = hub
 
-	block(V(3, 1.8, 0.2), P(0, 1.7, 3.56), rgb(40, 30, 50), m, { Name = "Chute" })
-	local tray = block(V(3.8, 0.4, 2.2), P(0, 0.9, 4.5), GOLD, m, { Name = "Tray", Material = Enum.Material.Metal })
-	block(V(3.8, 0.9, 0.3), P(0, 1.3, 5.5), GOLD, m, { Material = Enum.Material.Metal })
+	-- where the capsule comes out, and the tray that catches it
+	block(V(2.7, 1.8, 0.9), P(0, 2.2, 2.9), GOLD, m, METAL)
+	block(V(2.2, 1.4, 0.9), P(0, 2.15, 2.97), DARK, m, { Name = "Chute" }) -- the capsule starts here
+	block(V(2.7, 0.3, 1.7), P(0, 1.2, 4.1), GOLD, m, { Name = "Tray", Material = Enum.Material.Metal }) -- and lands here
+	block(V(2.7, 0.7, 0.25), P(0, 1.4, 4.95), GOLD, m, METAL)
 	for _, sx in { -1, 1 } do
-		block(V(0.3, 0.9, 2.2), P(sx * 1.9, 1.3, 4.5), GOLD, m, { Material = Enum.Material.Metal })
+		block(V(0.25, 0.7, 1.7), P(sx * 1.35, 1.4, 4.1), GOLD, m, METAL)
 	end
 
-	column(6.4 * S, 0.8 * S, P(0, 7, 0), GOLD, m, { Material = Enum.Material.Metal })
-	-- SmoothPlastic, because Glass was invisible on a phone
-	local dome = ball(10 * S, P(0, 11.6, 0), rgb(200, 235, 255), m, { Name = "Dome", Material = Enum.Material.SmoothPlastic, Transparency = 0.55, CanCollide = false })
+	-- the globe of capsules. SmoothPlastic, because Glass was invisible on a phone.
+	column(5.4 * S, 0.8 * S, P(0, 7.1, 0), GOLD, m, METAL)
+	local dome = ball(9 * S, P(0, 11.5, 0), rgb(200, 235, 255), m, { Name = "Dome", Transparency = 0.6, CanCollide = false })
 	light(dome, rgb(255, 230, 190), 36, 0.8)
 	local balls = Instance.new("Folder")
 	balls.Name = "Balls"
 	balls.Parent = m
 	local rng = Random.new(7)
-	for i = 1, 26 do
-		-- piled in the lower half of the dome
-		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0, 3.1)
+	for i = 1, 30 do
+		-- piled in the lower half of the globe
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0, 3.4)
 		local y = rng:NextNumber(-3.3, -0.2)
-		local reach = math.sqrt(math.max(0, 16 - y * y)) * 0.8
-		r = math.min(r, reach)
-		local b = ball(1.5 * S, P(math.cos(a) * r, 11.6 + y, math.sin(a) * r), BULBS[i % #BULBS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
+		r = math.min(r, math.sqrt(math.max(0, 13.7 - y * y)) * 0.95)
+		local b = ball(1.4 * S, P(math.cos(a) * r, 11.5 + y, math.sin(a) * r), BULBS[i % #BULBS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
 		b.Name = "Ball"
 	end
-	column(4.4 * S, 1 * S, P(0, 16.6, 0), RED, m)
-	ball(1.6 * S, P(0, 17.7, 0), GOLD, m)
+	column(4.2 * S, 0.9 * S, P(0, 15.9, 0), RED, m)
+	column(4.6 * S, 0.3 * S, P(0, 15.5, 0), GOLD, m, METAL)
+	ball(1.3 * S, P(0, 16.7, 0), GOLD, m)
 
 	-- lit sign on top and chasing bulbs
-	local board = block(V(10, 2.6, 0.6), P(0, 20.3, 0), rgb(60, 36, 80), m, { Name = "Sign" })
+	column(0.5 * S, 1.2 * S, P(0, 17.6, 0), GOLD, m)
+	local board = block(V(8, 2, 0.5), P(0, 19.2, 0), rgb(60, 36, 80), m, { Name = "Sign" })
 	sign(board, Enum.NormalId.Back, "CAPSULES", rgb(255, 232, 150))
-	column(0.5 * S, 2 * S, P(0, 18.6, 0), GOLD, m)
 	local bulbs = Instance.new("Folder")
 	bulbs.Name = "Bulbs"
 	bulbs.Parent = m
 	local n = 0
 	for i = 0, 7 do
-		for _, y in { 18.75, 21.85 } do
+		for _, y in { 18.0, 20.4 } do
 			n += 1
-			bulb(P(-4.9 + i * 1.4, y, 0.2), n, bulbs, 0.6 * S)
+			bulb(P(-3.85 + i * 1.1, y, 0.15), n, bulbs, 0.5 * S)
 		end
 	end
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
 		n += 1
-		bulb(P(math.cos(a) * 3.3, 7.55, math.sin(a) * 3.3), n, bulbs, 0.55 * S)
+		bulb(P(math.cos(a) * 3.55, 6.7, math.sin(a) * 3.55), n, bulbs, 0.5 * S)
 	end
 	m.PrimaryPart = base
 	return m
