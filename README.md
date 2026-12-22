@@ -49,7 +49,7 @@ Every price, chance and payout is a first guess in `src/shared/Config.lua`.
     rojo build -o SquishyCarnival.rbxl
 
 Then publish the file to the place (Roblox Open Cloud place publishing, or open it in Studio).
-Set the place's **Server Size to 8** in the Creator Dashboard: there are 8 tent shops per server.
+Set the place's **Server Size to 16** in the Creator Dashboard: there are 16 tent shops per server.
 
 ## Check before publishing
 

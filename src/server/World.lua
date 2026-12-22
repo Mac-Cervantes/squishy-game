@@ -13,6 +13,7 @@ local BULBS = { rgb(255, 92, 110), rgb(255, 205, 70), rgb(110, 225, 130), rgb(10
 local TENTS = { rgb(235, 72, 88), rgb(70, 150, 240), rgb(245, 170, 50), rgb(90, 200, 120), rgb(180, 110, 240), rgb(240, 110, 170), rgb(60, 195, 200), rgb(240, 120, 60) }
 local CREAM = rgb(255, 246, 232)
 local GOLD = rgb(255, 200, 70)
+local TENT_RADIUS = 68 -- far enough out that 16 tents, 22 studs wide, stand side by side
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
 
 local root
@@ -116,8 +117,8 @@ end
 
 local function ground()
 	block(Vector3.new(700, 4, 700), CFrame.new(0, -2.2, 0), rgb(38, 92, 74), nil, { Material = Enum.Material.Grass, Name = "Grass" })
-	column(132, 0.4, CFrame.new(0, -0.2, 0), rgb(112, 88, 84), nil, { Name = "Midway" })
-	column(64, 0.4, CFrame.new(0, -0.1, 0), rgb(168, 132, 110), nil, { Name = "Plaza" })
+	column(172, 0.4, CFrame.new(0, -0.2, 0), rgb(112, 88, 84), nil, { Name = "Midway" })
+	column(100, 0.4, CFrame.new(0, -0.1, 0), rgb(168, 132, 110), nil, { Name = "Plaza" })
 	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(196, 84, 108), nil, { Name = "MachineRug" })
 	-- you cannot walk off into the dark
 	for i = 0, 3 do
@@ -246,7 +247,7 @@ end
 
 local function tent(i)
 	local a = (i - 0.5) / Config.TentCount * math.pi * 2
-	local pos = Vector3.new(math.sin(a) * 52, 0, math.cos(a) * 52)
+	local pos = Vector3.new(math.sin(a) * TENT_RADIUS, 0, math.cos(a) * TENT_RADIUS)
 	local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0)) -- -Z is the open front, facing the plaza
 	local colour = TENTS[(i - 1) % #TENTS + 1]
 	local m = Instance.new("Model")

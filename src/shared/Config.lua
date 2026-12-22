@@ -25,6 +25,6 @@ Config.ShelfSlots = 8
 Config.PayoutSeconds = 5 -- shelves pay every 5 seconds
 Config.MachineRange = 30 -- studs: how close you must be to use the machine
 
-Config.TentCount = 8 -- one tent shop per player; also the most players a server should hold
+Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
 return Config
