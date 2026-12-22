@@ -300,6 +300,12 @@ local function tent(i)
 	for j = 0, 9 do
 		block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m)
 	end
+	-- striped side walls, so the only way in is the open front
+	for _, sx in { -1, 1 } do
+		for j = 0, 6 do
+			block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 9.8, 5.4, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m)
+		end
+	end
 	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
 	light(lamp, rgb(255, 228, 190), 22, 0.6)
 	for j = 0, 8 do
