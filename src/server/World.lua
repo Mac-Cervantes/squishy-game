@@ -131,10 +131,18 @@ local function ground()
 	column(172, 0.4, CFrame.new(0, -0.2, 0), rgb(112, 88, 84), nil, { Name = "Midway" })
 	column(100, 0.4, CFrame.new(0, -0.1, 0), rgb(168, 132, 110), nil, { Name = "Plaza" })
 	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(196, 84, 108), nil, { Name = "MachineRug" })
-	-- you cannot walk off into the dark
-	for i = 0, 3 do
-		local a = i * math.pi / 2
-		block(Vector3.new(360, 60, 2), CFrame.new(math.sin(a) * 180, 28, math.cos(a) * 180) * CFrame.Angles(0, a, 0), CREAM, nil, { Transparency = 1, Name = "Edge" })
+	-- You cannot walk off into the dark: a fence runs round the carnival just behind the tents, with
+	-- an unseen wall above it. (The first wall was 180 studs out, in the middle of nowhere.)
+	local n, r = 32, 92
+	local len = 2 * r * math.tan(math.pi / n) + 0.6
+	for i = 0, n - 1 do
+		local a = i / n * math.pi * 2
+		local at = CFrame.new(math.sin(a) * r, 0, math.cos(a) * r) * CFrame.Angles(0, a, 0)
+		block(Vector3.new(len, 60, 2), at * CFrame.new(0, 30, 1), CREAM, nil, { Transparency = 1, Name = "Edge" })
+		block(Vector3.new(len, 0.6, 0.6), at * CFrame.new(0, 3.4, 0), TENTS[i % #TENTS + 1], nil, { Name = "FenceRail" })
+		block(Vector3.new(len, 0.6, 0.6), at * CFrame.new(0, 1.6, 0), CREAM, nil, { Name = "FenceRail" })
+		column(1, 4.6, at * CFrame.new(len / 2 - 0.3, 2.3, 0), CREAM, nil, { Name = "FencePost" })
+		bulb(at * CFrame.new(len / 2 - 0.3, 5, 0), i + 1, nil, 0.9)
 	end
 end
 
