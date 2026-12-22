@@ -270,7 +270,7 @@ for _ = 1, 3000 do
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
 end
 print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
-check(worst <= 9, "never more than 9 capsules in a row without a Rare or better")
+check(worst <= 29, "never more than 29 capsules in a row without a Rare or better")
 check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] > counts[5] and counts[5] > 0, "rarer squishies come up less often")
 pump(1)
 prompt.Triggered:Fire(me)

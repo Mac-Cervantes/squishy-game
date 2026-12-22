@@ -145,16 +145,10 @@ function Panels.showOdds(playerGui, state)
 		row(string.format("Each of the %d squishies below: %.3f%%", #names, o.each), nil, 0.8)
 	end
 	row("The squishies: " .. table.concat(names, ", ") .. ". Every one comes in all 5 rarities.", nil, 3.4)
-	local pool, bits = 0, {}
-	for r = Config.PityRarity, #Config.Rarities do
-		pool += Config.Rarities[r].chance
-	end
-	for r = Config.PityRarity, #Config.Rarities do
-		table.insert(bits, string.format("%s %.1f%%", Config.Rarities[r].name, Config.Rarities[r].chance / pool * 100))
-	end
-	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is sure to be one (%s).", Config.PityEvery - 1, Config.Rarities[Config.PityRarity].name, table.concat(bits, ", ")), nil, 3.4)
+	local pityName = Config.Rarities[Config.PityRarity].name
+	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
 	if state and state.pityLeft then
-		row("Your next sure Rare or better: within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
+		row("Your next sure " .. pityName .. ": within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
 	end
 	row("A new player's first free capsule is always a Rare Bunny, Dragon or Whale.", nil, 2.2)
 end

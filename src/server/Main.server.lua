@@ -86,8 +86,8 @@ local function roll(data)
 		local id = Config.StarterChoices[rng:NextInteger(1, #Config.StarterChoices)]
 		return id, Config.StarterRarity
 	end
-	local minRarity = data.pity >= Config.PityEvery - 1 and Config.PityRarity or 1
-	local rarity = pickRarity(minRarity)
+	-- the lucky streak gives exactly a Rare, never a free shot at Epic or Legendary
+	local rarity = data.pity >= Config.PityEvery - 1 and Config.PityRarity or pickRarity(1)
 	local id = Squishies.List[rng:NextInteger(1, #Squishies.List)].id
 	return id, rarity
 end
