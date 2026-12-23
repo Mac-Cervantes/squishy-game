@@ -291,18 +291,21 @@ function build.Floor2(f, cf, ctx)
 	end
 	local lamp = ball(f, 1.2, cf * CFrame.new(0, top + high - 0.8, 0), rgb(255, 236, 190), Enum.Material.Neon)
 	glow(lamp, rgb(255, 228, 190), 20, 0.6)
-	-- the display shelf
+	-- the display shelf, glass like the one downstairs
+	local GLASS = Color3.fromRGB(190, 230, 255)
 	local n = 0
 	for row = 0, 1 do
 		local y = top + 2.2 + row * 3.2
-		block(f, Vector3.new(13.4, 0.4, 2.6), cf * CFrame.new(1.6, y, 5.6), WOOD, Enum.Material.Wood)
+		local board = block(f, Vector3.new(13.4, 0.3, 2.6), cf * CFrame.new(1.6, y + 0.05, 5.6), GLASS)
+		board.Transparency, board.Reflectance = 0.6, 0.15
 		for col = 0, 3 do
 			n += 1
 			displaySpot(f, cf * CFrame.new(-3.2 + col * 3.2, y + 0.2, 5.5), ctx, n + 8)
 		end
 	end
 	for _, x in { -5.1, 8.3 } do
-		block(f, Vector3.new(0.5, 6.6, 2.6), cf * CFrame.new(x, top + 3.3, 5.6), WOOD, Enum.Material.Wood)
+		local side = block(f, Vector3.new(0.3, 6.6, 2.6), cf * CFrame.new(x, top + 3.3, 5.6), GLASS)
+		side.Transparency, side.Reflectance = 0.6, 0.15
 	end
 end
 

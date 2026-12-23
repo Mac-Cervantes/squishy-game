@@ -631,13 +631,19 @@ local function fillSlot(slot)
 	-- stars above it, seen only from close by
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "StarTag"
-	tag.Size = UDim2.fromScale(2.6, 0.6)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, obj.height * SHELF_SCALE * (obj.baseScale or 1) + 0.5, 0)
+	-- A label at its feet, on the front edge of the glass, like a price tag. (They used to float far above, tiny,
+	-- behind the board and the neon sign: Mac "I can't see the star rating".)
+	tag.Size = UDim2.fromScale(3, 0.72)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.root.Size.Y / 2 - 0.05, 0)
+	tag.StudsOffset = Vector3.new(0, 0, 1.6) -- toward the camera, clear of the squishy
 	tag.MaxDistance = 30
 	tag.LightInfluence = 0
 	tag.Adornee = obj.root
 	tag.Parent = obj.root
-	Ui.stars(tag, rarity, { Size = UDim2.fromScale(1, 1) })
+	local plate = Ui.new("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15 }, tag)
+	Ui.corner(plate, 0.5)
+	Ui.stroke(plate, Config.Rarities[rarity].color, 2)
+	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	click.MouseClick:Connect(function()
 		-- squish! with a burst that shows the rarity
 		rec.vel = -9

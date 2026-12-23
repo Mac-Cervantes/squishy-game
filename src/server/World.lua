@@ -327,11 +327,13 @@ local function tent(i)
 	end
 
 	-- the shelf: two boards, four spots each
-	local WOOD = rgb(150, 100, 70)
+	-- a glass shelf (Mac: "Change the shelf to glass"), so boards never hide the squishies or their stars.
+	-- SmoothPlastic made see-through: the Glass material did not show on Mac's phone.
+	local GLASS = rgb(190, 230, 255)
 	local slots = {}
 	for row = 0, 1 do
 		local y = 2.9 + row * 3.5
-		block(Vector3.new(15, 0.4, 2.6), cf * CFrame.new(0, y, 5.6), WOOD, m, { Material = Enum.Material.Wood, Name = "Board" })
+		block(Vector3.new(15, 0.3, 2.6), cf * CFrame.new(0, y + 0.05, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Board" })
 		for col = 0, 3 do
 			local slot = part({
 				Name = "Slot",
@@ -351,7 +353,7 @@ local function tent(i)
 		end
 	end
 	for _, sx in { -1, 1 } do
-		block(Vector3.new(0.5, 7.2, 2.6), cf * CFrame.new(sx * 7.5, 3.8, 5.6), WOOD, m, { Material = Enum.Material.Wood })
+		block(Vector3.new(0.3, 7.2, 2.6), cf * CFrame.new(sx * 7.5, 3.8, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Side" })
 	end
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
