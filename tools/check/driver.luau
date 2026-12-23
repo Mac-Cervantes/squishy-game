@@ -412,12 +412,12 @@ check(panels.Enabled and find(panels, function(d) return d._props.Name == "Item_
 local vipRow = find(panels, function(d) return d._props.Name == "Item_VIP" end)
 check(vipRow ~= nil and textOf(vipRow:FindFirstChild("Buy")) == "149 Robux", "Robux decorations show their Robux price")
 GUISHOT("9-giftshop", gui)
-data.coins = 1000
+data.coins = 5000
 local capsBefore = data.opened
 local rugRow = find(panels, function(d) return d._props.Name == "Item_Rug" end)
 rugRow:FindFirstChild("Buy").MouseButton1Click:Fire()
 pump(1)
-check(data.coins >= 700 and data.coins <= 700 + 400 and data.decor.Rug == true, "buying the Cozy Rug costs 300 Coins (shelf pay may land in between)")
+check(data.coins >= 1000 and data.coins <= 1000 + 400 and data.decor.Rug == true, "buying the Cozy Rug costs 4,000 Coins (shelf pay may land in between)")
 check(tent:FindFirstChild("Decor") and tent:FindFirstChild("Decor"):FindFirstChild("Rug") and #tent:FindFirstChild("Decor"):FindFirstChild("Rug"):GetChildren() > 0, "the rug is built in your tent")
 local again
 local coinsNow = data.coins

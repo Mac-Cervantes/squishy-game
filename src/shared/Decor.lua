@@ -9,13 +9,14 @@ local Decor = {}
 -- The four first-visit jobs, in the order the game points to them.
 Decor.Jobs = { "squish", "buddy", "emoji", "peek" }
 
+-- Coin prices were ten times lower at first; Mac found the shop "too cheap" (2026-12-23).
 Decor.List = {
-	{ id = "Plant", name = "Potted Palm", about = "A leafy friend by the door.", coins = 250 },
-	{ id = "Rug", name = "Cozy Rug", about = "A big soft rug for the floor.", coins = 300 },
-	{ id = "Balloons", name = "Balloon Bunch", about = "Three balloons tied to a post.", coins = 350 },
-	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 400 },
-	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 500 },
-	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 800 },
+	{ id = "Plant", name = "Potted Palm", about = "A leafy friend by the door.", coins = 2500 },
+	{ id = "Rug", name = "Cozy Rug", about = "A big soft rug for the floor.", coins = 4000 },
+	{ id = "Balloons", name = "Balloon Bunch", about = "Three balloons tied to a post.", coins = 6000 },
+	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 8000 },
+	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 12000 },
+	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 25000 },
 	-- the prize for the four first-visit jobs (quest = true): never bought
 	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
