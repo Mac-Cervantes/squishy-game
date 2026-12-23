@@ -166,26 +166,36 @@ function Panels.showOdds(playerGui, state)
 		local l = Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
 		return l
 	end
-	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins. What can come out:")
 	local names = {}
 	for _, sq in Squishies.List do
 		table.insert(names, sq.id)
 	end
-	for _, o in Squishies.basicOdds() do
-		local l = row(string.format("%s   %s%%", o.name, tostring(o.chance)), Color3.new(1, 1, 1), 1.1)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		Ui.stars(l, o.rarity, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) })
-		l.BackgroundTransparency = 0
-		l.BackgroundColor3 = Config.Rarities[o.rarity].color
-		Ui.corner(l, 0.3)
-		Ui.stroke(l, Ui.Ink, 2)
-		Ui.pad(l, 0.12)
-		if #o.missing > 0 then
-			row(string.format("Each of %d squishies: %.4f%%  (no %s)", o.count, o.each, table.concat(o.missing, ", ")), nil, 0.8)
-		else
-			row(string.format("Each of the %d squishies below: %.4f%%", o.count, o.each), nil, 0.8)
+	local function oddsRows(chances)
+		for _, o in Squishies.basicOdds(chances) do
+			if o.chance > 0 then
+				local l = row(string.format("%s   %s%%", o.name, tostring(o.chance)), Color3.new(1, 1, 1), 1.1)
+				l.TextXAlignment = Enum.TextXAlignment.Left
+				Ui.stars(l, o.rarity, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) })
+				l.BackgroundTransparency = 0
+				l.BackgroundColor3 = Config.Rarities[o.rarity].color
+				Ui.corner(l, 0.3)
+				Ui.stroke(l, Ui.Ink, 2)
+				Ui.pad(l, 0.12)
+				if #o.missing > 0 then
+					row(string.format("Each of %d squishies: %.4f%%  (no %s)", o.count, o.each, table.concat(o.missing, ", ")), nil, 0.8)
+				else
+					row(string.format("Each of the %d squishies below: %.4f%%", o.count, o.each), nil, 0.8)
+				end
+			end
 		end
 	end
+	if state and state.goldOn then
+		row("Gold capsule: " .. tostring(Config.GoldPrice) .. " Robux. What can come out:")
+		oddsRows(Config.GoldChances)
+		row("A Gold capsule has no lucky streak and never gives a Common.", nil, 1.2)
+	end
+	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins. What can come out:")
+	oddsRows(nil)
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	-- colour is a second roll, separate from the stars
 	row(string.format("Colour: every squishy but the dragons also rolls a colour. Rainbow %s%%. Gold %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one (most squishies), %.4f%% each if it has three (Bunny, Dragon, Octopus, Whale).",
@@ -195,7 +205,7 @@ function Panels.showOdds(playerGui, state)
 	if state and state.pityLeft then
 		row("Your next sure " .. pityName .. ": within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
 	end
-	row("A new player's first free capsule is always a Rare Bunny, Dragon or Whale.", nil, 2.2)
+	row("A new player's first free capsule is always a Rare Bunny, Octopus or Whale.", nil, 2.2)
 end
 
 -- The Gift Shop: decorations for your tent. onBuy(item) is called when a price button is pressed.

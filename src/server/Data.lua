@@ -12,6 +12,8 @@ local sessions = {} -- [player] = { data = ..., loaded = bool }
 local function fresh()
 	return {
 		coins = 0,
+		gold = 0, -- Gold capsules paid for with Robux and not opened yet
+		receipts = {}, -- the last Robux purchase ids already given, so none is given twice
 		free = Config.FreeCapsules, -- free capsules left
 		opened = 0,
 		pity = 0, -- capsules since the last Rare or better

@@ -27,6 +27,16 @@ Config.SetColours = {
 }
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule
+
+-- The Gold machine: a second capsule machine that takes Robux (Mac: "We need another gumball machine for the
+-- Robux"). A Robux capsule is a paid random item, so: its odds are on the labelled Odds button before you buy,
+-- and it is hidden from players where Roblox restricts paid random items (PolicyService).
+-- GoldProductId is the Developer Product made in Creator Dashboard; 0 = the machine is closed.
+Config.GoldProductId = 0
+Config.GoldPrice = 25 -- Robux; only what the signs say, the real price is the product's
+-- Chance per rarity, in percent, adding up to 100. No Commons; everything else one step easier than Basic.
+Config.GoldChances = { 0, 80, 17, 2.7, 0.3 }
+Config.GoldRange = 11 -- studs from the Gold machine at which its button replaces the Coin one
 Config.FreeCapsules = 3 -- free openings for a new player
 Config.StarterChoices = { "Bunny", "Octopus", "Whale" } -- (the Dragon is a chase squishy now, so it is not handed out)
 -- -- the first capsule is always a Rare one of these

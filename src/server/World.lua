@@ -147,12 +147,14 @@ local function ground()
 	end
 end
 
-local function machine()
+-- opts (all optional) make the second, Gold machine: name, at, scale, body colour, the two signs, ball colours.
+local function machine(opts)
+	opts = opts or {}
 	local m = Instance.new("Model")
-	m.Name = "CapsuleMachine"
+	m.Name = opts.name or "CapsuleMachine"
 	m.Parent = root
-	local at = CFrame.new(0, 0, -4) -- front of the machine faces +Z, toward where players spawn
-	local S = World.MachineScale -- the machine is the star of the plaza, so it is built big
+	local at = opts.at or CFrame.new(0, 0, -4) -- front of the machine faces +Z, toward where players spawn
+	local S = opts.scale or World.MachineScale -- the machine is the star of the plaza, so it is built big
 	m:SetAttribute("Scale", S)
 	local function P(x, y, z)
 		return at * CFrame.new(x * S, y * S, z * S)
@@ -160,14 +162,14 @@ local function machine()
 	local function V(x, y, z)
 		return Vector3.new(x * S, y * S, z * S)
 	end
-	local RED = rgb(240, 70, 90)
+	local RED = opts.body or rgb(240, 70, 90)
 
 	local DARK = rgb(40, 30, 50)
 	local METAL = { Material = Enum.Material.Metal }
 
 	-- A classic gumball-machine shape: round red body, gold trim, glass globe, red cap, lit sign.
 	column(10 * S, 0.5 * S, P(0, 0.25, 0), GOLD, m, { Name = "Step" })
-	column(7.4 * S, 0.7 * S, P(0, 0.85, 0), rgb(200, 50, 72), m, { Name = "Foot" })
+	column(7.4 * S, 0.7 * S, P(0, 0.85, 0), RED:Lerp(Color3.new(0, 0, 0), 0.17), m, { Name = "Foot" })
 	local base = column(6.6 * S, 5.6 * S, P(0, 3.9, 0), RED, m, { Name = "Base" })
 	column(7 * S, 0.4 * S, P(0, 1.35, 0), GOLD, m, METAL)
 	column(7 * S, 0.4 * S, P(0, 6.7, 0), GOLD, m, METAL)
@@ -175,7 +177,7 @@ local function machine()
 	-- front panel: price on top, coin slot on the left, crank on the right
 	block(V(4.2, 3.6, 1.2), P(0, 4.7, 2.85), GOLD, m, { Name = "Plate", Material = Enum.Material.Metal })
 	local price = block(V(3.8, 0.7, 0.1), P(0, 6.0, 3.47), rgb(60, 36, 80), m, { Name = "Price" })
-	sign(price, Enum.NormalId.Back, tostring(Config.BasicPrice) .. " Coins", rgb(255, 232, 150))
+	sign(price, Enum.NormalId.Back, opts.price or (tostring(Config.BasicPrice) .. " Coins"), rgb(255, 232, 150))
 	block(V(0.9, 1.7, 0.1), P(-1.2, 4.5, 3.47), rgb(250, 250, 255), m, METAL)
 	block(V(0.35, 1.2, 0.15), P(-1.2, 4.5, 3.52), DARK, m, { Name = "Slot" }) -- the client flies the coin here
 
@@ -212,7 +214,7 @@ local function machine()
 		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0, 3.4)
 		local y = rng:NextNumber(-3.3, -0.2)
 		r = math.min(r, math.sqrt(math.max(0, 13.7 - y * y)) * 0.95)
-		local b = ball(1.4 * S, P(math.cos(a) * r, 11.5 + y, math.sin(a) * r), SETCOLS[i % #SETCOLS + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
+		local b = ball(1.4 * S, P(math.cos(a) * r, 11.5 + y, math.sin(a) * r), (opts.balls or SETCOLS)[i % #(opts.balls or SETCOLS) + 1], balls, { CanCollide = false, CanQuery = false, CanTouch = false })
 		b.Name = "Ball"
 	end
 	column(4.2 * S, 0.9 * S, P(0, 15.9, 0), RED, m)
@@ -222,7 +224,7 @@ local function machine()
 	-- lit sign on top and chasing bulbs
 	column(0.5 * S, 1.2 * S, P(0, 17.6, 0), GOLD, m)
 	local board = block(V(8, 2, 0.5), P(0, 19.2, 0), rgb(60, 36, 80), m, { Name = "Sign" })
-	sign(board, Enum.NormalId.Back, "CAPSULES", rgb(255, 232, 150))
+	sign(board, Enum.NormalId.Back, opts.sign or "CAPSULES", rgb(255, 232, 150))
 	local bulbs = Instance.new("Folder")
 	bulbs.Name = "Bulbs"
 	bulbs.Parent = m
@@ -596,6 +598,12 @@ function World.build()
 	lighting()
 	ground()
 	local machineModel = machine()
+	-- the Gold machine stands beside it, smaller, turned a little toward the middle
+	local goldModel = machine({
+		name = "GoldMachine", at = CFrame.new(15, 0, -1) * CFrame.Angles(0, math.rad(-22), 0), scale = 0.85,
+		body = rgb(70, 50, 120), sign = "GOLD", price = "R$ " .. tostring(Config.GoldPrice),
+		balls = { rgb(255, 205, 70), rgb(255, 232, 150), rgb(240, 170, 40) },
+	})
 	lightPoles()
 	local tents = {}
 	for i = 1, Config.TentCount do
@@ -617,7 +625,7 @@ function World.build()
 	spawn.CFrame = CFrame.new(0, 0.6, 15) -- front of a spawn is -Z, which is toward the machine
 	spawn.Parent = root
 
-	return { root = root, machine = machineModel, tents = tents, spawn = spawn }
+	return { root = root, machine = machineModel, gold = goldModel, tents = tents, spawn = spawn }
 end
 
 return World

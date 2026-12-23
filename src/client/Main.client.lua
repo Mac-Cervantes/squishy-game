@@ -33,6 +33,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local carnival = workspace:WaitForChild("Carnival")
 local machine = carnival:WaitForChild("CapsuleMachine")
 local machineBase = machine:WaitForChild("Base")
+local goldBase = carnival:WaitForChild("GoldMachine"):WaitForChild("Base")
 
 local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {}, jobs = { "squish", "buddy", "emoji", "peek" } }
 local opening = false -- true from pressing the button until the reveal is closed
@@ -197,7 +198,6 @@ prizeTile.MouseButton1Click:Connect(function()
 end)
 
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
-local SHOW_ODDS_BUTTON = false
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
 local pityText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.5, 0.045), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.815), TextColor3 = Color3.new(1, 1, 1), Visible = false, Text = "" }, hud)
 Ui.textStroke(pityText, Ui.Ink, 2)
@@ -228,6 +228,7 @@ local function commas(n)
 end
 
 local nearMachine = false
+local nearGold = false -- standing at the Gold (Robux) machine, where its button replaces the Coin one
 function refresh()
 	coinText.Text = commas(state.coins)
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
@@ -271,7 +272,9 @@ function refresh()
 	-- Mac: "Remove the odds button". Allowed while nothing random can be bought with Robux (capsules cost Coins,
 	-- Coins cannot be bought, passes are decorations). Roblox requires a labelled odds control the moment a
 	-- Robux path to capsules or Coins exists: set SHOW_ODDS_BUTTON back to true then. The list itself is kept.
-	oddsButton.Visible = SHOW_ODDS_BUTTON and show and state.free == 0
+	-- So the Odds button shows only with the Gold machine's button, the one place Robux buys something random.
+	local goldShow = show and nearGold and state.goldOn == true and state.free == 0
+	oddsButton.Visible = goldShow
 	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
 	if state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
@@ -282,6 +285,10 @@ function refresh()
 	else
 		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) -- how close the next capsule is
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
+	end
+	if goldShow then
+		action.Text = (state.gold or 0) > 0 and ("Open Gold capsule (" .. tostring(state.gold) .. ")") or ("Gold capsule: R$ " .. tostring(Config.GoldPrice))
+		action.BackgroundColor3 = Ui.Gold
 	end
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
 end
@@ -401,10 +408,11 @@ local function machineShow(capColour)
 end
 
 local maybeOffer
-local function openCapsule()
+local function openCapsule(kind)
 	if opening or Panels.isOpen() then
 		return
 	end
+	local gold = kind == "gold"
 	opening = true
 	refresh()
 	Audio.play("click")
@@ -413,7 +421,7 @@ local function openCapsule()
 	while again do
 		again = false
 		local ok, result = pcall(function()
-			return OpenCapsule:InvokeServer()
+			return OpenCapsule:InvokeServer(gold and "gold" or nil)
 		end)
 		if not ok or type(result) ~= "table" then
 			toast("Something went wrong. Try again!")
@@ -429,10 +437,15 @@ local function openCapsule()
 			first = false
 		end
 		local sq = Squishies.ById[result.id]
-		machineShow(sq and Config.SetColours[sq.set])
+		if not gold then
+			machineShow(sq and Config.SetColours[sq.set])
+		end
 		local s = result.state
 		local againText
-		if s.free > 0 then
+		if gold then
+			-- only ones already paid for; buying happens at the machine, never from inside the reveal
+			againText = (s.gold or 0) > 0 and ("Open another Gold (" .. tostring(s.gold) .. ")") or nil
+		elseif s.free > 0 then
 			againText = "Open another (FREE)"
 		elseif s.coins >= Config.BasicPrice then
 			againText = "Open another: " .. tostring(Config.BasicPrice) .. " Coins"
@@ -458,7 +471,18 @@ local function openCapsule()
 	maybeOffer()
 end
 
-action.MouseButton1Click:Connect(openCapsule)
+action.MouseButton1Click:Connect(function()
+	if nearGold and state.goldOn == true and state.free == 0 then
+		if (state.gold or 0) > 0 then
+			openCapsule("gold")
+		elseif Config.GoldProductId ~= 0 then
+			Audio.play("click")
+			MarketplaceService:PromptProductPurchase(player, Config.GoldProductId)
+		end
+	else
+		openCapsule()
+	end
+end)
 oddsButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
 	Panels.showOdds(playerGui, state)
@@ -974,7 +998,7 @@ local function devSetup()
 	if devRow or player:GetAttribute("Dev") ~= true then
 		return
 	end
-	local devButton = Ui.button("TEST", Color3.fromRGB(90, 96, 120), hud, { Name = "DevButton", Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955) }) -- where the Odds button was
+	local devButton = Ui.button("TEST", Color3.fromRGB(90, 96, 120), hud, { Name = "DevButton", Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.315, 0.955) }) -- left of the capsule button; the Odds button is on its right
 	devRow = Ui.new("Frame", { Name = "DevRow", Size = UDim2.fromScale(0.72, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Visible = false }, hud)
 	Ui.corner(devRow, 0.4)
 	-- says what it is: Mac took the bare spanner for a settings menu
@@ -1114,8 +1138,10 @@ RunService.RenderStepped:Connect(function(dt)
 			StockShelf:FireServer()
 		end
 		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2
-		if near ~= nearMachine then
+		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange
+		if near ~= nearMachine or atGold ~= nearGold then
 			nearMachine = near
+			nearGold = atGold
 			refresh()
 		end
 		if action.Visible and state.free > 0 then

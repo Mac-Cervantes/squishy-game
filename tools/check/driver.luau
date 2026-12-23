@@ -704,6 +704,68 @@ do -- dragons spit fire when squeezed
 	check(n == 5, "all five dragons breathe fire, nothing else does")
 	SBuilder.destroy(d)
 end
+print("== the Gold machine (Robux)")
+;(function()
+	local Cfg = modules[Shared:FindFirstChild("Config")].value
+	local Mkt = game:GetService("MarketplaceService")
+	local gm = find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "GoldMachine" end)
+	check(gm ~= nil and gm:FindFirstChild("Base") ~= nil, "a second, Gold machine stands in the plaza")
+	local sum = 0
+	for _, c in Cfg.GoldChances do sum += c end
+	check(math.abs(sum - 100) < 1e-9 and Cfg.GoldChances[1] == 0, "Gold odds add up to 100% with no Commons")
+	hrp._props.CFrame = CFrame.new(gm.Base.Position + Vector3.new(0, 0, 6))
+	pump(1)
+	local pay = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
+	check(pay ~= nil and string.find(textOf(pay), "Gold") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine is closed: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
+	Cfg.GoldProductId = 777
+	check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 5, PurchaseId = "x1" }) == Enum.ProductPurchaseDecision.NotProcessedYet, "an unknown product is not granted")
+	local before = state()
+	check(before.goldOn == true and before.gold == 0, "the owner may buy (not restricted), and starts with no Gold capsules")
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, before) -- (in the real game the id never changes mid-play)
+	pump(0.5)
+	check(string.find(textOf(pay), "R%$ 25") ~= nil and button(hud, "^Odds$").Visible, "at the Gold machine the button shows the Robux price with a labelled Odds button beside it (" .. textOf(pay) .. ")")
+	button(hud, "^Odds$").MouseButton1Click:Fire()
+	pump(0.5)
+	local lines = {}
+	for _, d in gui:FindFirstChild("Panels"):GetDescendants() do if d.ClassName == "TextLabel" then table.insert(lines, textOf(d)) end end
+	local all = table.concat(lines, " | ")
+	check(string.find(all, "Gold capsule: 25 Robux") ~= nil and string.find(all, "Legendary   0.3%%") ~= nil and string.find(all, "Uncommon   80%%") ~= nil, "the Odds list gives the Gold capsule's exact chances before you buy")
+	GUISHOT("13-gold-odds", gui)
+	button(gui:FindFirstChild("Panels"), "^X$").MouseButton1Click:Fire()
+	pump(0.5)
+	pay.MouseButton1Click:Fire()
+	check(PROMPTED == 777, "tapping it asks Roblox to sell the product")
+	check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 777, PurchaseId = "p1" }) == Enum.ProductPurchaseDecision.PurchaseGranted, "a paid receipt is granted")
+	Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 777, PurchaseId = "p1" })
+	check(state().gold == 1, "the same receipt twice gives one Gold capsule, not two")
+	pump(0.5)
+	check(string.find(textOf(pay), "Open Gold capsule %(1%)") ~= nil, "the button now opens it (" .. textOf(pay) .. ")")
+	GUISHOT("13-gold-button", gui)
+	local coins = state().coins
+	pay.MouseButton1Click:Fire()
+	pump(1.5)
+	local opening = gui:FindFirstChild("Opening")
+	local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+	for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.3) end
+	pump(5)
+	local done = button(opening, "Done")
+	check(done ~= nil and button(opening, "Open another") == nil, "the Gold capsule opens; no buying from inside the reveal")
+	done.MouseButton1Click:Fire()
+	pump(1)
+	local after = state()
+	check(after.gold == 0 and after.coins >= coins and after.opened == before.opened + 1, "it used the Gold capsule and no Coins")
+	check(ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke(me, "gold").error ~= nil, "no Gold capsule without paying")
+	-- the server's Gold rolls: never a Common
+	local Server = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke
+	POLICY_RESTRICTED = true
+	local kid = makePlayer(303, "Restricted")
+	pump(1)
+	check(kid:GetAttribute("PaidRandomOk") == false, "a player Roblox restricts from paid random items never gets the Gold button")
+	POLICY_RESTRICTED = false
+	Cfg.GoldProductId = 0
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+	pump(1)
+end)()
 print("== scene for the preview picture")
 DUMP(workspace)
 

@@ -75,9 +75,12 @@ function Squishies.dexCount(inv)
 end
 
 -- The exact odds list for a Basic capsule: every outcome and its percent. Adds up to 100.
-function Squishies.basicOdds()
+function Squishies.basicOdds(chances)
 	local rows = {}
 	for r, rar in Config.Rarities do
+		if chances then
+			rar = { name = rar.name, chance = chances[r] }
+		end
 		local pool = Squishies.pool(r)
 		local missing = {}
 		for _, s in Squishies.List do

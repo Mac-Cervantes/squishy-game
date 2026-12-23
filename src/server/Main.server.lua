@@ -3,6 +3,7 @@
 -- The server decides every result. The client only shows it.
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -57,6 +58,8 @@ local function state(player, full)
 	local tent = tentOf[player]
 	local s = {
 		coins = data.coins,
+		gold = data.gold or 0,
+		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
 		free = data.free,
 		opened = data.opened,
 		pityLeft = Config.PityEvery - data.pity,
@@ -187,6 +190,20 @@ local function pickRarity(minRarity)
 	return #Config.Rarities
 end
 
+local function rollGold()
+	local x = rng:NextNumber(0, 100)
+	local rarity = #Config.Rarities
+	for r, chance in Config.GoldChances do
+		x -= chance
+		if x <= 0 and chance > 0 then
+			rarity = r
+			break
+		end
+	end
+	local pool = Squishies.pool(rarity)
+	return pool[rng:NextInteger(1, #pool)].id, rarity
+end
+
 local function roll(data)
 	if data.opened == 0 then
 		-- a new player's first capsule is free, so a fixed result is allowed: always a Rare starter
@@ -224,7 +241,8 @@ local function nearMachine(player)
 	return (hrp.Position - world.machine.PrimaryPart.Position).Magnitude <= Config.MachineRange
 end
 
-OpenCapsule.OnServerInvoke = function(player)
+OpenCapsule.OnServerInvoke = function(player, kind)
+	local gold = kind == "gold"
 	local data = Data.get(player)
 	if not data then
 		return { error = "Loading..." }
@@ -236,20 +254,32 @@ OpenCapsule.OnServerInvoke = function(player)
 	if not nearMachine(player) then
 		return { error = "Get closer!" }
 	end
-	local wasFree = data.free > 0
-	if not wasFree and data.coins < Config.BasicPrice then
-		return { error = "Not enough Coins" }
-	end
-	lastOpen[player] = now
-
-	local id, rarity = roll(data)
-	if wasFree then
-		data.free -= 1
+	local wasFree = not gold and data.free > 0
+	local id, rarity
+	if gold then
+		-- a Gold capsule already paid for with Robux (ProcessReceipt). It never touches Coins, free capsules
+		-- or the lucky streak.
+		if (data.gold or 0) < 1 then
+			return { error = "Buy a Gold capsule first" }
+		end
+		lastOpen[player] = now
+		id, rarity = rollGold()
+		data.gold -= 1
+		data.opened += 1
 	else
-		data.coins -= Config.BasicPrice
+		if not wasFree and data.coins < Config.BasicPrice then
+			return { error = "Not enough Coins" }
+		end
+		lastOpen[player] = now
+		id, rarity = roll(data)
+		if wasFree then
+			data.free -= 1
+		else
+			data.coins -= Config.BasicPrice
+		end
+		data.opened += 1
+		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
 	end
-	data.opened += 1
-	data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
 	local row = data.inv[id]
 	if not row then
 		row = { 0, 0, 0, 0, 0 }
@@ -321,8 +351,9 @@ OpenCapsule.OnServerInvoke = function(player)
 		count = row[rarity],
 		setLeft = setTotal - setHave,
 		wasFree = wasFree,
-		-- "1 in N": how rare this exact pull is in a Basic capsule
-		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.pool(rarity)) + 0.5),
+		gold = gold,
+		-- "1 in N": how rare this exact pull is in the capsule it came from
+		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity)) + 0.5),
 		state = s,
 	}
 end
@@ -631,6 +662,29 @@ local function grantPass(player, item)
 	end
 end
 
+-- Robux purchases. A Gold capsule is added to the player's save the moment Roblox says it is paid for; it is
+-- opened afterwards at the machine. Returning NotProcessedYet makes Roblox ask again later, so nothing paid is lost.
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local data = player and Data.get(player)
+	if not data then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if receipt.ProductId ~= Config.GoldProductId or Config.GoldProductId == 0 then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	data.receipts = data.receipts or {}
+	if not table.find(data.receipts, receipt.PurchaseId) then
+		data.gold = (data.gold or 0) + 1
+		table.insert(data.receipts, receipt.PurchaseId)
+		while #data.receipts > 50 do
+			table.remove(data.receipts, 1)
+		end
+		push(player, true)
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
 	if not bought then
 		return
@@ -663,6 +717,17 @@ local function onJoin(player)
 	if isDev(player) then
 		player:SetAttribute("Dev", true)
 	end
+	-- Roblox forbids selling random items to some players (by country or age). Ask before showing the Gold
+	-- machine's button; if the answer cannot be had, treat the player as restricted.
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if player.Parent then
+			player:SetAttribute("PaidRandomOk", ok and type(info) == "table" and info.ArePaidRandomItemsRestricted == false)
+			push(player, true)
+		end
+	end)
 	if not player.Parent then
 		Data.release(player)
 		return
