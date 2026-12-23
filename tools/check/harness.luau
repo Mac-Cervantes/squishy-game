@@ -599,8 +599,25 @@ function methods:Create(inst, info, goal)
 	function tween:Cancel() end
 	return tween
 end
+WAVES = {}
 function methods:Play() PLAYED[self._props.Name] = (PLAYED[self._props.Name] or 0) + 1 end
 function methods:Stop() end
+function methods:CreateHumanoidModelFromDescription(d, rigType)
+	assert(d.ClassName == "HumanoidDescription", "needs a HumanoidDescription")
+	local rig = new("Model")
+	for _, n in { "HumanoidRootPart", "Head", "UpperTorso" } do
+		local p = new("Part") p.Name = n p.Size = Vector3.new(2, 2, 1) p.Parent = rig
+	end
+	new("Animator", new("Humanoid", rig))
+	return rig
+end
+function methods:LoadAnimation(anim)
+	assert(anim.ClassName == "Animation", "LoadAnimation needs an Animation")
+	local track = { Looped = false, Priority = nil, IsPlaying = false }
+	function track:Play() self.IsPlaying = true WAVES[anim.Name] = true end
+	function track:Stop() self.IsPlaying = false WAVES[anim.Name] = false end
+	return track
+end
 function methods:AddTag(inst, tag)
 	tags[tag] = tags[tag] or {}
 	table.insert(tags[tag], inst)

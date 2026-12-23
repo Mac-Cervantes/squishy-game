@@ -407,20 +407,20 @@ local giftShop = carnival:FindFirstChild("GiftShop")
 local shopPrompt = giftShop and find(giftShop, function(d) return d.ClassName == "ProximityPrompt" end)
 check(BuyDecor ~= nil and shopPrompt ~= nil, "the gift shop is built, with its prompt")
 local vendor = giftShop:FindFirstChild("Vendor")
-local hello = vendor and find(vendor, function(d) return d.ClassName == "BillboardGui" end)
-local waveArm = vendor and vendor:FindFirstChild("WaveArm")
-check(vendor ~= nil and hello ~= nil and waveArm ~= nil, "a vendor stands in the gift shop")
+local rig = vendor and vendor:FindFirstChild("Rig")
+local hello = rig and find(rig, function(d) return d.ClassName == "BillboardGui" end)
+check(rig ~= nil and hello ~= nil and rig:FindFirstChild("Wave") ~= nil, "a Roblox avatar vendor stands in the gift shop")
+check((rig:GetPivot().Position - Vector3.new(0, 4.4, -38.7)).Magnitude < 0.1, "she stands behind the counter")
 do
 	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
 	local was = hrp.Position
 	hrp.Position = Vector3.new(0, 3, 60)
 	pump(1)
-	local farY = waveArm.CFrame.Position.Y
-	check(hello.Enabled == false, "the vendor's hello bubble is hidden when nobody is near")
+	check(hello.Enabled == false and not WAVES.Wave, "the vendor's hello bubble is hidden when nobody is near")
 	hrp.Position = Vector3.new(0, 3, -30)
 	pump(1)
 	check(hello.Enabled == true, "the vendor says hello when a player walks up")
-	check(waveArm.CFrame.Position.Y > farY + 1, "the vendor lifts an arm to wave")
+	check(WAVES.Wave == true and WAVES.Idle == true, "the vendor waves")
 	hrp.Position = was
 end
 shopPrompt.Triggered:Fire(me)

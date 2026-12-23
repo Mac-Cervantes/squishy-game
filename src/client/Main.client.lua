@@ -419,35 +419,49 @@ carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPr
 	end
 end)
 
--- The gift shop vendor waves and shows a hello bubble while you are close, with a chime as you walk up.
-do
-	local vendor = carnival.GiftShop:WaitForChild("Vendor")
-	local shoulder, arm, hand = vendor:WaitForChild("Shoulder"), vendor:WaitForChild("WaveArm"), vendor:WaitForChild("WaveHand")
-	local hello = vendor:WaitForChild("Head"):WaitForChild("Hello")
+-- The gift shop girl waves and shows a hello bubble while you are close, with a chime as you walk up.
+task.spawn(function()
+	local rig = carnival.GiftShop:WaitForChild("Vendor"):WaitForChild("Rig", 60)
+	local head = rig and rig:WaitForChild("Head", 10)
+	local hello = head and head:WaitForChild("Hello", 10)
+	local humanoid = rig and rig:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:WaitForChild("Animator", 10)
+	if not hello or not animator then
+		return
+	end
 	local face = hello:WaitForChild("Face")
-	local angle, near, lastChime = 2.9, false, -100
-	RunService.Heartbeat:Connect(function(dt)
+	local idle, wave
+	pcall(function()
+		idle = animator:LoadAnimation(rig:WaitForChild("Idle"))
+		idle.Looped = true
+		idle:Play()
+		wave = animator:LoadAnimation(rig:WaitForChild("Wave"))
+		wave.Looped = true
+		wave.Priority = Enum.AnimationPriority.Action
+	end)
+	local near, lastChime = false, -100
+	RunService.Heartbeat:Connect(function()
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		local close = hrp ~= nil and (hrp.Position - shoulder.Position).Magnitude < 26
+		local close = hrp ~= nil and (hrp.Position - head.Position).Magnitude < 26
 		local now = os.clock()
-		if close and not near and now - lastChime > 20 and not opening then
-			lastChime = now
-			Audio.play("chime")
-		end
-		near = close
-		hello.Enabled = close
 		if close then
 			face.Text = now % 3 < 1.8 and "👋" or "🎁"
 		end
-		-- arm up and waving when close, hanging down when nobody is there
-		local target = close and 0.5 + math.sin(now * 8) * 0.35 or 2.9
-		angle += (target - angle) * math.min(1, dt * 10)
-		local cf = shoulder.CFrame * CFrame.Angles(0, 0, angle)
-		arm.CFrame = cf * CFrame.new(0, 1.1, 0)
-		hand.CFrame = cf * CFrame.new(0, 2.5, 0)
+		if close == near then
+			return
+		end
+		near = close
+		hello.Enabled = close
+		if wave then
+			if close then wave:Play(0.2) else wave:Stop(0.3) end
+		end
+		if close and now - lastChime > 20 and not opening then
+			lastChime = now
+			Audio.play("chime")
+		end
 	end)
-end
+end)
 
 local function pickBuddy(id)
 	local putAway = state.buddy == id
