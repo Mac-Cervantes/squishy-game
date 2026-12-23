@@ -5,14 +5,14 @@ Config.GameName = "Squishy Carnival"
 Config.DataStore = "SquishyData_v1"
 
 -- Mac found 60/25/10/4/1 "too generous" (2026-12-22): top rarities must take a long time to get.
--- Rarities in order. chance = percent in a Basic capsule (must add up to 100).
+-- Rarities in order. chance = percent in a Basic capsule (must add up to 100). Mac, 2026-12-23: "Make them harder to get too" (were 72 / 21 / 6 / 0.9 / 0.1).
 -- earn = Coins per payout while on a shelf. sell = fixed value (selling comes in a later step).
 Config.Rarities = {
-	{ name = "Common", chance = 72, earn = 1, sell = 10, color = Color3.fromRGB(170, 180, 196) },
-	{ name = "Uncommon", chance = 21, earn = 2, sell = 40, color = Color3.fromRGB(94, 214, 122) },
-	{ name = "Rare", chance = 6, earn = 5, sell = 200, color = Color3.fromRGB(84, 160, 255) },
-	{ name = "Epic", chance = 0.9, earn = 15, sell = 1000, color = Color3.fromRGB(190, 110, 255) },
-	{ name = "Legendary", chance = 0.1, earn = 50, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
+	{ name = "Common", chance = 80, earn = 1, sell = 10, color = Color3.fromRGB(170, 180, 196) },
+	{ name = "Uncommon", chance = 17, earn = 2, sell = 40, color = Color3.fromRGB(94, 214, 122) },
+	{ name = "Rare", chance = 2.7, earn = 5, sell = 200, color = Color3.fromRGB(84, 160, 255) },
+	{ name = "Epic", chance = 0.27, earn = 15, sell = 1000, color = Color3.fromRGB(190, 110, 255) },
+	{ name = "Legendary", chance = 0.03, earn = 50, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
 }
 
 -- A capsule's shell colour tells you which set is inside (Mac's idea, 2026-12-22).
