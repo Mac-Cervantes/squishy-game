@@ -348,7 +348,7 @@ DevPull.OnServerInvoke = function(player, rarity, dragon)
 		return { error = "" }
 	end
 	local pool = Squishies.pool(rarity)
-	local id = pool[rng:NextInteger(1, #pool)]
+	local id = pool[rng:NextInteger(1, #pool)].id
 	if dragon then
 		rarity = #Config.Rarities
 		local dragons = {}

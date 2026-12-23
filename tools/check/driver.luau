@@ -280,6 +280,25 @@ do -- the show-off pose
 			local q = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(me, rarity, false)
 			if q.rarity ~= rarity then fail("dev preview gave the wrong rarity") end
 		end
+		-- every preview button, played through the real screen to the end
+		local opening = gui:FindFirstChild("Opening")
+		for round = 1, 4 do
+			for i = 1, 6 do
+				if not row.Visible then devButton.MouseButton1Click:Fire() end
+				row:FindFirstChild("Dev_" .. i).MouseButton1Click:Fire()
+				pump(1.5)
+				local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+				if not (opening.Enabled and tap and tap.Visible) then fail("dev preview " .. i .. ": the capsule screen did not come up") break end
+				for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.3) end
+				pump(4)
+				local done = button(opening, "Done")
+				if not done then fail("dev preview " .. i .. ": no reveal card with a Done button") break end
+				done.MouseButton1Click:Fire()
+				pump(1)
+				if opening.Enabled then fail("dev preview " .. i .. ": the screen did not close") break end
+			end
+		end
+		print("ok  	24 dev previews played through from button to Done")
 		local other = makePlayer(202, "Visitor")
 		pump(1)
 		local no = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(other, 5, true)
@@ -288,6 +307,7 @@ do -- the show-off pose
 		check(after.opened == before.opened and after.coins >= before.coins and after.dex == before.dex, "previews add no capsules or squishies to the owner's save")
 	end
 	WAVES.Animation = nil
+	pump(4) -- the last dev preview was shown off too
 	check(me:GetAttribute("ShowOff") == "" and find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end) == nil, "it is put away after a few seconds")
 end
 

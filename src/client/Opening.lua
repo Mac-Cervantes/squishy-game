@@ -225,10 +225,7 @@ end
 -- Plays the whole opening for one result and waits for the player to pick a button.
 -- opts.againText: label for "open another" (nil hides it). opts.doneText: label for the other button.
 -- Returns "again" or "done".
-function Opening.play(playerGui, info, opts)
-	if busy then
-		return "done"
-	end
+local function run(playerGui, info, opts)
 	busy = true
 	if not gui then
 		build(playerGui)
@@ -480,6 +477,28 @@ end
 
 function Opening.isOpen()
 	return busy
+end
+
+-- The screen covers everything, so it must never be left up with no way out: if anything goes wrong while it
+-- plays (Mac was once stuck on "TAP!" with no capsule), it closes itself and the game carries on.
+function Opening.play(playerGui, info, opts)
+	if busy then
+		return "done"
+	end
+	if type(info) ~= "table" or not Squishies.ById[info.id] or not Config.Rarities[info.rarity] then
+		warn("Opening.play: not a squishy", info and info.id, info and info.rarity)
+		return "done"
+	end
+	local ok, choice = pcall(run, playerGui, info, opts)
+	if not ok then
+		warn("Opening.play failed:", choice)
+		if gui then
+			gui.Enabled = false
+		end
+		busy = false
+		return "done"
+	end
+	return choice
 end
 
 return Opening

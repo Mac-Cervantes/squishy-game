@@ -968,9 +968,11 @@ local function devSetup()
 	if devRow or player:GetAttribute("Dev") ~= true then
 		return
 	end
-	local devButton = Ui.button("🛠", Color3.fromRGB(90, 96, 120), hud, { Name = "DevButton", Size = UDim2.fromScale(0.09, 0.09), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955) }) -- where the Odds button was
+	local devButton = Ui.button("TEST", Color3.fromRGB(90, 96, 120), hud, { Name = "DevButton", Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955) }) -- where the Odds button was
 	devRow = Ui.new("Frame", { Name = "DevRow", Size = UDim2.fromScale(0.72, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Visible = false }, hud)
 	Ui.corner(devRow, 0.4)
+	-- says what it is: Mac took the bare spanner for a settings menu
+	Ui.new("TextLabel", { Name = "DevTitle", Size = UDim2.fromScale(1, 0.5), Position = UDim2.fromScale(0, -0.58), Text = "Only you see this. Tap to test a reveal. Nothing is saved.", TextColor3 = Color3.new(1, 1, 1) }, devRow)
 	for i = 1, 6 do
 		local b = Ui.new("TextButton", {
 			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.145, 0.8), Position = UDim2.fromScale(0.02 + (i - 1) * 0.163, 0.1),
