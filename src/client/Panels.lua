@@ -127,12 +127,13 @@ function Panels.showOdds(playerGui, state)
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 8)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center -- rows sat left of centre before
 	list.Parent = body
 	local h = math.max(26, math.floor(gui.AbsoluteSize.Y * 0.07))
 	local order = 0
 	local function row(text, colour, tall)
 		order += 1
-		local l = Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -12, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
+		local l = Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
 		return l
 	end
 	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins. What can come out:")
@@ -167,17 +168,18 @@ function Panels.showShop(playerGui, state, onBuy)
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 8)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center -- rows sat left of centre before
 	list.Parent = body
 	local h = math.max(44, math.floor(gui.AbsoluteSize.Y * 0.15))
 	local has = {}
 	for _, id in state.decor or {} do
 		has[id] = true
 	end
-	local note = Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.new(1, -12, 0, math.floor(h * 0.45)), Text = "Decorations for your tent. Just for show!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, body)
+	local note = Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.new(1, -24, 0, math.floor(h * 0.45)), Text = "Decorations for your tent. Just for show!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, body)
 	note.TextWrapped = true
 	for _, item in Decor.List do
 		if Decor.onSale(item) or has[item.id] then
-			local row = Ui.new("Frame", { LayoutOrder = item.index, Size = UDim2.new(1, -12, 0, h), BackgroundColor3 = Color3.new(1, 1, 1) }, body)
+			local row = Ui.new("Frame", { LayoutOrder = item.index, Size = UDim2.new(1, -24, 0, h), BackgroundColor3 = Color3.new(1, 1, 1) }, body)
 			row.Name = "Item_" .. item.id
 			Ui.corner(row, 0.2)
 			Ui.stroke(row, Ui.Ink, 2)
@@ -192,7 +194,7 @@ function Panels.showShop(playerGui, state, onBuy)
 			elseif item.dex then
 				text, colour = "Dex " .. tostring(math.min(state.dex or 0, item.dex)) .. "/" .. tostring(item.dex), Color3.fromRGB(120, 150, 255)
 			elseif item.coins then
-				text, colour = tostring(item.coins) .. " Coins", (state.coins or 0) >= item.coins and Color3.fromRGB(90, 200, 120) or Color3.fromRGB(150, 160, 175)
+				text, colour = (tostring(item.coins):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. " Coins", (state.coins or 0) >= item.coins and Color3.fromRGB(90, 200, 120) or Color3.fromRGB(150, 160, 175)
 			else
 				text, colour = tostring(item.robux) .. " Robux", Ui.Pink
 			end
