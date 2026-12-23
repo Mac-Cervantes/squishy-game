@@ -59,6 +59,7 @@ local function state(player, full)
 	local s = {
 		coins = data.coins,
 		gold = data.gold or 0,
+		goldSoon = Config.GoldProductId == 0, -- the machine is built but not selling yet
 		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
 		free = data.free,
 		opened = data.opened,

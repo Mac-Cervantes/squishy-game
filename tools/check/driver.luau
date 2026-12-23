@@ -541,7 +541,7 @@ local vendor = giftShop:FindFirstChild("Vendor")
 local rig = vendor and vendor:FindFirstChild("Rig")
 local hello = rig and find(rig, function(d) return d.ClassName == "BillboardGui" end)
 check(rig ~= nil and hello ~= nil and rig:FindFirstChild("Wave") ~= nil, "a Roblox avatar vendor stands in the gift shop")
-check((rig:GetPivot().Position - Vector3.new(0, 4.4, -38.7)).Magnitude < 0.1, "she stands behind the counter")
+check((rig:GetPivot().Position - Vector3.new(0, 4.4, -44.7)).Magnitude < 0.1, "she stands behind the counter")
 do
 	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
 	local was = hrp.Position
@@ -713,10 +713,21 @@ print("== the Gold machine (Robux)")
 	local sum = 0
 	for _, c in Cfg.GoldChances do sum += c end
 	check(math.abs(sum - 100) < 1e-9 and Cfg.GoldChances[1] == 0, "Gold odds add up to 100% with no Commons")
-	hrp._props.CFrame = CFrame.new(gm.Base.Position + Vector3.new(0, 0, 6))
+	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z - 8) -- in front of it: it faces the Gift Shop
 	pump(1)
 	local pay = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
-	check(pay ~= nil and string.find(textOf(pay), "Gold") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine is closed: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
+	check(pay ~= nil and string.find(textOf(pay), "soon") ~= nil and string.find(textOf(pay), "R%$") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine says opening soon: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
+	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z + 8)
+	pump(1)
+	check(not pay.Visible, "behind the Gold machine (between the two) there is no button at all")
+	hrp._props.CFrame = CFrame.new(0, 3.6, -4 - 9)
+	pump(1)
+	check(not pay.Visible, "nor right behind the Coin machine")
+	hrp._props.CFrame = CFrame.new(9, 3.6, 6)
+	pump(1)
+	check(pay.Visible and string.find(textOf(pay), "Coins") ~= nil, "anywhere in the Coin machine's front half its button shows (" .. textOf(pay) .. ")")
+	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z - 8)
+	pump(1)
 	Cfg.GoldProductId = 777
 	check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 5, PurchaseId = "x1" }) == Enum.ProductPurchaseDecision.NotProcessedYet, "an unknown product is not granted")
 	local before = state()

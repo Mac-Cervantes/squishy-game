@@ -33,7 +33,18 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local carnival = workspace:WaitForChild("Carnival")
 local machine = carnival:WaitForChild("CapsuleMachine")
 local machineBase = machine:WaitForChild("Base")
-local goldBase = carnival:WaitForChild("GoldMachine"):WaitForChild("Base")
+local goldMachine = carnival:WaitForChild("GoldMachine")
+local goldBase = goldMachine:WaitForChild("Base")
+-- A machine is used from its front half only (Mac: "i should only be in 180 degree from the front to use the
+-- machine"), so the two machines, back to back, never offer their buttons in the same place.
+local function inFront(model, base, pos)
+	local front = model:GetAttribute("Front")
+	if typeof(front) ~= "Vector3" then
+		return true
+	end
+	local d = pos - base.Position
+	return d.X * front.X + d.Z * front.Z >= 0
+end
 
 local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {}, jobs = { "squish", "buddy", "emoji", "peek" } }
 local opening = false -- true from pressing the button until the reveal is closed
@@ -251,7 +262,7 @@ function refresh()
 	if not emojiButton.Visible then
 		emojiRow.Visible = false
 	end
-	local show = nearMachine and not opening and not Panels.isOpen()
+	local show = (nearMachine or nearGold) and not opening and not Panels.isOpen()
 	-- The "Stock shelf" prompt shows only on your own shop, and only while you have something new
 	-- to put out. Left on all the time it covered the shelf (Mac, 2026-12-22).
 	for i = 1, Config.TentCount do
@@ -268,7 +279,10 @@ function refresh()
 			up.Enabled = i == state.tent and state.tut >= 2 and not opening and not Panels.isOpen()
 		end
 	end
-	action.Visible = show
+	-- at the Gold machine the button is the Gold one, or a grey "soon" while it is not selling yet; a player
+	-- Roblox restricts from paid random items gets no button there at all
+	local goldSoon = nearGold and state.goldSoon == true and state.free == 0
+	action.Visible = show and (nearMachine or goldSoon or (nearGold and state.goldOn == true and state.free == 0))
 	-- Mac: "Remove the odds button". Allowed while nothing random can be bought with Robux (capsules cost Coins,
 	-- Coins cannot be bought, passes are decorations). Roblox requires a labelled odds control the moment a
 	-- Robux path to capsules or Coins exists: set SHOW_ODDS_BUTTON back to true then. The list itself is kept.
@@ -284,6 +298,10 @@ function refresh()
 		action.BackgroundColor3 = Ui.Pink
 	else
 		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) -- how close the next capsule is
+		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
+	end
+	if goldSoon and not nearMachine then
+		action.Text = "Gold capsules: opening soon"
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	if goldShow then
@@ -472,7 +490,9 @@ local function openCapsule(kind)
 end
 
 action.MouseButton1Click:Connect(function()
-	if nearGold and state.goldOn == true and state.free == 0 then
+	if nearGold and not nearMachine and state.goldSoon == true then
+		toast("Opening soon!")
+	elseif nearGold and state.goldOn == true and state.free == 0 then
 		if (state.gold or 0) > 0 then
 			openCapsule("gold")
 		elseif Config.GoldProductId ~= 0 then
@@ -1137,8 +1157,8 @@ RunService.RenderStepped:Connect(function(dt)
 			lastStock = os.clock()
 			StockShelf:FireServer()
 		end
-		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2
-		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange
+		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2 and inFront(machine, machineBase, hrp.Position)
+		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange and inFront(goldMachine, goldBase, hrp.Position)
 		if near ~= nearMachine or atGold ~= nearGold then
 			nearMachine = near
 			nearGold = atGold

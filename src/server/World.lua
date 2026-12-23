@@ -156,6 +156,7 @@ local function machine(opts)
 	local at = opts.at or CFrame.new(0, 0, -4) -- front of the machine faces +Z, toward where players spawn
 	local S = opts.scale or World.MachineScale -- the machine is the star of the plaza, so it is built big
 	m:SetAttribute("Scale", S)
+	m:SetAttribute("Front", (at * CFrame.new(0, 0, 1)).Position - at.Position) -- you can only use it from its front half
 	local function P(x, y, z)
 		return at * CFrame.new(x * S, y * S, z * S)
 	end
@@ -464,7 +465,8 @@ local function giftShop()
 	local m = Instance.new("Model")
 	m.Name = "GiftShop"
 	m.Parent = root
-	local cf = CFrame.new(0, 0, -41) * CFrame.Angles(0, math.pi, 0) -- its -Z (the open front) faces the plaza
+	local cf = CFrame.new(0, 0, -47) * CFrame.Angles(0, math.pi, 0) -- moved back from -41 to leave a walkway round the Gold machine (Mac: "We don't have room now")
+	-- -- its -Z (the open front) faces the plaza
 	local PINK, TEAL, WOOD = rgb(240, 110, 170), rgb(60, 195, 200), rgb(150, 100, 70)
 	block(Vector3.new(18, 0.4, 11), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
 	for j = 0, 8 do
@@ -602,16 +604,17 @@ function World.build()
 	do
 		local PURPLE = rgb(70, 50, 120)
 		local c = CFrame.new(0, 0, -20)
-		column(15, 1.5, c * CFrame.new(0, 0.75, 0), PURPLE, root, { Name = "GoldPedestal" })
-		column(15.4, 0.3, c * CFrame.new(0, 1.5, 0), GOLD, root, { Material = Enum.Material.Metal })
-		column(11.5, 1.5, c * CFrame.new(0, 2.25, 0), PURPLE, root, { Name = "GoldPedestal" })
-		column(11.9, 0.3, c * CFrame.new(0, 3, 0), GOLD, root, { Material = Enum.Material.Metal })
+		-- narrow, so there is room to walk round it
+		column(11, 1.5, c * CFrame.new(0, 0.75, 0), PURPLE, root, { Name = "GoldPedestal" })
+		column(11.4, 0.3, c * CFrame.new(0, 1.5, 0), GOLD, root, { Material = Enum.Material.Metal })
+		column(9.4, 1.5, c * CFrame.new(0, 2.25, 0), PURPLE, root, { Name = "GoldPedestal" })
+		column(9.8, 0.3, c * CFrame.new(0, 3, 0), GOLD, root, { Material = Enum.Material.Metal })
 	end
 	-- the Gold machine stands behind it (Mac: "Put it behind the original one"), smaller, back to back with it
 	-- so its front faces the Gift Shop
 	local goldModel = machine({
 		name = "GoldMachine", at = CFrame.new(0, 3, -20) * CFrame.Angles(0, math.pi, 0), scale = 0.85,
-		body = rgb(70, 50, 120), sign = "GOLD", price = "R$ " .. tostring(Config.GoldPrice),
+		body = rgb(70, 50, 120), sign = "GOLD", price = Config.GoldProductId == 0 and "SOON" or ("R$ " .. tostring(Config.GoldPrice)),
 		balls = { rgb(255, 205, 70), rgb(255, 232, 150), rgb(240, 170, 40) },
 	})
 	lightPoles()
