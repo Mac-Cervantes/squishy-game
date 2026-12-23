@@ -36,6 +36,8 @@ local SeenOffer = remote("RemoteEvent", "SeenOffer") -- client: the one-time pac
 local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
 local SetTentColour = remote("RemoteEvent", "SetTentColour") -- client: paint my tent (index into Config.TentColours, 0 = as it came)
 local SetLook = remote("RemoteEvent", "SetLook") -- client: show this colour of this squishy (one I own)
+local DevPull = remote("RemoteFunction", "DevPull") -- creator only: preview a reveal of a chosen rarity; nothing is saved
+local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squishy (userId, id, rarity, look); drawn as a line in the top right
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -325,6 +327,52 @@ OpenCapsule.OnServerInvoke = function(player)
 	}
 end
 
+-- Dev mode (Mac: "Give me a dev mode or something only I can do or see"). Only the account that owns the game:
+-- the check is made here on the server, so nobody else can use it even by sending the request themselves.
+-- A preview plays the whole reveal, show-off, crowd and feed line, but gives nothing: no squishy, no Coins, no save.
+local function isDev(player)
+	local ok, yes = pcall(function()
+		return game.CreatorType == Enum.CreatorType.User and game.CreatorId > 0 and player.UserId == game.CreatorId
+	end)
+	return ok and yes == true
+end
+DevPull.OnServerInvoke = function(player, rarity, dragon)
+	if not isDev(player) then
+		return { error = "" }
+	end
+	if type(rarity) ~= "number" or not Config.Rarities[rarity] or rarity % 1 ~= 0 then
+		return { error = "" }
+	end
+	local data = Data.get(player)
+	if not data then
+		return { error = "" }
+	end
+	local pool = Squishies.pool(rarity)
+	local id = pool[rng:NextInteger(1, #pool)]
+	if dragon then
+		rarity = #Config.Rarities
+		local dragons = {}
+		for _, sq in Squishies.List do
+			if sq.fire then
+				table.insert(dragons, sq.id)
+			end
+		end
+		id = dragons[rng:NextInteger(1, #dragons)]
+	end
+	local looks = Builder.looks(id)
+	local look = 1
+	if looks and not Squishies.ById[id].oneColour then
+		look = rng:NextInteger(1, #looks.names) -- any colour, Gold and Rainbow included, so they can be seen too
+	end
+	lastPull[player] = { id, rarity, os.clock(), look }
+	return {
+		id = id, rarity = rarity, isNew = true, look = look, lookName = looks and looks.names[look] or "Classic", newLook = look > 1,
+		count = 1, setLeft = 0, wasFree = true, preview = true,
+		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.pool(rarity)) + 0.5),
+		state = state(player, true),
+	}
+end
+
 GetState.OnServerInvoke = function(player)
 	for _ = 1, 100 do
 		if Data.get(player) then
@@ -565,6 +613,7 @@ ShowOff.OnServerEvent:Connect(function(player)
 	showCount += 1
 	local key = pull[1] .. "|" .. tostring(pull[2]) .. "|" .. tostring(pull[4] or 1) .. "|" .. tostring(showCount)
 	player:SetAttribute("ShowOff", key)
+	Feed:FireAllClients(player.UserId, pull[1], pull[2], pull[4] or 1)
 	task.delay(3.5, function()
 		if player:GetAttribute("ShowOff") == key then
 			player:SetAttribute("ShowOff", "")
@@ -611,6 +660,9 @@ end
 
 local function onJoin(player)
 	local data = Data.load(player)
+	if isDev(player) then
+		player:SetAttribute("Dev", true)
+	end
 	if not player.Parent then
 		Data.release(player)
 		return

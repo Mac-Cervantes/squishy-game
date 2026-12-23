@@ -526,6 +526,10 @@ function methods:GetService(name)
 	end
 	return s
 end
+function methods:GetPlayerByUserId(id)
+	for _, p in self:GetPlayers() do if p._props.UserId == id then return p end end
+	return nil
+end
 function methods:GetPlayers()
 	local out = {}
 	for _, c in self._children do if c.ClassName == "Player" then table.insert(out, c) end end
@@ -591,13 +595,14 @@ function methods:Create(inst, info, goal)
 	local tween = { Completed = signal(), _t = "Tween" }
 	function tween:Play()
 		task.delay(info.Time, function()
+			if tween._cancelled then return end
 			if not rawget(inst, "_dead") then
 				for k, v in goal do inst[k] = v end
 			end
 			tween.Completed:Fire()
 		end)
 	end
-	function tween:Cancel() end
+	function tween:Cancel() tween._cancelled = true end
 	return tween
 end
 WAVES = {}

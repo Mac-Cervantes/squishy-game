@@ -48,6 +48,14 @@ local IDS = {
 	fireworks = 9114447104,
 	jingle = 9113849492, -- Coins Or Keys Jingle 6 (ProSoundEffects, 1 s): Coins from your shelf (Mac asked for a coin jingle)
 	fire = 9114446277, -- Fire Whoosh 6 (ProSoundEffects, 2 s): squeezing a dragon
+	-- the crowd that reacts when someone shows off a new squishy (Mac: "a audible golf clap and ooh/haha and
+	-- groupies screaming when you get the legendary chase"); all ProSoundEffects, picked by name, unheard
+	clap = 9113137529, -- Applause Nightclub 1 (6 s), played quietly as a polite clap
+	ooh = 9114360647, -- Excited Foreign Crowd 5 (4 s)
+	haha = 9114011965, -- Crowd Laugh Reverberant Interior 4 (4 s)
+	applause = 1839316147, -- Applause (APMOfficial, 6 s)
+	whoops = 9114015257, -- Crowd Whoops And Screams 1 (4 s)
+	screams = 9114013719, -- Crowd Scream 1 (7 s)
 	zap = 9114277757, -- Electric Zaps 12 (ProSoundEffects, 1 s): squishing a Legendary
 	stamp = 9114026047,
 	chime = 9116394545,
@@ -115,6 +123,25 @@ function Audio.squeak(info, pitchScale, rarity)
 	local layer = rarity and RARITY_LAYER[rarity]
 	if layer then
 		Audio.play(layer[1], layer[2], layer[3])
+	end
+end
+
+-- The crowd's reaction to a squishy being shown off. Common gets none, so the plaza is not noisy all the time.
+function Audio.crowd(rarity, chase)
+	if chase then
+		Audio.play("screams", 1, 0.6)
+		Audio.play("whoops", 1, 0.5)
+	elseif rarity == 2 then
+		Audio.play("clap", 1, 0.2)
+	elseif rarity == 3 then
+		Audio.play("ooh", 1, 0.4)
+	elseif rarity == 4 then
+		Audio.play("ooh", 1, 0.4)
+		Audio.play("haha", 1, 0.35)
+		Audio.play("applause", 1, 0.4)
+	elseif rarity == 5 then
+		Audio.play("whoops", 1, 0.55)
+		Audio.play("applause", 1, 0.5)
 	end
 end
 

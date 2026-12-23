@@ -237,6 +237,11 @@ function refresh()
 	coinBar.Visible = short and not opening
 	coinFill.Size = UDim2.fromScale(math.clamp(state.coins / Config.BasicPrice, 0, 1), 1)
 	jobRow.Visible = jobLeft() ~= nil and not opening and not Panels.isOpen()
+	local feedFrame = hud:FindFirstChild("Feed") -- sits under whatever is showing in this corner
+	if feedFrame then
+		feedFrame.Visible = not opening and not Panels.isOpen()
+		feedFrame.Position = UDim2.fromScale(0.985, jobRow.Visible and 0.245 or coinBar.Visible and 0.145 or 0.115)
+	end
 	for name, t in jobTile do
 		local done = table.find(state.jobs or {}, name) ~= nil
 		t.tick.Visible = done
@@ -862,6 +867,126 @@ Players.PlayerRemoving:Connect(function(who)
 		buddies[who] = nil
 	end
 end)
+-- The feed: a short list in the top right of what everyone on the server is getting, newest on top, like a chat
+-- board (Mac: "Show a list of what people are getting on the top right like a chat board"). No words: the
+-- player's face, the squishy, and its stars on the rarity's colour. A line fades after a few seconds.
+local FEED_ROWS, FEED_SECONDS = 4, 8
+local feed = Ui.new("Frame", { Name = "Feed", Size = UDim2.fromScale(0.2, 0.36), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.245), BackgroundTransparency = 1 }, hud)
+local feedLines = {} -- newest first: { frame, obj }
+local function feedLayout()
+	for i, line in feedLines do
+		if line.tween then
+			line.tween:Cancel() -- several lines can arrive at once
+		end
+		line.tween = Ui.tween(line.frame, 0.2, { Position = UDim2.fromScale(0, (i - 1) * 0.25) })
+	end
+end
+local function feedDrop(line)
+	local i = table.find(feedLines, line)
+	if i then
+		table.remove(feedLines, i)
+		Builder.destroy(line.obj)
+		line.frame:Destroy()
+	end
+end
+Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, look)
+	if type(userId) ~= "number" or type(id) ~= "string" or not Builder.has(id) or type(rarity) ~= "number" or not Config.Rarities[rarity] then
+		return
+	end
+	-- the crowd reacts: nearby players hear it, and a dragon is heard by the whole server
+	local sq = Squishies.ById[id]
+	local who = Players:GetPlayerByUserId(userId)
+	local theirRoot = who and who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+	local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local near = who == player or (theirRoot and myRoot and (theirRoot.Position - myRoot.Position).Magnitude < 70)
+	if sq and sq.fire then
+		Audio.crowd(rarity, true)
+	elseif near and not opening then
+		Audio.crowd(rarity, false)
+	end
+	local colour = Config.Rarities[rarity].color
+	local frame = Ui.new("Frame", { Name = "Line", Size = UDim2.fromScale(1, 0.22), Position = UDim2.fromScale(1.2, 0), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2 }, feed)
+	Ui.corner(frame, 0.4)
+	Ui.stroke(frame, colour, rarity >= 3 and 3 or 2)
+	local face = Ui.new("ImageLabel", {
+		Name = "Face", Size = UDim2.fromScale(0.84, 0.84), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.03, 0.5),
+		BackgroundColor3 = Color3.fromRGB(230, 225, 240), Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150",
+	}, frame)
+	Ui.corner(face, 0.5)
+	local view = Ui.new("ViewportFrame", {
+		Name = "Squishy", Size = UDim2.fromScale(1.05, 1.05), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.27, 0.5), BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(215, 210, 225), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(0.5, -1, -0.8),
+	}, frame)
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.CFrame = CFrame.lookAt(Vector3.new(1.5, 3.6, 13.5), Vector3.new(0, 2, 0))
+	cam.Parent = view
+	view.CurrentCamera = cam
+	local obj = Builder.build(id, rarity, { plain = true, look = tonumber(look) or 1 })
+	Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
+	obj.model.Parent = view
+	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) })
+	local line = { frame = frame, obj = obj }
+	table.insert(feedLines, 1, line)
+	while #feedLines > FEED_ROWS do
+		feedDrop(feedLines[#feedLines])
+	end
+	feedLayout()
+	task.delay(FEED_SECONDS, function()
+		if frame.Parent then
+			Ui.tween(frame, 0.4, { Position = UDim2.new(1.2, 0, frame.Position.Y.Scale, 0) })
+			task.wait(0.45)
+			feedDrop(line)
+			feedLayout()
+		end
+	end)
+end)
+-- Dev mode: a spanner button only the game's owner gets (the server sets the "Dev" attribute and checks every
+-- request). It opens a row of previews: one per star count and a dragon.
+local devRow
+local function devPreview(rarity, dragon)
+	if opening or Panels.isOpen() then
+		return
+	end
+	local ok, result = pcall(function()
+		return Remotes:WaitForChild("DevPull"):InvokeServer(rarity, dragon)
+	end)
+	if not ok or type(result) ~= "table" or result.error then
+		return
+	end
+	opening = true
+	devRow.Visible = false
+	refresh()
+	setControls(false)
+	Opening.play(playerGui, result, { doneText = "Done" })
+	setControls(true)
+	opening = false
+	refresh()
+	ShowOff:FireServer()
+end
+local function devSetup()
+	if devRow or player:GetAttribute("Dev") ~= true then
+		return
+	end
+	local devButton = Ui.button("🛠", Color3.fromRGB(90, 96, 120), hud, { Name = "DevButton", Size = UDim2.fromScale(0.09, 0.09), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955) }) -- where the Odds button was
+	devRow = Ui.new("Frame", { Name = "DevRow", Size = UDim2.fromScale(0.72, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Visible = false }, hud)
+	Ui.corner(devRow, 0.4)
+	for i = 1, 6 do
+		local b = Ui.new("TextButton", {
+			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.145, 0.8), Position = UDim2.fromScale(0.02 + (i - 1) * 0.163, 0.1),
+			Text = i == 6 and "🐉" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i == 6 and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
+		}, devRow)
+		Ui.corner(b, 0.3)
+		b.MouseButton1Click:Connect(function()
+			devPreview(math.min(i, 5), i == 6)
+		end)
+	end
+	devButton.MouseButton1Click:Connect(function()
+		devRow.Visible = not devRow.Visible
+	end)
+end
+player:GetAttributeChangedSignal("Dev"):Connect(devSetup)
+devSetup()
 local lastStock = 0
 
 ---------------------------------------------------------------- every frame

@@ -80,6 +80,8 @@ local function makePlayer(id, name)
 	return p, hrp
 end
 
+game._props.CreatorType = Enum.CreatorType.User
+game._props.CreatorId = 101 -- the tester owns the game, so dev mode can be tried
 print("== a new player joins")
 local me, hrp = makePlayer(101, "Tester")
 LOCAL = me
@@ -245,8 +247,47 @@ do -- the show-off pose
 	local head = me.Character:FindFirstChild("Head")
 	check(held ~= nil and held:GetPivot().Position.Y > head.Position.Y + 1.5, "the squishy floats over your head")
 	check(WAVES.Animation == true, "and your character does an emote")
+	local feed = hud:FindFirstChild("Feed")
+	local line = feed and feed:FindFirstChild("Line")
+	check(line ~= nil and feed.Visible and line:FindFirstChild("Face") ~= nil and line:FindFirstChild("Squishy") ~= nil and line:FindFirstChild("Stars") ~= nil, "the feed in the top right shows who got what: face, squishy, stars")
+	GUISHOT("12-feed", gui)
+	ReplicatedStorage.Remotes.Feed:FireAllClients(2, "Donut", 1, 1)
+	ReplicatedStorage.Remotes.Feed:FireAllClients(3, "Whale", 3, 1)
+	ReplicatedStorage.Remotes.Feed:FireAllClients(4, "Bunny", 2, 1)
+	ReplicatedStorage.Remotes.Feed:FireAllClients(5, "Gold Dragon", 5, 1)
+	ReplicatedStorage.Remotes.Feed:FireAllClients(6, "Cactus", 1, 1)
+	pump(0.5)
+	local n = 0
+	for _, c in feed:GetChildren() do if c.Name == "Line" then n += 1 end end
+	check(n == 4, "the feed keeps only its 4 newest lines (" .. n .. ")")
+	GUISHOT("12-feed-full", gui)
+	local ys = {}
+	for _, c in feed:GetChildren() do if c.Name == "Line" then table.insert(ys, math.floor(c.Position.Y.Scale * 100 + 0.5)) end end
+	table.sort(ys)
+	check(table.concat(ys, ",") == "0,25,50,75", "the feed lines are stacked one under another (" .. table.concat(ys, ",") .. ")")
+	pump(9)
+	check(feed:FindFirstChild("Line") == nil, "feed lines fade away after a few seconds")
+	do -- dev mode: the owner can preview any rarity and a dragon; nothing is kept
+		local before = state()
+		local devButton = hud:FindFirstChild("DevButton")
+		check(devButton ~= nil and me:GetAttribute("Dev") == true, "the game's owner gets a dev button")
+		devButton.MouseButton1Click:Fire()
+		local row = hud:FindFirstChild("DevRow")
+		check(row.Visible, "it opens a row of previews")
+		local r = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(me, 5, true)
+		check(r.rarity == 5 and string.find(r.id, "Dragon") ~= nil and r.preview == true, "the dragon preview is a Legendary dragon (" .. tostring(r.id) .. ")")
+		for rarity = 1, 5 do
+			local q = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(me, rarity, false)
+			if q.rarity ~= rarity then fail("dev preview gave the wrong rarity") end
+		end
+		local other = makePlayer(202, "Visitor")
+		pump(1)
+		local no = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(other, 5, true)
+		check(no.error ~= nil and no.id == nil and other:GetAttribute("Dev") == nil, "another player cannot use dev mode, even by asking the server directly")
+		local after = state()
+		check(after.opened == before.opened and after.coins >= before.coins and after.dex == before.dex, "previews add no capsules or squishies to the owner's save")
+	end
 	WAVES.Animation = nil
-	pump(4)
 	check(me:GetAttribute("ShowOff") == "" and find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end) == nil, "it is put away after a few seconds")
 end
 
