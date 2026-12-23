@@ -82,17 +82,22 @@ local jobRow = Ui.new("Frame", { Name = "Jobs", Size = UDim2.fromScale(0.3, 0.08
 Ui.corner(jobRow, 0.4)
 local jobTile = {}
 for i, name in Decor.Jobs do
-	local tile = Ui.new("TextLabel", { Name = "Job_" .. name, Size = UDim2.fromScale(0.17, 0.84), Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.08), Text = JOB_ICON[name], BackgroundTransparency = 0, BackgroundColor3 = Ui.Cream }, jobRow)
+	local tile = Ui.new("TextButton", { Name = "Job_" .. name, AutoButtonColor = true, TextColor3 = Ui.Ink, Size = UDim2.fromScale(0.17, 0.84), Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.08), Text = JOB_ICON[name], BackgroundTransparency = 0, BackgroundColor3 = Ui.Cream }, jobRow)
 	Ui.corner(tile, 0.3)
 	local tick = Ui.new("TextLabel", { Name = "Tick", Size = UDim2.fromScale(1, 1), Text = "✔", TextColor3 = Ui.Green, Visible = false, ZIndex = 3 }, tile)
 	Ui.textStroke(tick, Ui.Ink, 2)
 	jobTile[name] = { tile = tile, tick = tick }
 end
-Ui.new("TextLabel", { Name = "Prize", Size = UDim2.fromScale(0.18, 0.84), Position = UDim2.fromScale(0.8, 0.08), Text = "🎁" }, jobRow)
+local prizeTile = Ui.new("TextButton", { Name = "Prize", Size = UDim2.fromScale(0.18, 0.84), Position = UDim2.fromScale(0.8, 0.08), Text = "🎁", BackgroundTransparency = 1 }, jobRow)
+local focusJob = nil -- the job whose picture was tapped last: the arrow goes there first
+local showDex -- filled in further down
 
 local function jobLeft()
 	if state.tut < 2 then
 		return nil
+	end
+	if focusJob and not table.find(state.jobs or {}, focusJob) then
+		return focusJob
 	end
 	for _, name in Decor.Jobs do
 		if not table.find(state.jobs or {}, name) then
@@ -108,6 +113,34 @@ function doJob(name)
 		Audio.play("chime")
 	end
 end
+
+-- Tapping a job picture takes you to it: the Dex or the emoji faces open, or the arrow points the way.
+for name, t in jobTile do
+	t.tile.MouseButton1Click:Connect(function()
+		Audio.play("click")
+		if table.find(state.jobs or {}, name) then
+			Ui.popIn(t.tile, t.tile.Size, 0.25) -- already done: a happy little bounce
+			return
+		end
+		focusJob = name
+		if name == "buddy" then
+			showDex()
+		elseif name == "emoji" then
+			emojiRow.Visible = true
+		end
+		Ui.popIn(t.tile, t.tile.Size, 0.25)
+		refresh()
+	end)
+end
+prizeTile.MouseButton1Click:Connect(function()
+	Audio.play("click")
+	Ui.popIn(prizeTile, prizeTile.Size, 0.3)
+	for name, t in jobTile do
+		if not table.find(state.jobs or {}, name) then
+			Ui.popIn(t.tile, t.tile.Size, 0.3) -- these are what is left to do
+		end
+	end
+end)
 
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
@@ -395,7 +428,7 @@ local function pickBuddy(id)
 	Panels.close()
 	refresh()
 end
-local function showDex()
+function showDex()
 	Panels.showDex(playerGui, state, pickBuddy)
 end
 dexButton.MouseButton1Click:Connect(function()
@@ -548,7 +581,7 @@ local function guideTarget()
 	end
 	-- the first-visit jobs that happen out in the world get an arrow too
 	local job = jobLeft()
-	local canBuy = state.coins >= Config.BasicPrice
+	local canBuy = state.coins >= Config.BasicPrice and job ~= focusJob
 	if job == "squish" and not canBuy and tent and tent:FindFirstChild("Shelf") then
 		local p = tent.Shelf.Position
 		return p + Vector3.new(0, 7, 0), "Squish one!", Vector3.new(p.X, 1, p.Z)
@@ -770,7 +803,7 @@ Remotes:WaitForChild("CoinPop").OnClientEvent:Connect(function(amount)
 	if not hrp or (hrp.Position - shelfPart.Position).Magnitude > 70 then
 		return
 	end
-	Audio.play("register", 1, 0.3)
+	Audio.play("jingle")
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false

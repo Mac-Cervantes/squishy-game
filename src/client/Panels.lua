@@ -20,7 +20,7 @@ local function ensure(playerGui)
 	end
 	gui = Ui.new("ScreenGui", { Name = "Panels", IgnoreGuiInset = true, DisplayOrder = 20, ResetOnSpawn = false, Enabled = false }, playerGui)
 	shade = Ui.new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false }, gui)
-	window = Ui.new("Frame", { Size = UDim2.fromScale(0.86, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), BackgroundColor3 = Ui.Cream }, gui)
+	window = Ui.new("Frame", { Size = UDim2.fromScale(0.86, 0.78), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), BackgroundColor3 = Ui.Cream }, gui)
 	Ui.corner(window, 0.06)
 	Ui.stroke(window, Ui.Ink, 4)
 	title = Ui.new("TextLabel", { Size = UDim2.fromScale(0.7, 0.12), Position = UDim2.fromScale(0.04, 0.025), TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, window)
@@ -63,7 +63,7 @@ local function open(playerGui, name, heading)
 	title.Text = heading
 	gui.Enabled = true
 	Audio.play("whoosh")
-	Ui.popIn(window, UDim2.fromScale(0.86, 0.8), 0.25) -- sits low enough to clear Roblox's own top-left buttons
+	Ui.popIn(window, UDim2.fromScale(0.86, 0.78), 0.25) -- sits low enough to clear Roblox's own top-left buttons
 end
 
 -- inv[id][rarity] = how many. Squishies you have not found yet show as dark shadows.
@@ -76,6 +76,7 @@ function Panels.showDex(playerGui, state, onPick)
 	grid.CellSize = UDim2.fromOffset(width, math.floor(width * 1.25))
 	grid.CellPadding = UDim2.fromOffset(10, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center -- the cards sat left of centre before
 	grid.Parent = body
 	for i, sq in Squishies.List do
 		local row = inv[sq.id] or {}
