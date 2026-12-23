@@ -275,7 +275,19 @@ for _ = 1, 3000 do
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
 end
 print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
-check(worst <= 29, "never more than 29 capsules in a row without a Rare or better")
+check(worst <= 299, "never more than 299 capsules in a row without a Rare or better")
+do -- the 300th capsule of a dry run is a plain Rare, every time
+	local rares = 0
+	for _ = 1, 20 do
+		data.coins = 1000
+		data.pity = 299
+		NOW += 2
+		local r
+		task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+		if r and r.rarity == 3 then rares += 1 end
+	end
+	check(rares == 20 and data.pity == 0, "after 299 dry capsules the next one is exactly a Rare")
+end
 check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] >= counts[5], "rarer squishies come up less often")
 hrp._props.CFrame = CFrame.new(shelf.Position)
 pump(3)

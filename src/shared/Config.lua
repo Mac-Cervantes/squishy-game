@@ -30,7 +30,7 @@ Config.BasicPrice = 100 -- Coins for a Basic capsule
 Config.FreeCapsules = 3 -- free openings for a new player
 Config.StarterChoices = { "Bunny", "Dragon", "Whale" } -- the first capsule is always a Rare one of these
 Config.StarterRarity = 3
-Config.PityEvery = 30 -- after 29 capsules with no Rare or better, the 30th is a plain Rare (Mac: 10, with a shot at Epic and Legendary, was "too generous")
+Config.PityEvery = 300 -- after 299 capsules with no Rare or better, the 300th is a plain Rare (Mac asked for "like 1:300"; 30 before; 10, with a shot at Epic and Legendary, was "too generous")
 Config.PityRarity = 3
 
 Config.ShelfSlots = 8
