@@ -59,6 +59,8 @@ local function state(player, full)
 	local s = {
 		coins = data.coins,
 		gold = data.gold or 0,
+		paid = data.paid or 0,
+		basicOn = Config.BasicProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
 		goldSoon = Config.GoldProductId == 0, -- the machine is built but not selling yet
 		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
 		free = data.free,
@@ -268,13 +270,17 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		data.gold -= 1
 		data.opened += 1
 	else
-		if not wasFree and data.coins < Config.BasicPrice then
+		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
+		local usePaid = not wasFree and (data.paid or 0) > 0
+		if not wasFree and not usePaid and data.coins < Config.BasicPrice then
 			return { error = "Not enough Coins" }
 		end
 		lastOpen[player] = now
 		id, rarity = roll(data)
 		if wasFree then
 			data.free -= 1
+		elseif usePaid then
+			data.paid -= 1
 		else
 			data.coins -= Config.BasicPrice
 		end
@@ -671,12 +677,17 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	if not data then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if receipt.ProductId ~= Config.GoldProductId or Config.GoldProductId == 0 then
+	local field
+	if receipt.ProductId == Config.GoldProductId and Config.GoldProductId ~= 0 then
+		field = "gold"
+	elseif receipt.ProductId == Config.BasicProductId and Config.BasicProductId ~= 0 then
+		field = "paid"
+	else
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	data.receipts = data.receipts or {}
 	if not table.find(data.receipts, receipt.PurchaseId) then
-		data.gold = (data.gold or 0) + 1
+		data[field] = (data[field] or 0) + 1
 		table.insert(data.receipts, receipt.PurchaseId)
 		while #data.receipts > 50 do
 			table.remove(data.receipts, 1)

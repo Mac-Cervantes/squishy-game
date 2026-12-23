@@ -131,7 +131,30 @@ local function ground()
 	block(Vector3.new(700, 4, 700), CFrame.new(0, -2.2, 0), rgb(38, 92, 74), nil, { Material = Enum.Material.Grass, Name = "Grass" })
 	column(172, 0.4, CFrame.new(0, -0.2, 0), rgb(112, 88, 84), nil, { Name = "Midway" })
 	column(100, 0.4, CFrame.new(0, -0.1, 0), rgb(168, 132, 110), nil, { Name = "Plaza" })
-	column(30, 0.4, CFrame.new(0, -0.05, -4), rgb(196, 84, 108), nil, { Name = "MachineRug" })
+	-- One round rug under both machines (Mac: "Underneath it like half red half purple and gold rim"): the
+	-- front half, under the Coin machine, red; the back half, under the Gold machine, purple; a gold rim.
+	-- Roblox has no half-disc, so each half is a fan of thin slabs from the middle; the rim is a wider gold disc.
+	do
+		local R, N = 22, 36
+		local c = CFrame.new(0, 0, -12) -- half way between the two machines
+		column(R * 2 + 2.4, 0.4, c * CFrame.new(0, -0.07, 0), GOLD, nil, { Name = "RugRim" })
+		local w = 2 * R * math.tan(math.pi / N / 2)
+		for half = 0, 1 do
+			local colour = half == 0 and rgb(196, 84, 108) or rgb(128, 84, 196)
+			local turn = c * CFrame.Angles(0, half * math.pi, 0) -- half 0 fans out toward +Z (the front)
+			for i = 2, N - 1 do -- (the first and last slices are covered by the two flat slabs below)
+				local a = (i - 0.5) / N * math.pi -- 0..180 degrees across the half, measured from +X
+				-- each slab starts far enough out that its corners stop at the dividing line
+				local r0 = (w / 2) / math.tan(math.min(a, math.pi - a))
+				local slab = block(Vector3.new(R - r0, 0.4, w), turn * CFrame.Angles(0, -a, 0) * CFrame.new((R + r0) / 2, -0.03, 0), colour, nil, { Name = half == 0 and "MachineRug" or "GoldRug" })
+				slab.CanCollide = false
+			end
+			-- the two slabs along the dividing line lie flat against it, so neither colour crosses into the other
+			for _, sx in { -1, 1 } do
+				block(Vector3.new(R, 0.4, w), turn * CFrame.new(sx * R / 2, -0.03, w / 2), colour, nil, { Name = half == 0 and "MachineRug" or "GoldRug", CanCollide = false })
+			end
+		end
+	end
 	-- You cannot walk off into the dark: a fence runs round the carnival just behind the tents, with
 	-- an unseen wall above it. (The first wall was 180 studs out, in the middle of nowhere.)
 	local n, r = 32, 92

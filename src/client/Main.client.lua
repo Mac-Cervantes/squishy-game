@@ -288,7 +288,10 @@ function refresh()
 	-- Robux path to capsules or Coins exists: set SHOW_ODDS_BUTTON back to true then. The list itself is kept.
 	-- So the Odds button shows only with the Gold machine's button, the one place Robux buys something random.
 	local goldShow = show and nearGold and state.goldOn == true and state.free == 0
-	oddsButton.Visible = goldShow
+	-- at the Coin machine: Robux is offered only to a player who cannot afford a capsule with Coins
+	local short = nearMachine and state.free == 0 and state.coins < Config.BasicPrice
+	local robuxShow = show and short and (state.paid or 0) == 0 and state.basicOn == true
+	oddsButton.Visible = goldShow or robuxShow
 	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
 	if state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
@@ -299,6 +302,13 @@ function refresh()
 	else
 		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) -- how close the next capsule is
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
+	end
+	if nearMachine and state.free == 0 and (state.paid or 0) > 0 then
+		action.Text = "Open capsule (" .. tostring(state.paid) .. ")" -- paid for with Robux, waiting to be opened
+		action.BackgroundColor3 = Ui.Pink
+	elseif robuxShow then
+		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. "   or R$ " .. tostring(Config.BasicRobux)
+		action.BackgroundColor3 = Ui.Pink
 	end
 	if goldSoon and not nearMachine then
 		action.Text = "Gold capsules: opening soon"
@@ -465,6 +475,8 @@ local function openCapsule(kind)
 			againText = (s.gold or 0) > 0 and ("Open another Gold (" .. tostring(s.gold) .. ")") or nil
 		elseif s.free > 0 then
 			againText = "Open another (FREE)"
+		elseif (s.paid or 0) > 0 then
+			againText = "Open another (" .. tostring(s.paid) .. ")"
 		elseif s.coins >= Config.BasicPrice then
 			againText = "Open another: " .. tostring(Config.BasicPrice) .. " Coins"
 		end
@@ -498,6 +510,13 @@ action.MouseButton1Click:Connect(function()
 		elseif Config.GoldProductId ~= 0 then
 			Audio.play("click")
 			MarketplaceService:PromptProductPurchase(player, Config.GoldProductId)
+		end
+	elseif nearMachine and state.free == 0 and (state.paid or 0) == 0 and state.coins < Config.BasicPrice then
+		if state.basicOn == true and Config.BasicProductId ~= 0 then
+			Audio.play("click")
+			MarketplaceService:PromptProductPurchase(player, Config.BasicProductId)
+		else
+			openCapsule() -- says "Not enough Coins"
 		end
 	else
 		openCapsule()

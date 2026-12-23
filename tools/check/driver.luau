@@ -766,6 +766,31 @@ print("== the Gold machine (Robux)")
 	local after = state()
 	check(after.gold == 0 and after.coins >= coins and after.opened == before.opened + 1, "it used the Gold capsule and no Coins")
 	check(ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke(me, "gold").error ~= nil, "no Gold capsule without paying")
+	-- the Coin machine takes Robux too, but only from a player short of Coins
+	hrp._props.CFrame = CFrame.new(0, 3.6, 12)
+	pump(1)
+	check(string.find(textOf(pay), "R%$") == nil, "with no product set the Coin machine never mentions Robux (" .. textOf(pay) .. ")")
+	Cfg.BasicProductId = 778
+	local st = state()
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, st)
+	pump(0.5)
+	if st.coins >= Cfg.BasicPrice then
+		check(string.find(textOf(pay), "R%$") == nil and not button(hud, "^Odds$").Visible, "with enough Coins there is no Robux offer (" .. textOf(pay) .. ")")
+	end
+	Data.get(me).coins = 40
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(string.find(textOf(pay), " / 100") ~= nil and string.find(textOf(pay), "R%$ 10") ~= nil and button(hud, "^Odds$").Visible, "short of Coins, the button offers Robux with the Odds button beside it (" .. textOf(pay) .. ")")
+	PROMPTED = nil
+	pay.MouseButton1Click:Fire()
+	check(PROMPTED == 778, "tapping it asks Roblox to sell the Basic capsule")
+	check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 778, PurchaseId = "b1" }) == Enum.ProductPurchaseDecision.PurchaseGranted and state().paid == 1, "the paid Basic capsule is saved")
+	pump(0.5)
+	check(string.find(textOf(pay), "Open capsule %(1%)") ~= nil, "the button opens it (" .. textOf(pay) .. ")")
+	local r = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke(me)
+	local st2 = state()
+	check(r.id ~= nil and st2.paid == 0 and st2.coins >= 40, "it opens a normal capsule and leaves the Coins alone")
+	Cfg.BasicProductId = 0
 	-- the server's Gold rolls: never a Common
 	local Server = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke
 	POLICY_RESTRICTED = true
