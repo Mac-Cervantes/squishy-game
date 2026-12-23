@@ -191,6 +191,7 @@ prizeTile.MouseButton1Click:Connect(function()
 end)
 
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
+local SHOW_ODDS_BUTTON = false
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
 local pityText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.5, 0.045), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.815), TextColor3 = Color3.new(1, 1, 1), Visible = false, Text = "" }, hud)
 Ui.textStroke(pityText, Ui.Ink, 2)
@@ -256,7 +257,10 @@ function refresh()
 		end
 	end
 	action.Visible = show
-	oddsButton.Visible = show and state.free == 0
+	-- Mac: "Remove the odds button". Allowed while nothing random can be bought with Robux (capsules cost Coins,
+	-- Coins cannot be bought, passes are decorations). Roblox requires a labelled odds control the moment a
+	-- Robux path to capsules or Coins exists: set SHOW_ODDS_BUTTON back to true then. The list itself is kept.
+	oddsButton.Visible = SHOW_ODDS_BUTTON and show and state.free == 0
 	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
 	if state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
@@ -634,7 +638,10 @@ local function fillSlot(slot)
 		puff.Adornee = obj.root
 		puff.Parent = obj.root
 		Ui.burst(puff, rarity, 0.2)
-		if rarity == 5 then
+		if Squishies.ById[id].fire then
+			Builder.fire(obj)
+			Audio.play("fire")
+		elseif rarity == 5 then
 			Audio.play("zap")
 		end
 		task.delay(0.7, function()

@@ -252,6 +252,63 @@ function Builder.animate(obj, t)
 	end
 end
 
+-- A jet of fire out of the mouth (dragons, when squeezed). The model faces +Z; the mouth is about half way up.
+function Builder.fire(obj)
+	local root = obj.root
+	local at = root:FindFirstChild("Mouth")
+	if not at then
+		at = Instance.new("Attachment")
+		at.Name = "Mouth"
+		at.Parent = root
+		local function jet(name, texture, colour, size, speed, life)
+			local e = Instance.new("ParticleEmitter")
+			e.Name = name
+			e.Texture = texture
+			e.Color = colour
+			e.LightEmission = 1
+			e.LightInfluence = 0
+			e.Enabled = false
+			e.EmissionDirection = Enum.NormalId.Back -- +Z, the way the squishy looks
+			e.SpreadAngle = Vector2.new(14, 14)
+			e.Rotation = NumberRange.new(0, 360)
+			e.RotSpeed = NumberRange.new(-90, 90)
+			e.Lifetime = life
+			e.Speed = speed
+			e.Size = size
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) })
+			e.Parent = at
+		end
+		local h = root.Size.Y
+		jet("Fire", "rbxasset://textures/particles/fire_main.dds", ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 150)), ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 150, 40)), ColorSequenceKeypoint.new(1, Color3.fromRGB(230, 60, 20)),
+		}), NumberSequence.new({ NumberSequenceKeypoint.new(0, h * 0.08), NumberSequenceKeypoint.new(1, h * 0.32) }), NumberRange.new(h * 1.6, h * 2.4), NumberRange.new(0.35, 0.55))
+		jet("Embers", "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(255, 200, 80)),
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, h * 0.06), NumberSequenceKeypoint.new(1, 0) }), NumberRange.new(h * 1.2, h * 2.8), NumberRange.new(0.5, 0.8))
+		local light = Instance.new("PointLight")
+		light.Name = "FireLight"
+		light.Color = Color3.fromRGB(255, 150, 50)
+		light.Range = 10
+		light.Brightness = 0
+		light.Parent = at
+	end
+	at.Position = Vector3.new(0, -root.Size.Y * 0.02, root.Size.Z * 0.27)
+	-- three quick puffs make one breath
+	for i = 0, 2 do
+		task.delay(i * 0.09, function()
+			if at.Parent then
+				at.Fire:Emit(10)
+				at.Embers:Emit(5)
+			end
+		end)
+	end
+	at.FireLight.Brightness = 1.2
+	task.delay(0.5, function()
+		if at.Parent then
+			at.FireLight.Brightness = 0
+		end
+	end)
+end
+
 function Builder.destroy(obj)
 	obj.model:Destroy()
 end

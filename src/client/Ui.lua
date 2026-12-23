@@ -130,6 +130,23 @@ Ui.Burst = {
 	{ count = 10, bits = { "💜", "⭐" } },
 	{ count = 14, bits = { "⚡", "🌈", "⚡" } },
 }
+-- Flames out of the mouth of a squishy drawn in the middle of `layer` and looking at you (the reveal card,
+-- where real particles cannot be drawn): they fan out downward and grow.
+function Ui.flames(layer)
+	for i = 1, 9 do
+		local a = math.pi / 2 + (i - 5) * 0.16 + (math.random() - 0.5) * 0.1
+		local reach = 0.26 + math.random() * 0.14
+		local bit = Ui.new("TextLabel", {
+			Name = "Flame", Text = "🔥", Size = UDim2.fromScale(0.07, 0.07), SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Rotation = 180 + (i - 5) * 9, ZIndex = 5,
+		}, layer)
+		Ui.tween(bit, 0.5 + math.random() * 0.15, { Position = UDim2.fromScale(0.5 + math.cos(a) * reach, 0.52 + math.sin(a) * reach), Size = UDim2.fromScale(0.2, 0.2), TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(0.7, function()
+			bit:Destroy()
+		end)
+	end
+end
+
 -- layer: any GuiObject or BillboardGui; the bits fly out from its middle and fade.
 function Ui.burst(layer, rarity, size)
 	local kind = Ui.Burst[math.clamp(rarity, 1, #Ui.Burst)]

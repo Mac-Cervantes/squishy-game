@@ -47,6 +47,7 @@ local IDS = {
 	drumroll = 1840444182,
 	fireworks = 9114447104,
 	jingle = 9113849492, -- Coins Or Keys Jingle 6 (ProSoundEffects, 1 s): Coins from your shelf (Mac asked for a coin jingle)
+	fire = 9114446277, -- Fire Whoosh 6 (ProSoundEffects, 2 s): squeezing a dragon
 	zap = 9114277757, -- Electric Zaps 12 (ProSoundEffects, 1 s): squishing a Legendary
 	stamp = 9114026047,
 	chime = 9116394545,
@@ -60,7 +61,7 @@ local IDS = {
 	squeak4 = 9118742154,
 	squeak5 = 9119536579,
 }
-local VOLUME = { music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
+local VOLUME = { music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, fire = 0.5, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
 
 local folder = Instance.new("Folder")
 folder.Name = "SquishyAudio"

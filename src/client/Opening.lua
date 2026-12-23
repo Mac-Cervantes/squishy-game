@@ -343,7 +343,10 @@ function Opening.play(playerGui, info, opts)
 			pressed = true
 			Audio.squeak(sq, 0.85, info.rarity)
 			Ui.burst(viewport, info.rarity)
-			if info.rarity == 5 then
+			if sq.fire then
+				Ui.flames(viewport)
+				Audio.play("fire")
+			elseif info.rarity == 5 then
 				Audio.play("zap")
 			end
 		end

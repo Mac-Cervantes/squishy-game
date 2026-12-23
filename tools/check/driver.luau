@@ -217,7 +217,7 @@ local pay = button(hud, "Open capsule")
 check(pay ~= nil and pay.Visible, "the button offers a capsule for Coins")
 GUISHOT("7-hud-coins", gui)
 local odds = button(hud, "^Odds$")
-check(odds ~= nil and odds.Visible, "a labelled Odds button is beside it")
+check(odds ~= nil and not odds.Visible, "the Odds button is hidden (Mac removed it; nothing random is sold for Robux)")
 odds.MouseButton1Click:Fire()
 pump(0.5)
 GUISHOT("6-odds", gui)
@@ -625,6 +625,19 @@ do
 		ReplicatedStorage.Remotes.SetLook.OnServerEvent:Fire(me, sq.id, want)
 	end
 	pump(1)
+end
+do -- dragons spit fire when squeezed
+	local d = SBuilder.build("Sky Dragon", 5, {})
+	SBuilder.place(d, CFrame.new(0, 50, 0), 1)
+	SBuilder.fire(d)
+	SBuilder.fire(d)
+	pump(1)
+	local m = d.root:FindFirstChild("Mouth")
+	check(m ~= nil and m:FindFirstChild("Fire") ~= nil and m.Position.Z > 0, "a squeezed dragon breathes fire forward out of its mouth")
+	local n = 0
+	for _, sq in Squishies.List do if sq.fire then n += 1 end end
+	check(n == 5, "all five dragons breathe fire, nothing else does")
+	SBuilder.destroy(d)
 end
 print("== scene for the preview picture")
 DUMP(workspace)
