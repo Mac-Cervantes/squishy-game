@@ -78,6 +78,11 @@ function Panels.showDex(playerGui, state, onPick)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center -- the cards sat left of centre before
 	grid.Parent = body
+	-- room for the card outlines, which the scrolling area cut off along the top row
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = body
 	for i, sq in Squishies.List do
 		local row = inv[sq.id] or {}
 		local best = 0
