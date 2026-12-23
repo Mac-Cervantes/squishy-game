@@ -463,6 +463,54 @@ local function giftShop()
 	local board = block(Vector3.new(12, 2.4, 0.5), cf * CFrame.new(0, 12.2, -6.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
 	sign(board, Enum.NormalId.Front, "GIFT SHOP", rgb(255, 232, 150))
 
+	-- The vendor behind the counter. The client lifts the arm (WaveArm, WaveHand, turning at Shoulder) and shows the
+	-- Hello bubble when a player walks up: a wave and a picture, no words (Mac: "a vendor that welcomes people in").
+	local v = Instance.new("Model")
+	v.Name = "Vendor"
+	v.Parent = m
+	local at = cf * CFrame.new(0, 1.2, -2.3) -- on a crate, so the counter does not hide the striped vest
+	block(Vector3.new(2.6, 1.2, 1.8), cf * CFrame.new(0, 1, -2.3), WOOD, v, { Material = Enum.Material.Wood })
+	local SKIN, RED, NAVY = rgb(255, 214, 170), rgb(226, 64, 72), rgb(44, 52, 96)
+	block(Vector3.new(1.9, 2.2, 1), at * CFrame.new(0, 1.5, 0), NAVY, v)
+	block(Vector3.new(2.4, 2.5, 1.3), at * CFrame.new(0, 3.85, 0), RED, v, { Name = "Body" })
+	for _, x in { -0.75, 0, 0.75 } do
+		block(Vector3.new(0.3, 2.5, 0.1), at * CFrame.new(x, 3.85, -0.68), CREAM, v, { CanCollide = false })
+	end
+	block(Vector3.new(0.9, 0.4, 0.2), at * CFrame.new(0, 4.95, -0.72), TEAL, v, { CanCollide = false })
+	local head = ball(2.2, at * CFrame.new(0, 6.15, 0), SKIN, v, { Name = "Head" })
+	for _, x in { -0.42, 0.42 } do
+		ball(0.32, at * CFrame.new(x, 6.35, -0.98), rgb(40, 30, 50), v, { CanCollide = false })
+		ball(0.4, at * CFrame.new(x * 1.75, 5.95, -0.8), rgb(255, 150, 160), v, { CanCollide = false })
+	end
+	block(Vector3.new(0.5, 0.14, 0.12), at * CFrame.new(0, 5.72, -1), rgb(120, 50, 60), v, { CanCollide = false }) -- a smile
+	for _, sx in { -1, 1 } do
+		block(Vector3.new(0.26, 0.14, 0.12), at * CFrame.new(sx * 0.34, 5.8, -0.98) * CFrame.Angles(0, 0, sx * 0.7), rgb(120, 50, 60), v, { CanCollide = false })
+	end
+	column(3, 0.2, at * CFrame.new(0, 7.1, 0), CREAM, v, { CanCollide = false })
+	column(1.9, 0.9, at * CFrame.new(0, 7.6, 0), CREAM, v, { CanCollide = false })
+	column(1.96, 0.3, at * CFrame.new(0, 7.35, 0), RED, v, { CanCollide = false })
+	block(Vector3.new(0.7, 2, 0.7), at * CFrame.new(1.55, 4, 0), RED, v, { CanCollide = false })
+	ball(0.85, at * CFrame.new(1.55, 2.8, 0), SKIN, v, { CanCollide = false })
+	local shoulder = part({ Name = "Shoulder", Size = Vector3.new(0.4, 0.4, 0.4), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = at * CFrame.new(-1.55, 4.8, 0) }, v)
+	local up = shoulder.CFrame * CFrame.Angles(0, 0, 0.5)
+	block(Vector3.new(0.7, 2.2, 0.7), up * CFrame.new(0, 1.1, 0), RED, v, { Name = "WaveArm", CanCollide = false })
+	ball(0.9, up * CFrame.new(0, 2.5, 0), SKIN, v, { Name = "WaveHand", CanCollide = false })
+	local hello = Instance.new("BillboardGui")
+	hello.Name = "Hello"
+	hello.Size = UDim2.fromScale(3, 3)
+	hello.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	hello.MaxDistance = 60
+	hello.LightInfluence = 0
+	hello.Enabled = false
+	local wave = Instance.new("TextLabel")
+	wave.Name = "Face"
+	wave.Size = UDim2.fromScale(1, 1)
+	wave.BackgroundTransparency = 1
+	wave.TextScaled = true
+	wave.Text = "👋"
+	wave.Parent = hello
+	hello.Parent = head
+
 	local till = part({ Name = "Till", Size = Vector3.new(2, 2, 2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 3, -5.6) }, m)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Browse"

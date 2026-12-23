@@ -406,6 +406,23 @@ local Market = game:GetService("MarketplaceService")
 local giftShop = carnival:FindFirstChild("GiftShop")
 local shopPrompt = giftShop and find(giftShop, function(d) return d.ClassName == "ProximityPrompt" end)
 check(BuyDecor ~= nil and shopPrompt ~= nil, "the gift shop is built, with its prompt")
+local vendor = giftShop:FindFirstChild("Vendor")
+local hello = vendor and find(vendor, function(d) return d.ClassName == "BillboardGui" end)
+local waveArm = vendor and vendor:FindFirstChild("WaveArm")
+check(vendor ~= nil and hello ~= nil and waveArm ~= nil, "a vendor stands in the gift shop")
+do
+	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
+	local was = hrp.Position
+	hrp.Position = Vector3.new(0, 3, 60)
+	pump(1)
+	local farY = waveArm.CFrame.Position.Y
+	check(hello.Enabled == false, "the vendor's hello bubble is hidden when nobody is near")
+	hrp.Position = Vector3.new(0, 3, -30)
+	pump(1)
+	check(hello.Enabled == true, "the vendor says hello when a player walks up")
+	check(waveArm.CFrame.Position.Y > farY + 1, "the vendor lifts an arm to wave")
+	hrp.Position = was
+end
 shopPrompt.Triggered:Fire(me)
 pump(1)
 check(panels.Enabled and find(panels, function(d) return d._props.Name == "Item_Rug" end) ~= nil, "the gift shop window lists the decorations")

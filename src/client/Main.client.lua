@@ -419,6 +419,36 @@ carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPr
 	end
 end)
 
+-- The gift shop vendor waves and shows a hello bubble while you are close, with a chime as you walk up.
+do
+	local vendor = carnival.GiftShop:WaitForChild("Vendor")
+	local shoulder, arm, hand = vendor:WaitForChild("Shoulder"), vendor:WaitForChild("WaveArm"), vendor:WaitForChild("WaveHand")
+	local hello = vendor:WaitForChild("Head"):WaitForChild("Hello")
+	local face = hello:WaitForChild("Face")
+	local angle, near, lastChime = 2.9, false, -100
+	RunService.Heartbeat:Connect(function(dt)
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local close = hrp ~= nil and (hrp.Position - shoulder.Position).Magnitude < 26
+		local now = os.clock()
+		if close and not near and now - lastChime > 20 and not opening then
+			lastChime = now
+			Audio.play("chime")
+		end
+		near = close
+		hello.Enabled = close
+		if close then
+			face.Text = now % 3 < 1.8 and "👋" or "🎁"
+		end
+		-- arm up and waving when close, hanging down when nobody is there
+		local target = close and 0.5 + math.sin(now * 8) * 0.35 or 2.9
+		angle += (target - angle) * math.min(1, dt * 10)
+		local cf = shoulder.CFrame * CFrame.Angles(0, 0, angle)
+		arm.CFrame = cf * CFrame.new(0, 1.1, 0)
+		hand.CFrame = cf * CFrame.new(0, 2.5, 0)
+	end)
+end
+
 local function pickBuddy(id)
 	local putAway = state.buddy == id
 	SetBuddy:FireServer(putAway and "" or id)
