@@ -598,10 +598,19 @@ function World.build()
 	lighting()
 	ground()
 	local machineModel = machine()
+	-- the Gold machine's pedestal (Mac: "Put it on a pedestal"): two round tiers, purple with gold rims
+	do
+		local PURPLE = rgb(70, 50, 120)
+		local c = CFrame.new(0, 0, -20)
+		column(15, 1.5, c * CFrame.new(0, 0.75, 0), PURPLE, root, { Name = "GoldPedestal" })
+		column(15.4, 0.3, c * CFrame.new(0, 1.5, 0), GOLD, root, { Material = Enum.Material.Metal })
+		column(11.5, 1.5, c * CFrame.new(0, 2.25, 0), PURPLE, root, { Name = "GoldPedestal" })
+		column(11.9, 0.3, c * CFrame.new(0, 3, 0), GOLD, root, { Material = Enum.Material.Metal })
+	end
 	-- the Gold machine stands behind it (Mac: "Put it behind the original one"), smaller, back to back with it
 	-- so its front faces the Gift Shop
 	local goldModel = machine({
-		name = "GoldMachine", at = CFrame.new(0, 0, -20) * CFrame.Angles(0, math.pi, 0), scale = 0.85,
+		name = "GoldMachine", at = CFrame.new(0, 3, -20) * CFrame.Angles(0, math.pi, 0), scale = 0.85,
 		body = rgb(70, 50, 120), sign = "GOLD", price = "R$ " .. tostring(Config.GoldPrice),
 		balls = { rgb(255, 205, 70), rgb(255, 232, 150), rgb(240, 170, 40) },
 	})

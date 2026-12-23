@@ -36,7 +36,7 @@ Config.GoldProductId = 0
 Config.GoldPrice = 25 -- Robux; only what the signs say, the real price is the product's
 -- Chance per rarity, in percent, adding up to 100. No Commons; everything else one step easier than Basic.
 Config.GoldChances = { 0, 80, 17, 2.7, 0.3 }
-Config.GoldRange = 11 -- studs from the Gold machine at which its button replaces the Coin one
+Config.GoldRange = 14 -- studs from the Gold machine at which its button replaces the Coin one
 Config.FreeCapsules = 3 -- free openings for a new player
 Config.StarterChoices = { "Bunny", "Octopus", "Whale" } -- (the Dragon is a chase squishy now, so it is not handed out)
 -- -- the first capsule is always a Rare one of these
