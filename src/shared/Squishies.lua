@@ -2,6 +2,8 @@
 -- min = the lowest rarity it comes in. Chase squishies (Mac, 2026-12-23: "Some in the set shouldn't be common at
 -- all like the dragon. Make it a chase squishy") have min above 1. The Dragon is Legendary only (Mac: "Make the
 -- dragon legendary and the reskins a variant"); Mushroom and Macaron from Uncommon are first picks.
+-- oneColour = true: it only comes in Classic. The Dragon's colours are on hold: Mac said the recoloured dragons
+-- are "their own squishy" (2026-12-23) and the coordinator is asking what that means for them.
 -- squeak = which squeak sound it uses and at what pitch, so each one sounds a little different.
 local Config = require(script.Parent.Config)
 
@@ -11,7 +13,7 @@ Squishies.List = {
 	{ id = "Carrot", set = "Veggie Patch", squeak = 1, pitch = 1.15 },
 	{ id = "Strawberry", set = "Fruit Bowl", squeak = 2, pitch = 1.25 },
 	{ id = "Bunny", set = "Animal Pals", squeak = 3, pitch = 1.3 },
-	{ id = "Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.85, min = 5 },
+	{ id = "Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.85, min = 5, oneColour = true },
 	{ id = "Octopus", set = "Sea Creatures", squeak = 5, pitch = 1.0 },
 	{ id = "Whale", set = "Sea Creatures", squeak = 4, pitch = 0.7 },
 	{ id = "Oak Tree", set = "Nature Nook", squeak = 1, pitch = 0.8 },

@@ -201,7 +201,7 @@ end
 -- The colour roll, separate from rarity: Rainbow, else Gold, else an everyday colour.
 local function pickLook(id)
 	local looks = Builder.looks(id)
-	if not looks then
+	if not looks or Squishies.ById[id].oneColour then
 		return 1
 	end
 	local roll = rng:NextNumber() * 100

@@ -288,7 +288,7 @@ for _ = 1, 3000 do
 	counts[r.rarity] += 1
 	do
 		local lk = SBuilder.looks(r.id)
-		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] then badLook = r.id end
+		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] or (r.id == "Dragon" and r.look ~= 1) then badLook = r.id end
 		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 end
 	end
 	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end

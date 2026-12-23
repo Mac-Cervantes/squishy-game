@@ -128,7 +128,7 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 		end
 		-- colour dots down the right side: filled for the colours you have, ringed for the one on show
 		local looks = Builder.looks(sq.id)
-		if looks and best > 0 then
+		if looks and best > 0 and not sq.oneColour then
 			local have = state.colours and state.colours[sq.id] or {}
 			for i, lookName in looks.names do
 				local got = (have[i] or 0) > 0 or (i == 1 and (have[1] == nil))
@@ -188,7 +188,7 @@ function Panels.showOdds(playerGui, state)
 	end
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	-- colour is a second roll, separate from the stars
-	row(string.format("Colour: every squishy also rolls a colour. Rainbow %s%%. Gold %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one (most squishies), %.4f%% each if it has three (Bunny, Dragon, Octopus, Whale).",
+	row(string.format("Colour: every squishy but the Dragon also rolls a colour. Rainbow %s%%. Gold %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one (most squishies), %.4f%% each if it has three (Bunny, Dragon, Octopus, Whale).",
 		tostring(Config.RainbowChance), tostring(Config.GoldChance), tostring(100 - Config.RainbowChance - Config.GoldChance), (100 - Config.RainbowChance - Config.GoldChance) / 3), nil, 4.2)
 	local pityName = Config.Rarities[Config.PityRarity].name
 	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
