@@ -44,13 +44,18 @@ end
 
 Builder.hex = hex -- 0xrrggbb to a Color3
 
+-- Squishies that are another squishy's model in one fixed colour: id = { model, look }.
+local ALIAS = {
+	["Sky Dragon"] = { "Dragon", 2 }, ["Rose Dragon"] = { "Dragon", 3 }, ["Gold Dragon"] = { "Dragon", 4 }, ["Rainbow Dragon"] = { "Dragon", 5 },
+}
+
 function Builder.has(id)
-	return Parts[id] ~= nil
+	return Parts[id] ~= nil or ALIAS[id] ~= nil
 end
 
--- The colours a squishy comes in: { names, gold, rainbow, swatch, parts }.
+-- The colours a squishy comes in: { names, gold, rainbow, swatch, parts }. nil if it has only one.
 function Builder.looks(id)
-	return Looks[id]
+	return not ALIAS[id] and Looks[id] or nil
 end
 
 local GLOW = { nil, Color3.fromRGB(143, 240, 184), Color3.fromRGB(88, 180, 255), Color3.fromRGB(176, 108, 255), Color3.fromRGB(255, 216, 74) }
@@ -61,19 +66,24 @@ local ORBIT = { [4] = { 7, Color3.fromRGB(233, 212, 255), 0.2 }, [5] = { 14, Col
 -- opts.look = which colour (1 or nil = Classic).
 function Builder.build(id, rarity, opts)
 	opts = opts or {}
+	local name = id
+	local forced = nil
+	if ALIAS[id] then
+		id, forced = ALIAS[id][1], ALIAS[id][2]
+	end
 	local list = Parts[id]
 	assert(list, "no squishy model called " .. tostring(id))
 	rarity = rarity or 1
 	local main = mainColour(list)
 	local top, wide = bounds(list)
 		local looks = Looks[id]
-	local look = looks and opts.look and looks.parts[opts.look] and opts.look or 1
+	local look = forced or (looks and opts.look and looks.parts[opts.look] and opts.look) or 1
 	local recolour = looks and looks.parts[look] or {}
 	local shiny = looks ~= nil and look == looks.gold
 
 	local model = Instance.new("Model")
-	model.Name = id
-	local obj = { id = id, rarity = rarity, look = look, model = model, parts = {}, mainParts = {}, height = top, width = wide }
+	model.Name = name
+	local obj = { id = name, rarity = rarity, look = look, model = model, parts = {}, mainParts = {}, height = top, width = wide }
 	obj.baseScale = rarity == 5 and 1.25 or 1
 
 	local function add(kind, colour, size, cf, neon, isMain)
