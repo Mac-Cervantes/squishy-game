@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Squishies = require(Shared.Squishies)
 local Decor = require(Shared.Decor)
+local Builder = require(Shared.SquishyBuilder)
 local World = require(script.Parent.World)
 local Data = require(script.Parent.Data)
 local TentDecor = require(script.Parent.TentDecor)
@@ -34,6 +35,7 @@ local JobDone = remote("RemoteEvent", "JobDone") -- client: I did one of the fou
 local SeenOffer = remote("RemoteEvent", "SeenOffer") -- client: the one-time pack offer was shown
 local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
 local SetTentColour = remote("RemoteEvent", "SetTentColour") -- client: paint my tent (index into Config.TentColours, 0 = as it came)
+local SetLook = remote("RemoteEvent", "SetLook") -- client: show this colour of this squishy (one I own)
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -67,6 +69,10 @@ local function state(player, full)
 		s.inv = data.inv
 	end
 	s.buddy = data.buddy
+	if full then
+		s.colours = data.colours
+		s.look = data.look
+	end
 	s.colour = data.colour
 	s.jobs = {}
 	for _, name in Decor.Jobs do
@@ -98,7 +104,7 @@ local function showBuddy(player)
 			end
 		end
 	end
-	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best)) or "")
+	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best) .. "|" .. tostring(data.look[data.buddy] or 1)) or "")
 end
 
 ---------------------------------------------------------------- gift shop decorations
@@ -150,7 +156,7 @@ local function showDecor(player)
 		local data = Data.get(player)
 		local colour = data and Config.TentColours[data.colour] or tent.colour
 		paint(tent, colour)
-		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, ownerId = player.UserId })
+		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, ownerId = player.UserId })
 		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
 	end
 end
@@ -190,6 +196,21 @@ local function roll(data)
 	local pool = Squishies.pool(rarity) -- chase squishies are missing from the low rarities
 	local id = pool[rng:NextInteger(1, #pool)].id
 	return id, rarity
+end
+
+-- The colour roll, separate from rarity: Rainbow, else Gold, else an everyday colour.
+local function pickLook(id)
+	local looks = Builder.looks(id)
+	if not looks then
+		return 1
+	end
+	local roll = rng:NextNumber() * 100
+	if roll < Config.RainbowChance then
+		return looks.rainbow
+	elseif roll < Config.RainbowChance + Config.GoldChance then
+		return looks.gold
+	end
+	return rng:NextInteger(1, looks.gold - 1)
 end
 
 local function nearMachine(player)
@@ -234,6 +255,23 @@ OpenCapsule.OnServerInvoke = function(player)
 	end
 	local isNew = row[rarity] == 0
 	row[rarity] += 1
+	-- its colour
+	local look = pickLook(id)
+	local looks = Builder.looks(id)
+	local cols = data.colours[id]
+	if not cols then
+		cols = {}
+		data.colours[id] = cols
+	end
+	for i = 1, looks and #looks.names or 1 do
+		cols[i] = cols[i] or 0
+	end
+	local newLook = cols[look] == 0
+	cols[look] += 1
+	-- a colour you did not have goes on show; so does Gold or Rainbow whenever you pull one
+	if newLook or (looks and look >= looks.gold) then
+		data.look[id] = look
+	end
 	data.unstocked += 1
 	if data.tut == 0 and data.free == 0 then
 		data.tut = 1
@@ -260,7 +298,7 @@ OpenCapsule.OnServerInvoke = function(player)
 		data.buddy = id
 	end
 	showBuddy(player)
-	lastPull[player] = { id, rarity, os.clock() }
+	lastPull[player] = { id, rarity, os.clock(), look }
 	if isNew then
 		showDecor(player) -- a new Dex entry can earn the Trophy Case
 	end
@@ -275,6 +313,9 @@ OpenCapsule.OnServerInvoke = function(player)
 		id = id,
 		rarity = rarity,
 		isNew = isNew,
+		look = look,
+		lookName = looks and looks.names[look] or "Classic",
+		newLook = newLook and look > 1,
 		count = row[rarity],
 		setLeft = setTotal - setHave,
 		wasFree = wasFree,
@@ -300,6 +341,7 @@ local function showShelf(tent, player, data)
 	for i, slot in tent.slots do
 		local item = data and data.shelf[i]
 		slot:SetAttribute("Owner", player and player.UserId or 0)
+		slot:SetAttribute("Look", item and data.look[item[1]] or 1)
 		slot:SetAttribute("Rarity", item and item[2] or 0)
 		slot:SetAttribute("Squishy", item and item[1] or "")
 	end
@@ -477,6 +519,27 @@ BuyDecor.OnServerInvoke = function(player, id)
 	return { ok = true, state = state(player) }
 end
 
+-- Tapping a colour dot in the Dex picks which colour of that squishy you show (one you have pulled).
+SetLook.OnServerEvent:Connect(function(player, id, look)
+	local data = Data.get(player)
+	if not data or type(id) ~= "string" or type(look) ~= "number" or not Squishies.ById[id] then
+		return
+	end
+	local cols = data.colours[id]
+	local have = look == 1 and data.inv[id] ~= nil or (cols ~= nil and (cols[look] or 0) > 0)
+	if not have or data.look[id] == look then
+		return
+	end
+	data.look[id] = look
+	local tent = tentOf[player]
+	if tent then
+		showShelf(tent, player, data)
+	end
+	showDecor(player)
+	showBuddy(player)
+	push(player, true)
+end)
+
 -- Painting your tent is free: it changes nothing but the look.
 SetTentColour.OnServerEvent:Connect(function(player, index)
 	local data = Data.get(player)
@@ -500,7 +563,7 @@ ShowOff.OnServerEvent:Connect(function(player)
 	end
 	lastPull[player] = nil
 	showCount += 1
-	local key = pull[1] .. "|" .. tostring(pull[2]) .. "|" .. tostring(showCount)
+	local key = pull[1] .. "|" .. tostring(pull[2]) .. "|" .. tostring(pull[4] or 1) .. "|" .. tostring(showCount)
 	player:SetAttribute("ShowOff", key)
 	task.delay(3.5, function()
 		if player:GetAttribute("ShowOff") == key then

@@ -24,6 +24,7 @@ local StockShelf = Remotes:WaitForChild("StockShelf")
 local Emote = Remotes:WaitForChild("Emote")
 local SetBuddy = Remotes:WaitForChild("SetBuddy")
 local ShowOff = Remotes:WaitForChild("ShowOff")
+local SetLook = Remotes:WaitForChild("SetLook")
 local SeenOffer = Remotes:WaitForChild("SeenOffer")
 local JobDone = Remotes:WaitForChild("JobDone")
 local Decor = require(Shared.Decor)
@@ -275,9 +276,11 @@ local function setState(s)
 		return
 	end
 	local inv = s.inv or state.inv
+	local colours, look = s.colours or state.colours, s.look or state.look
 	local before = state.coins
 	state = s
 	state.inv = inv
+	state.colours, state.look = colours, look
 	if s.coins > before then
 		Ui.tween(coinPill, 0.08, { Size = UDim2.fromScale(0.22, 0.095) }).Completed:Connect(function()
 			Ui.tween(coinPill, 0.15, { Size = UDim2.fromScale(0.2, 0.085) })
@@ -547,7 +550,13 @@ local function pickBuddy(id)
 	refresh()
 end
 function showDex()
-	Panels.showDex(playerGui, state, pickBuddy)
+	Panels.showDex(playerGui, state, pickBuddy, function(id, look)
+		Audio.play("pop")
+		state.look = state.look or {}
+		state.look[id] = look
+		SetLook:FireServer(id, look)
+		showDex() -- draw it again in the new colour
+	end)
 end
 dexButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
@@ -592,7 +601,7 @@ local function fillSlot(slot)
 	if type(id) ~= "string" or id == "" or not Builder.has(id) or type(rarity) ~= "number" or rarity < 1 then
 		return
 	end
-	local obj = Builder.build(id, rarity)
+	local obj = Builder.build(id, rarity, { look = slot:GetAttribute("Look") })
 	local rec = { obj = obj, squash = 0.3, vel = 0, slot = slot, moving = true }
 	Builder.place(obj, slot.CFrame, SHELF_SCALE, Vector3.new(1, 0.3, 1))
 	obj.model.Parent = slot
@@ -644,6 +653,9 @@ local function watchSlot(slot)
 		fillSlot(slot)
 	end)
 	slot:GetAttributeChangedSignal("Rarity"):Connect(function()
+		fillSlot(slot)
+	end)
+	slot:GetAttributeChangedSignal("Look"):Connect(function()
 		fillSlot(slot)
 	end)
 end
@@ -744,11 +756,11 @@ local function stepBuddy(who, dt, now)
 	local want = (root.CFrame * CFrame.new(2.6, 0, 3.4)).Position
 	want = Vector3.new(want.X, feet, want.Z)
 	if not rec then
-		local id, rarity = string.match(key, "^(.-)|(%d)$")
+		local id, rarity, look = string.match(key, "^(.-)|(%d)|(%d+)$")
 		if not id or not Builder.has(id) then
 			return
 		end
-		rec = { obj = Builder.build(id, tonumber(rarity)), key = key, pos = want, face = root.CFrame.LookVector }
+		rec = { obj = Builder.build(id, tonumber(rarity), { look = tonumber(look) }), key = key, pos = want, face = root.CFrame.LookVector }
 		rec.obj.model.Name = "Buddy"
 		rec.obj.model.Parent = workspace
 		buddies[who] = rec
@@ -788,11 +800,11 @@ local function stepShow(who, now)
 		return
 	end
 	if not rec then
-		local id, rarity = string.match(key, "^(.-)|(%d)|")
+		local id, rarity, look = string.match(key, "^(.-)|(%d)|(%d+)|")
 		if not id or not Builder.has(id) then
 			return
 		end
-		rec = { obj = Builder.build(id, tonumber(rarity)), key = key, born = now }
+		rec = { obj = Builder.build(id, tonumber(rarity), { look = tonumber(look) }), key = key, born = now }
 		rec.obj.model.Name = "ShowOff"
 		rec.obj.model.Parent = workspace
 		shows[who] = rec

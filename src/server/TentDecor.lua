@@ -222,6 +222,7 @@ local function displaySpot(f, at, ctx, n)
 	local item = ctx.display[n]
 	local spot = part(f, { Name = "Slot", Size = Vector3.new(1, 0.2, 1), Transparency = 1, CFrame = at * CFrame.Angles(0, math.pi, 0) })
 	spot:SetAttribute("Squishy", item and item[1] or "")
+	spot:SetAttribute("Look", item and ctx.looks[item[1]] or 1)
 	spot:SetAttribute("Rarity", item and item[2] or 0)
 	spot:SetAttribute("Owner", ctx.ownerId)
 	CollectionService:AddTag(spot, "SquishySlot")
@@ -321,7 +322,7 @@ function TentDecor.show(tent, owned, more)
 		return
 	end
 	more = more or {}
-	local ctx = { owned = owned, lift = lift, colour = more.colour or tent.colour, display = more.display or {}, ownerId = more.ownerId or 0 }
+	local ctx = { owned = owned, lift = lift, colour = more.colour or tent.colour, display = more.display or {}, looks = more.looks or {}, ownerId = more.ownerId or 0 }
 	local f = Instance.new("Folder")
 	f.Name = "Decor"
 	for id in owned do

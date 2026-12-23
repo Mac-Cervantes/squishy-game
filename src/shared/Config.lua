@@ -40,6 +40,12 @@ Config.MachineRange = 30 -- studs: how close you must be to use the machine
 
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
+-- Squishy colours. Every capsule also rolls a colour, apart from rarity: Rainbow, else Gold, else one of the
+-- squishy's everyday colours with equal chances. Percent. Mac wants Gold and Rainbow at different rarities
+-- (2026-12-23); which is rarer and these numbers are first picks.
+Config.GoldChance = 1 -- 1 in 100
+Config.RainbowChance = 0.2 -- 1 in 500
+
 -- Colours a tent's owner can paint it, free (0 = the colour the tent came in).
 Config.TentColours = {
 	Color3.fromRGB(235, 72, 88), Color3.fromRGB(240, 120, 60), Color3.fromRGB(245, 190, 50), Color3.fromRGB(90, 200, 120),

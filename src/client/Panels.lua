@@ -67,7 +67,8 @@ local function open(playerGui, name, heading)
 end
 
 -- inv[id][rarity] = how many. Squishies you have not found yet show as dark shadows.
-function Panels.showDex(playerGui, state, onPick)
+-- onLook(id, look) is called when a colour dot is tapped.
+function Panels.showDex(playerGui, state, onPick, onLook)
 	local inv = state.inv or {}
 	open(playerGui, "dex", "Squishy-dex   " .. tostring(state.dex) .. " of " .. tostring(state.total))
 	local columns = gui.AbsoluteSize.X >= gui.AbsoluteSize.Y and 6 or 3
@@ -103,7 +104,8 @@ function Panels.showDex(playerGui, state, onPick)
 		cam.CFrame = CFrame.lookAt(Vector3.new(1.5, 3.6, 13.5), Vector3.new(0, 2, 0))
 		cam.Parent = view
 		view.CurrentCamera = cam
-		local obj = Builder.build(sq.id, math.max(best, 1), { plain = true, shadow = best == 0 })
+		local shown = state.look and state.look[sq.id] or 1
+		local obj = Builder.build(sq.id, math.max(best, 1), { plain = true, shadow = best == 0, look = shown })
 		Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 		obj.model.Parent = view
 		table.insert(built, obj)
@@ -122,6 +124,26 @@ function Panels.showDex(playerGui, state, onPick)
 				tap.MouseButton1Click:Connect(function()
 					onPick(sq.id)
 				end)
+			end
+		end
+		-- colour dots down the right side: filled for the colours you have, ringed for the one on show
+		local looks = Builder.looks(sq.id)
+		if looks and best > 0 then
+			local have = state.colours and state.colours[sq.id] or {}
+			for i, lookName in looks.names do
+				local got = (have[i] or 0) > 0 or (i == 1 and (have[1] == nil))
+				local dot = Ui.new("TextButton", {
+					Name = "Look_" .. tostring(i), Size = UDim2.fromScale(0.11, 0.088), Position = UDim2.fromScale(0.87, 0.24 + (i - 1) * 0.1), ZIndex = 4,
+					BackgroundColor3 = got and Builder.hex(looks.swatch[i]) or Color3.fromRGB(225, 220, 235),
+					BackgroundTransparency = got and 0 or 0.4, Text = (got and i == looks.rainbow) and "🌈" or "", TextColor3 = Color3.new(1, 1, 1),
+				}, cell)
+				Ui.corner(dot, 0.5)
+				Ui.stroke(dot, i == shown and Ui.Ink or Color3.fromRGB(170, 160, 190), i == shown and 3 or 1)
+				if got and onLook and i ~= shown then
+					dot.MouseButton1Click:Connect(function()
+						onLook(sq.id, i)
+					end)
+				end
 			end
 		end
 		-- five stars: how good your best one is. All dark until you find it.
@@ -165,6 +187,9 @@ function Panels.showOdds(playerGui, state)
 		end
 	end
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
+	-- colour is a second roll, separate from the stars
+	row(string.format("Colour: every squishy also rolls a colour. Rainbow %s%%. Gold %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one (most squishies), %.4f%% each if it has three (Bunny, Dragon, Octopus, Whale).",
+		tostring(Config.RainbowChance), tostring(Config.GoldChance), tostring(100 - Config.RainbowChance - Config.GoldChance), (100 - Config.RainbowChance - Config.GoldChance) / 3), nil, 4.2)
 	local pityName = Config.Rarities[Config.PityRarity].name
 	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
 	if state and state.pityLeft then

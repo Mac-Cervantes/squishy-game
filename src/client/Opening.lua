@@ -182,7 +182,9 @@ local function fillCard(info, opts)
 		stamp.Rotation = -6
 		Ui.textStroke(stamp, Color3.new(1, 1, 1), 3)
 	end
-	local name = line(card, info.id, 2, 0.14, rar.color)
+	-- the colour is part of its name: "Pink Bunny", "Gold Whale"
+	local coloured = (info.look or 1) > 1 and info.lookName ~= nil
+	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
 	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) })
 	local chip = line(card, rar.name .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
@@ -196,6 +198,9 @@ local function fillCard(info, opts)
 	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
 	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
 	line(card, "Odds 1:" .. tostring(info.oneIn), 7, 0.055)
+	if info.newLook then
+		line(card, "🎨 New colour!", 7, 0.06, Ui.Pink)
+	end
 	if info.state.free > 0 then
 		line(card, tostring(info.state.free) .. " more FREE " .. (info.state.free == 1 and "capsule!" or "capsules!"), 8, 0.07, Ui.Pink)
 	end
@@ -255,7 +260,7 @@ function Opening.play(playerGui, info, opts)
 
 	-- the shell colour shows the set; rarity shows only in the glow from the seam
 	local parts, seam = capsuleModel(Config.SetColours[Squishies.ById[info.id].set] or SHELL[1])
-	local squishy = Builder.build(info.id, info.rarity, { plain = true })
+	local squishy = Builder.build(info.id, info.rarity, { plain = true, look = info.look })
 	Builder.place(squishy, CFrame.new(0, -100, 0), 1)
 	squishy.model.Parent = viewport
 

@@ -23,6 +23,8 @@ local function fresh()
 		offered = false, -- true once the one-time Starter Decor Pack offer has been shown
 		jobs = {}, -- jobs[name] = true for the four first-visit jobs: squish, buddy, emoji, peek
 		colour = 0, -- the tent colour picked at the sign by the door (0 = the colour the tent came in)
+		colours = {}, -- colours[id][look] = how many of that colour you have pulled (looks: SquishyLooks)
+		look = {}, -- look[id] = the colour of that squishy you show on shelves, as a buddy and in the Dex
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end

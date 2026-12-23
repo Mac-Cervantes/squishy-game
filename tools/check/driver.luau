@@ -277,6 +277,8 @@ local OpenCapsule = ReplicatedStorage.Remotes.OpenCapsule
 local Data = modules[Server:FindFirstChild("Data")].value
 local data = Data.get(me)
 local counts, worst, streak = { 0, 0, 0, 0, 0 }, 0, 0
+local golds, rainbows, badLook = 0, 0, nil
+local SBuilder = modules[Shared:FindFirstChild("SquishyBuilder")].value
 for _ = 1, 3000 do
 	data.coins = 1000
 	NOW += 2
@@ -284,6 +286,11 @@ for _ = 1, 3000 do
 	task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 	if not r or r.error then fail("server refused a capsule: " .. tostring(r and r.error)) break end
 	counts[r.rarity] += 1
+	do
+		local lk = SBuilder.looks(r.id)
+		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] then badLook = r.id end
+		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 end
+	end
 	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
 end
@@ -292,7 +299,35 @@ do
 	local S = modules[Shared:FindFirstChild("Squishies")].value
 	local sum = 0
 	for _, o in S.basicOdds() do sum += o.each * o.count end
-	check(#S.pool(1) == 15 and #S.pool(2) == 17 and #S.pool(3) == 18 and S.Total == 86 and math.abs(sum - 100) < 1e-9, "chase squishies: Dragon from Rare, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+	check(#S.pool(1) == 15 and #S.pool(2) == 17 and #S.pool(4) == 17 and #S.pool(5) == 18 and S.Total == 84 and math.abs(sum - 100) < 1e-9, "chase squishies: Dragon is Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+end
+print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
+check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 20, "every capsule rolls a colour; Gold is about 1 in 100 and Rainbow rarer")
+do
+	local total, shownOk = 0, true
+	for id, cols in data.colours do
+		for i, n in cols do total += n end
+		if data.look[id] and (cols[data.look[id]] or 0) == 0 then shownOk = false end
+	end
+	check(total >= 3000 and shownOk, "every colour pulled is saved, and the colour on show is one you own")
+	-- picking a colour: one you own works, one you do not own is refused
+	local SetLook = ReplicatedStorage.Remotes.SetLook
+	local idOwned, lookOwned, idMissing, lookMissing
+	for id, cols in data.colours do
+		for i, n in cols do
+			if n > 0 and i ~= data.look[id] and not idOwned then idOwned, lookOwned = id, i end
+			if n == 0 and not idMissing then idMissing, lookMissing = id, i end
+		end
+	end
+	if idOwned then
+		SetLook.OnServerEvent:Fire(me, idOwned, lookOwned)
+		check(data.look[idOwned] == lookOwned, "tapping a colour you own puts it on show (" .. idOwned .. " " .. lookOwned .. ")")
+	end
+	if idMissing then
+		local was = data.look[idMissing]
+		SetLook.OnServerEvent:Fire(me, idMissing, lookMissing)
+		check(data.look[idMissing] == was, "a colour you do not own cannot be picked")
+	end
 end
 check(worst <= 299, "never more than 299 capsules in a row without a Rare or better")
 do -- the 300th capsule of a dry run is a plain Rare, every time
@@ -578,6 +613,19 @@ check(SAVES >= 3, "autosave runs")
 -- for the picture only: put every decoration up in the first player's tent
 for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end -- (changes the ids only inside this test)
 pump(1)
+-- and show Gold and Rainbow on the shelves
+do
+	local n = 0
+	for _, sq in Squishies.List do
+		n += 1
+		local lk = SBuilder.looks(sq.id)
+		local want = n % 2 == 0 and lk.gold or lk.rainbow
+		data.colours[sq.id] = data.colours[sq.id] or {}
+		data.colours[sq.id][want] = 1
+		ReplicatedStorage.Remotes.SetLook.OnServerEvent:Fire(me, sq.id, want)
+	end
+	pump(1)
+end
 print("== scene for the preview picture")
 DUMP(workspace)
 

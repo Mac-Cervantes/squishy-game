@@ -50,7 +50,7 @@ function draw(n, x, y, w, h, parentEl) {
   if (n.c === 'ScrollingFrame') el.style.overflow = 'hidden';
   parentEl.appendChild(el);
   const pad = one(n, 'UIPadding');
-  const px = pad ? w * pad.PaddingLeft[0] + pad.PaddingLeft[1] : 0, py = pad ? h * pad.PaddingTop[0] + pad.PaddingTop[1] : 0;
+  const pl = pad && pad.PaddingLeft || [0, 0], pt = pad && pad.PaddingTop || [0, 0]; const px = w * pl[0] + pl[1], py = h * pt[0] + pt[1];
   const inner = { x: px, y: py, w: w - 2 * px, h: h - 2 * py };
   if (isText && n.Text) {
     const t = document.createElement('div'); t.className = 'g t'; t.textContent = n.Text;
