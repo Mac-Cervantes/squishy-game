@@ -163,6 +163,10 @@ for id, row in s.inv do firstId = id check(row[3] == 1, "the first squishy is a 
 check(firstId == "Bunny" or firstId == "Octopus" or firstId == "Whale", "the first squishy is one of the three starters")
 button(card, "Open another").MouseButton1Click:Fire()
 opening, card, s = openOne("capsule 2", true)
+do -- shown while capsule 2 was opening, and put away again by now ("" and not nil means it was set)
+	local k = me:GetAttribute("ShowOff")
+	check(k == "" or (type(k) == "string" and string.sub(k, 1, #firstId + 1) == firstId .. "|"), "Open another held the squishy you just got over your head (" .. tostring(k) .. ")")
+end
 button(card, "Open another").MouseButton1Click:Fire()
 opening, card, s = openOne("capsule 3", true)
 check(s.free == 0 and s.tut == 1, "after three capsules the game sends you to your shop")
@@ -240,7 +244,7 @@ do -- the show-off pose
 	local held = find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end)
 	local head = me.Character:FindFirstChild("Head")
 	check(held ~= nil and held:GetPivot().Position.Y > head.Position.Y + 1.5, "the squishy floats over your head")
-	check(WAVES.Animation == true, "and your character cheers")
+	check(WAVES.Animation == true, "and your character does an emote")
 	WAVES.Animation = nil
 	pump(4)
 	check(me:GetAttribute("ShowOff") == "" and find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end) == nil, "it is put away after a few seconds")

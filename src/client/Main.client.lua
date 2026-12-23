@@ -64,7 +64,13 @@ local DANCES = {
 	[Enum.HumanoidRigType.R15] = { 507771019, 507776043, 507777268 },
 	[Enum.HumanoidRigType.R6] = { 182435998, 182436842, 182436935 },
 }
-local CHEER = { [Enum.HumanoidRigType.R15] = 507770677, [Enum.HumanoidRigType.R6] = 129423030 }
+-- Show-off emotes: one is picked at random each time, never the same twice running (Mac: "it should be a variety of
+-- emotes otherwise it will get old quick"). Roblox's own cheer, wave, point, laugh and the three dances.
+local SHOW_EMOTES = {
+	[Enum.HumanoidRigType.R15] = { 507770677, 507770239, 507770453, 507770818, 507771019, 507776043, 507777268 },
+	[Enum.HumanoidRigType.R6] = { 129423030, 128777973, 128853357, 129423131, 182435998, 182436842, 182436935 },
+}
+local lastEmote = 0
 local danceTrack, danceIndex = nil, 0
 local function playOnMe(id, looped)
 	local char = player.Character
@@ -432,6 +438,11 @@ local function openCapsule()
 		end
 		local choice = Opening.play(playerGui, result, { againText = againText, doneText = doneText })
 		again = choice == "again"
+		if again then
+			-- Mac: "When someone uses the buy squishy again button the previous squishy should show up over their
+			-- head". Sent before the next capsule is asked for, so the server still knows which one it was.
+			ShowOff:FireServer()
+		end
 	end
 	setControls(true)
 	opening = false
@@ -745,6 +756,9 @@ local function stepBuddy(who, dt, now)
 	local key = who:GetAttribute("Buddy")
 	local rec = buddies[who]
 	if rec and rec.key ~= key then
+		if rec.track then
+			rec.track:Stop(0.3)
+		end
 		Builder.destroy(rec.obj)
 		buddies[who] = nil
 		rec = nil
@@ -798,6 +812,9 @@ local function stepShow(who, now)
 	local key = who:GetAttribute("ShowOff")
 	local rec = shows[who]
 	if rec and rec.key ~= key then
+		if rec.track then
+			rec.track:Stop(0.3)
+		end
 		Builder.destroy(rec.obj)
 		shows[who] = nil
 		rec = nil
@@ -818,8 +835,16 @@ local function stepShow(who, now)
 		if who == player then
 			stopDance()
 			local hum = who.Character:FindFirstChildOfClass("Humanoid")
-			playOnMe(hum and CHEER[hum.RigType], false)
-			Audio.play("fanfare", nil, 0.35)
+			local list = hum and SHOW_EMOTES[hum.RigType]
+			if list then
+				local pick = math.random(1, #list - 1)
+				if pick >= lastEmote then
+					pick += 1 -- skip the one used last time
+				end
+				lastEmote = pick
+				rec.track = playOnMe(list[pick], true)
+			end
+			-- no sound here, for anyone (Mac: "Show off silent to everyone")
 		end
 	end
 	local age = now - rec.born
