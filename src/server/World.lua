@@ -598,9 +598,10 @@ function World.build()
 	lighting()
 	ground()
 	local machineModel = machine()
-	-- the Gold machine stands beside it, smaller, turned a little toward the middle
+	-- the Gold machine stands behind it (Mac: "Put it behind the original one"), smaller, back to back with it
+	-- so its front faces the Gift Shop
 	local goldModel = machine({
-		name = "GoldMachine", at = CFrame.new(15, 0, -1) * CFrame.Angles(0, math.rad(-22), 0), scale = 0.85,
+		name = "GoldMachine", at = CFrame.new(0, 0, -20) * CFrame.Angles(0, math.pi, 0), scale = 0.85,
 		body = rgb(70, 50, 120), sign = "GOLD", price = "R$ " .. tostring(Config.GoldPrice),
 		balls = { rgb(255, 205, 70), rgb(255, 232, 150), rgb(240, 170, 40) },
 	})
