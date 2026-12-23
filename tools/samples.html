@@ -122,7 +122,7 @@ const builders={
   face(g,st,{y:1.2,sp:.42,es:.32});}
 
 ,'Donut':g=>{const Dg=0xe9b77a,Pk=0xff9ec4,cols=[0xffffff,0x7fd6ff,0xffe066,0x9be88a,0xc59bff];
-  for(let i=0;i<16;i++){const a=i*22.5*D,x=Math.sin(a)*1.1,y=1.75+Math.cos(a)*1.1;E(g,Dg,[1.1,1.1,1.1],[x,y,0]);E(g,Pk,[1.0,1.0,.9],[x,y,.22]);}
+  for(let i=0;i<48;i++){const a=i*7.5*D,x=Math.sin(a)*1.1,y=1.75+Math.cos(a)*1.1;E(g,Dg,[1.1,1.1,1.1],[x,y,0]);E(g,Pk,[1.0,1.0,.9],[x,y,.22]);} // 48 close balls read as one smooth ring (16 looked lumpy to Mac)
   for(let i=0;i<11;i++){const a=(-100+i*20)*D,r=1.1+((i*7)%5-2)*.11;E(g,cols[i%5],[.3,.11,.11],[Math.sin(a)*r,1.75+Math.cos(a)*r,.68],[0,0,i*47],{ns:1});}
   face(g,{p:[0,0,.22],s:[1e6,1e6,.94]},{y:.86,sp:.56,es:.3,cheek:0xff6f9f});},
 'Cupcake':g=>{const Wr=0x8fd3f0,Wr2=0xa9e0f7,Fr=0xfff3f7,Fr2=0xffd0e0;
