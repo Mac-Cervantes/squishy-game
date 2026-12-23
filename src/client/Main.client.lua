@@ -300,14 +300,15 @@ function refresh()
 		action.Text = "Open capsule: " .. tostring(Config.BasicPrice) .. " Coins"
 		action.BackgroundColor3 = Ui.Pink
 	else
-		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) -- how close the next capsule is
+		-- how close the next capsule is. In words: the coin emoji drew as an empty box on Mac's iPhone in Swarm Garden.
+		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins"
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	if nearMachine and state.free == 0 and (state.paid or 0) > 0 then
 		action.Text = "Open capsule (" .. tostring(state.paid) .. ")" -- paid for with Robux, waiting to be opened
 		action.BackgroundColor3 = Ui.Pink
 	elseif robuxShow then
-		action.Text = "🪙 " .. tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. "   or R$ " .. tostring(Config.BasicRobux)
+		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins   or " .. tostring(Config.BasicRobux) .. " Robux"
 		action.BackgroundColor3 = Ui.Pink
 	end
 	if goldSoon and not nearMachine then
@@ -315,7 +316,7 @@ function refresh()
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	if goldShow then
-		action.Text = (state.gold or 0) > 0 and ("Open Gold capsule (" .. tostring(state.gold) .. ")") or ("Gold capsule: R$ " .. tostring(Config.GoldPrice))
+		action.Text = (state.gold or 0) > 0 and ("Open Gold capsule (" .. tostring(state.gold) .. ")") or ("Gold capsule: " .. tostring(Config.GoldPrice) .. " Robux")
 		action.BackgroundColor3 = Ui.Gold
 	end
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")

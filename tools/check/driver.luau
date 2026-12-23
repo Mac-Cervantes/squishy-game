@@ -716,7 +716,7 @@ print("== the Gold machine (Robux)")
 	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z - 8) -- in front of it: it faces the Gift Shop
 	pump(1)
 	local pay = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
-	check(pay ~= nil and string.find(textOf(pay), "soon") ~= nil and string.find(textOf(pay), "R%$") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine says opening soon: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
+	check(pay ~= nil and string.find(textOf(pay), "soon") ~= nil and string.find(textOf(pay), "Robux") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine says opening soon: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
 	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z + 8)
 	pump(1)
 	check(not pay.Visible, "behind the Gold machine (between the two) there is no button at all")
@@ -734,7 +734,7 @@ print("== the Gold machine (Robux)")
 	check(before.goldOn == true and before.gold == 0, "the owner may buy (not restricted), and starts with no Gold capsules")
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, before) -- (in the real game the id never changes mid-play)
 	pump(0.5)
-	check(string.find(textOf(pay), "R%$ 25") ~= nil and button(hud, "^Odds$").Visible, "at the Gold machine the button shows the Robux price with a labelled Odds button beside it (" .. textOf(pay) .. ")")
+	check(string.find(textOf(pay), "25 Robux") ~= nil and button(hud, "^Odds$").Visible, "at the Gold machine the button shows the Robux price with a labelled Odds button beside it (" .. textOf(pay) .. ")")
 	button(hud, "^Odds$").MouseButton1Click:Fire()
 	pump(0.5)
 	local lines = {}
@@ -769,18 +769,18 @@ print("== the Gold machine (Robux)")
 	-- the Coin machine takes Robux too, but only from a player short of Coins
 	hrp._props.CFrame = CFrame.new(0, 3.6, 12)
 	pump(1)
-	check(string.find(textOf(pay), "R%$") == nil, "with no product set the Coin machine never mentions Robux (" .. textOf(pay) .. ")")
+	check(string.find(textOf(pay), "Robux") == nil, "with no product set the Coin machine never mentions Robux (" .. textOf(pay) .. ")")
 	Cfg.BasicProductId = 778
 	local st = state()
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, st)
 	pump(0.5)
 	if st.coins >= Cfg.BasicPrice then
-		check(string.find(textOf(pay), "R%$") == nil and not button(hud, "^Odds$").Visible, "with enough Coins there is no Robux offer (" .. textOf(pay) .. ")")
+		check(string.find(textOf(pay), "Robux") == nil and not button(hud, "^Odds$").Visible, "with enough Coins there is no Robux offer (" .. textOf(pay) .. ")")
 	end
 	Data.get(me).coins = 40
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
 	pump(0.5)
-	check(string.find(textOf(pay), " / 100") ~= nil and string.find(textOf(pay), "R%$ 10") ~= nil and button(hud, "^Odds$").Visible, "short of Coins, the button offers Robux with the Odds button beside it (" .. textOf(pay) .. ")")
+	check(string.find(textOf(pay), " / 100") ~= nil and string.find(textOf(pay), "10 Robux") ~= nil and button(hud, "^Odds$").Visible, "short of Coins, the button offers Robux with the Odds button beside it (" .. textOf(pay) .. ")")
 	PROMPTED = nil
 	pay.MouseButton1Click:Fire()
 	check(PROMPTED == 778, "tapping it asks Roblox to sell the Basic capsule")
