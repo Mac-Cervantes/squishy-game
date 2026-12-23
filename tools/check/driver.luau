@@ -63,6 +63,7 @@ local function makePlayer(id, name)
 	local hum = new("Humanoid")
 	hum._props.Name = "Humanoid"
 	hum.Parent = char
+	new("Animator", hum)
 	char.Parent = workspace
 	p._props.Character = char
 	local gui = new("PlayerGui")
@@ -233,6 +234,17 @@ pump(0.5)
 opening, card, s = openOne("paid capsule")
 button(card, "Done").MouseButton1Click:Fire()
 pump(1)
+do -- the show-off pose
+	local key = me:GetAttribute("ShowOff")
+	check(type(key) == "string" and string.match(key, "^.+|%d|%d+$") ~= nil, "after the reveal the server tells everyone to show the new squishy (" .. tostring(key) .. ")")
+	local held = find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end)
+	local head = me.Character:FindFirstChild("Head")
+	check(held ~= nil and held:GetPivot().Position.Y > head.Position.Y + 1.5, "the squishy floats over your head")
+	check(WAVES.Animation == true, "and your character cheers")
+	WAVES.Animation = nil
+	pump(4)
+	check(me:GetAttribute("ShowOff") == "" and find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "ShowOff" end) == nil, "it is put away after a few seconds")
+end
 
 print("== every squishy in every rarity, straight through the opening screen")
 local Opening = modules[clientFolder:FindFirstChild("Opening")].value
@@ -472,6 +484,66 @@ check(#tent:FindFirstChild("Decor"):GetChildren() == #Decor.List, "all " .. #Dec
 for _, item in Decor.List do if item.id ~= "Rug" then data.decor[item.id] = nil end end
 check(data.opened == capsBefore and data.free == 0, "nothing in the gift shop gives capsules")
 if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
+data.coins = 1000
+pump(0.5)
+
+print("== my tent: paint, upgrades, dancing")
+check(find(tent, function(d) return d._props.Name == "Item_Floor2" end) == nil and Decor.ById.Floor2.upgrade == true, "upgrades are not sold in the gift shop")
+local plaque = tent:FindFirstChild("UpgradeSign")
+local upPrompt = plaque and plaque:FindFirstChildOfClass("ProximityPrompt")
+check(upPrompt ~= nil and upPrompt.Enabled == true, "the sign by your own tent door is switched on")
+do
+	local otherTent = carnival:FindFirstChild("Tent" .. tostring(state().tent % 16 + 1))
+	check(otherTent.UpgradeSign:FindFirstChildOfClass("ProximityPrompt").Enabled == false, "and it is off on a tent that is not yours")
+	otherTent.UpgradeSign:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(me)
+	pump(0.5)
+	check(panels.Enabled == false, "someone else's sign opens nothing")
+end
+upPrompt.Triggered:Fire(me)
+pump(1)
+check(panels.Enabled and find(panels, function(d) return d._props.Name == "Item_Floor2" end) ~= nil and find(panels, function(d) return d._props.Name == "Item_Rug" end) == nil, "your sign opens My Tent with the upgrades and no gift shop rows")
+local pot = find(panels, function(d) return d._props.Name == "Colour_6" end)
+check(pot ~= nil, "it shows paint pots")
+GUISHOT("11-mytent", gui)
+local Config = modules[Shared:FindFirstChild("Config")].value
+local wall = find(tent, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(2, 10, 0.4) end)
+local coinsBefore = data.coins
+pot.MouseButton1Click:Fire()
+pump(1)
+check(data.colour == 6 and wall._props.Color == Config.TentColours[6], "tapping a pot paints the tent")
+check(data.coins >= coinsBefore, "painting is free")
+data.coins = 30000
+find(panels, function(d) return d._props.Name == "Item_BigCase" end):FindFirstChild("Buy").MouseButton1Click:Fire()
+pump(1)
+local decorNow = tent:FindFirstChild("Decor")
+check(data.decor.BigCase == true and data.coins < 1000 and decorNow:FindFirstChild("BigCase") ~= nil, "the Grand Trophy Case costs 30,000 Coins and is built")
+local spots = 0
+for _, d in decorNow:FindFirstChild("BigCase"):GetChildren() do if d._props.Name == "Slot" then spots += 1 end end
+check(spots == 3, "it has three display spots")
+local signY = tent:FindFirstChild("Sign").CFrame.Position.Y
+data.coins = 50000
+find(panels, function(d) return d._props.Name == "Item_Floor2" end):FindFirstChild("Buy").MouseButton1Click:Fire()
+pump(1)
+decorNow = tent:FindFirstChild("Decor")
+check(data.decor.Floor2 == true and decorNow:FindFirstChild("Floor2") ~= nil and decorNow:FindFirstChild("Floor2"):FindFirstChild("Ramp") ~= nil, "the Second Floor costs 50,000 Coins and is built with stairs")
+check(math.abs(tent:FindFirstChild("Sign").CFrame.Position.Y - signY - 9) < 0.01, "the roof and name board go up for it")
+check(find(decorNow:FindFirstChild("Floor2"), function(d) return d.ClassName == "Part" and d._props.Size.Z == 0.4 and d._props.Color == Config.TentColours[6] end) ~= nil, "the upstairs walls are in the painted colour")
+do -- display spots never pay: the shelf record is still the eight real spots
+	local c0 = data.coins
+	NOW += 5
+	pump(5.2)
+	local perTick = 0
+	for _, item in data.shelf do perTick += Config.Rarities[item[2]].earn end
+	check(#data.shelf <= 8 and data.coins - c0 <= perTick * 2, "upstairs and trophy case spots earn no Coins (" .. tostring(data.coins - c0) .. " in 5 s, shelf pays " .. tostring(perTick) .. ")")
+end
+if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
+pump(0.5)
+emojiButton.MouseButton1Click:Fire()
+local danceButton = find(hudGui, function(d) return d._props.Name == "Dance" end)
+check(danceButton ~= nil, "the emoji row has a dance button")
+danceButton.MouseButton1Click:Fire()
+pump(0.3)
+check(WAVES.Animation == true, "tapping it starts a dance")
 data.coins = 1000
 
 print("== a second player, then leaving and coming back")

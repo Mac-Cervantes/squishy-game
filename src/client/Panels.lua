@@ -167,9 +167,11 @@ function Panels.showOdds(playerGui, state)
 end
 
 -- The Gift Shop: decorations for your tent. onBuy(item) is called when a price button is pressed.
-function Panels.showShop(playerGui, state, onBuy)
+-- opts.upgrades = true shows the owner's tent sign instead: colour buttons (opts.onColour(index)) and the upgrades.
+function Panels.showShop(playerGui, state, onBuy, opts)
 	local Decor = require(Shared.Decor)
-	open(playerGui, "shop", "Gift Shop")
+	local upgrades = opts ~= nil and opts.upgrades == true
+	open(playerGui, upgrades and "tent" or "shop", upgrades and "My Tent" or "Gift Shop")
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 8)
@@ -180,15 +182,37 @@ function Panels.showShop(playerGui, state, onBuy)
 	for _, id in state.decor or {} do
 		has[id] = true
 	end
-	local note = Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.new(1, -24, 0, math.floor(h * 0.45)), Text = "Decorations for your tent. Just for show!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, body)
-	note.TextWrapped = true
+	if upgrades then
+		-- a row of paint pots: tap one to paint your tent (free). No words needed.
+		local pots = Ui.new("Frame", { Name = "Colours", LayoutOrder = 0, Size = UDim2.new(1, -24, 0, math.floor(h * 0.8)), BackgroundTransparency = 1 }, body)
+		local row = Instance.new("UIListLayout")
+		row.FillDirection = Enum.FillDirection.Horizontal
+		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		row.VerticalAlignment = Enum.VerticalAlignment.Center
+		row.SortOrder = Enum.SortOrder.LayoutOrder
+		row.Padding = UDim.new(0, 8)
+		row.Parent = pots
+		local px = math.min(math.floor(h * 0.62), math.floor((gui.AbsoluteSize.X * 0.86 * 0.9) / (#Config.TentColours + 1)) - 8)
+		Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.fromOffset(px, px), Text = "🎨", BackgroundTransparency = 1 }, pots)
+		for i, colour in Config.TentColours do
+			local pot = Ui.new("TextButton", { Name = "Colour_" .. tostring(i), LayoutOrder = i, Size = UDim2.fromOffset(px, px), BackgroundColor3 = colour, Text = (state.colour or 0) == i and "✓" or "", TextColor3 = Color3.new(1, 1, 1) }, pots)
+			Ui.corner(pot, 0.5)
+			Ui.stroke(pot, Ui.Ink, (state.colour or 0) == i and 4 or 2)
+			pot.MouseButton1Click:Connect(function()
+				opts.onColour(i)
+			end)
+		end
+	else
+		local note = Ui.new("TextLabel", { LayoutOrder = 0, Size = UDim2.new(1, -24, 0, math.floor(h * 0.45)), Text = "Decorations for your tent. Just for show!", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, body)
+		note.TextWrapped = true
+	end
 	for _, item in Decor.List do
-		if Decor.onSale(item) or has[item.id] then
+		if (item.upgrade == true) == upgrades and (Decor.onSale(item) or has[item.id]) then
 			local row = Ui.new("Frame", { LayoutOrder = item.index, Size = UDim2.new(1, -24, 0, h), BackgroundColor3 = Color3.new(1, 1, 1) }, body)
 			row.Name = "Item_" .. item.id
 			Ui.corner(row, 0.2)
 			Ui.stroke(row, Ui.Ink, 2)
-			Ui.new("TextLabel", { Size = UDim2.fromScale(0.6, 0.48), Position = UDim2.fromScale(0.03, 0.06), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, row)
+			Ui.new("TextLabel", { Size = UDim2.fromScale(0.6, 0.48), Position = UDim2.fromScale(0.03, 0.06), Text = (item.icon and item.icon .. "  " or "") .. item.name, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.Ink }, row)
 			local about = Ui.new("TextLabel", { Size = UDim2.fromScale(0.6, 0.36), Position = UDim2.fromScale(0.03, 0.56), Text = item.about, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(110, 100, 130) }, row)
 			about.TextWrapped = true
 			local text, colour

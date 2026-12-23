@@ -280,6 +280,19 @@ local function tent(i)
 	local m = Instance.new("Model")
 	m.Name = "Tent" .. i
 	m.Parent = root
+	-- tints: every part in the tent's own colour (the owner can repaint them). roof: every part that lifts when a
+	-- second floor is added, with where it sits on a one-floor tent.
+	local tints, roof = {}, {}
+	local function tinted(p, yes)
+		if yes then
+			table.insert(tints, p)
+		end
+		return p
+	end
+	local function onRoof(p)
+		table.insert(roof, { p, p.CFrame })
+		return p
+	end
 
 	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
 	for _, sx in { -1, 1 } do
@@ -290,21 +303,21 @@ local function tent(i)
 	-- striped roof, stepped up to a point
 	local sizes = { { 22, 17 }, { 17, 13 }, { 12, 9 }, { 7, 5 }, { 2.5, 2 } }
 	for j, s in sizes do
-		block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false })
+		onRoof(tinted(block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false }), j % 2 == 1))
 	end
-	ball(1.2, cf * CFrame.new(0, 17.6, 0), GOLD, m, { CanCollide = false })
+	onRoof(ball(1.2, cf * CFrame.new(0, 17.6, 0), GOLD, m, { CanCollide = false }))
 	-- scalloped edge along the front
 	for j = 0, 10 do
-		ball(2, cf * CFrame.new(-10 + j * 2, 10.4, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false })
+		tinted(ball(2, cf * CFrame.new(-10 + j * 2, 10.4, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false }), j % 2 == 1)
 	end
 	-- striped back wall
 	for j = 0, 9 do
-		block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m)
+		tinted(block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m), j % 2 == 0)
 	end
 	-- striped side walls, so the only way in is the open front
 	for _, sx in { -1, 1 } do
 		for j = 0, 6 do
-			block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 9.8, 5.4, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m)
+			tinted(block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 9.8, 5.4, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m), j % 2 == 1)
 		end
 	end
 	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
@@ -353,8 +366,22 @@ local function tent(i)
 
 	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
 	local label = sign(board, Enum.NormalId.Front, "Open shop", rgb(255, 232, 150))
+	onRoof(board) -- the name board goes up with the roof
 
-	return { index = i, model = m, cf = cf, slots = slots, shelf = till, prompt = prompt, label = label, owner = nil, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	-- the owner's sign on the front right post: paint the tent and buy upgrades. Each client switches the prompt
+	-- on for its own tent only, and the server checks who is asking.
+	local plaque = block(Vector3.new(2.6, 2.6, 0.3), cf * CFrame.new(10.4, 4.6, -7.6), rgb(60, 36, 80), m, { Name = "UpgradeSign", CanCollide = false })
+	sign(plaque, Enum.NormalId.Front, "🔨", rgb(255, 232, 150))
+	local upgrade = Instance.new("ProximityPrompt")
+	upgrade.ActionText = "My tent"
+	upgrade.ObjectText = "Paint and upgrade"
+	upgrade.MaxActivationDistance = 10
+	upgrade.RequiresLineOfSight = false
+	upgrade.HoldDuration = 0
+	upgrade.Enabled = false
+	upgrade.Parent = plaque
+
+	return { index = i, model = m, cf = cf, slots = slots, shelf = till, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()

@@ -39,4 +39,11 @@ Config.MachineRange = 30 -- studs: how close you must be to use the machine
 
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
+-- Colours a tent's owner can paint it, free (0 = the colour the tent came in).
+Config.TentColours = {
+	Color3.fromRGB(235, 72, 88), Color3.fromRGB(240, 120, 60), Color3.fromRGB(245, 190, 50), Color3.fromRGB(90, 200, 120),
+	Color3.fromRGB(60, 195, 200), Color3.fromRGB(70, 150, 240), Color3.fromRGB(150, 110, 240), Color3.fromRGB(240, 110, 170),
+	Color3.fromRGB(60, 60, 90), Color3.fromRGB(150, 100, 70),
+}
+
 return Config

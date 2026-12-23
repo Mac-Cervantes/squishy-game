@@ -83,3 +83,13 @@ there, run `node tools/gen-parts.js`, and add a line to `src/shared/Squishies.lu
 - Emoji bar: six faces shown over your head.
 - One-time Starter Decor Pack offer after 5 capsules.
 - Mac's rules: nothing may make capsules easier to get, no new Coin sources without asking, new squishies need a picture approved first.
+
+## Added 2026-12-23
+
+- Gift shop vendor: a Roblox avatar (World.VendorLook) who waves when a player walks up.
+- My Tent sign on each tent's front right post (owner only): ten free paint colours (Config.TentColours) and two
+  Coin upgrades in Decor.List with `upgrade = true`: Grand Trophy Case (30,000) and Second Floor (50,000). Their
+  display spots show squishies but earn no Coins. The earned Trophy Case now stands outside the tent.
+- Emoji row: a dance button (Roblox's three dances). After a reveal the player cheers and the new squishy floats
+  over their head for everyone (remote ShowOff, player attribute "ShowOff").
+- Odds 80 / 17 / 2.7 / 0.27 / 0.03, lucky streak at 300, gift shop Coin prices ten times higher.

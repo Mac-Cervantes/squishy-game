@@ -23,6 +23,7 @@ local BuyDecor = Remotes:WaitForChild("BuyDecor")
 local StockShelf = Remotes:WaitForChild("StockShelf")
 local Emote = Remotes:WaitForChild("Emote")
 local SetBuddy = Remotes:WaitForChild("SetBuddy")
+local ShowOff = Remotes:WaitForChild("ShowOff")
 local SeenOffer = Remotes:WaitForChild("SeenOffer")
 local JobDone = Remotes:WaitForChild("JobDone")
 local Decor = require(Shared.Decor)
@@ -54,10 +55,56 @@ local doJob, refresh -- filled in further down
 -- emoji bar: one tap opens six faces, one more tap shows it over your head for everyone
 local EMOJI = { "❤️", "😀", "👍", "😢", "😂", "💩" }
 local emojiButton = Ui.button("😀", Color3.fromRGB(255, 205, 70), hud, { Name = "EmojiButton", Size = UDim2.fromScale(0.1, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.56), Visible = false })
-local emojiRow = Ui.new("Frame", { Name = "EmojiRow", Size = UDim2.fromScale(0.66, 0.11), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.085, 0.56), BackgroundColor3 = Ui.Ink, Visible = false }, hud)
+local emojiRow = Ui.new("Frame", { Name = "EmojiRow", Size = UDim2.fromScale(0.77, 0.11), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.085, 0.56), BackgroundColor3 = Ui.Ink, Visible = false }, hud)
 Ui.corner(emojiRow, 0.4)
+-- Dancing: the seventh button. Each tap starts the next of Roblox's three dances on your own character (everyone
+-- sees it); walking away stops it.
+local DANCES = {
+	[Enum.HumanoidRigType.R15] = { 507771019, 507776043, 507777268 },
+	[Enum.HumanoidRigType.R6] = { 182435998, 182436842, 182436935 },
+}
+local CHEER = { [Enum.HumanoidRigType.R15] = 507770677, [Enum.HumanoidRigType.R6] = 129423030 }
+local danceTrack, danceIndex = nil, 0
+local function playOnMe(id, looped)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator or not id then
+		return nil
+	end
+	local track
+	pcall(function()
+		local anim = Instance.new("Animation")
+		anim.AnimationId = "rbxassetid://" .. tostring(id)
+		track = animator:LoadAnimation(anim)
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = looped
+		track:Play(0.2)
+	end)
+	return track
+end
+local function stopDance()
+	if danceTrack then
+		danceTrack:Stop(0.3)
+		danceTrack = nil
+	end
+end
+local function dance()
+	stopDance()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local list = hum and DANCES[hum.RigType]
+	if list then
+		danceIndex = danceIndex % #list + 1
+		danceTrack = playOnMe(list[danceIndex], true)
+	end
+end
+local danceButton = Ui.new("TextButton", { Name = "Dance", Size = UDim2.fromScale(1 / 7, 1), Position = UDim2.fromScale(6 / 7, 0), BackgroundTransparency = 1, Text = "💃", TextColor3 = Color3.new(1, 1, 1) }, emojiRow)
+danceButton.MouseButton1Click:Connect(function()
+	emojiRow.Visible = false
+	dance()
+end)
 for i, face in EMOJI do
-	local b = Ui.new("TextButton", { Name = "Face" .. tostring(i), Size = UDim2.fromScale(1 / 6, 1), Position = UDim2.fromScale((i - 1) / 6, 0), BackgroundTransparency = 1, Text = face, TextColor3 = Color3.new(1, 1, 1) }, emojiRow)
+	local b = Ui.new("TextButton", { Name = "Face" .. tostring(i), Size = UDim2.fromScale(1 / 7, 1), Position = UDim2.fromScale((i - 1) / 7, 0), BackgroundTransparency = 1, Text = face, TextColor3 = Color3.new(1, 1, 1) }, emojiRow)
 	b.MouseButton1Click:Connect(function()
 		emojiRow.Visible = false
 		Emote:FireServer(i)
@@ -195,9 +242,16 @@ function refresh()
 	-- to put out. Left on all the time it covered the shelf (Mac, 2026-12-22).
 	for i = 1, Config.TentCount do
 		local t = carnival:FindFirstChild("Tent" .. tostring(i))
-		local p = t and t:FindFirstChild("ProximityPrompt", true)
+		local shelfPart = t and t:FindFirstChild("Shelf")
+		local p = shelfPart and shelfPart:FindFirstChildOfClass("ProximityPrompt")
 		if p then
 			p.Enabled = false -- walking into your tent stocks the shelf now, so no button is needed
+		end
+		-- the paint-and-upgrade sign works on your own tent only
+		local plaque = t and t:FindFirstChild("UpgradeSign")
+		local up = plaque and plaque:FindFirstChildOfClass("ProximityPrompt")
+		if up then
+			up.Enabled = i == state.tent and state.tut >= 2 and not opening and not Panels.isOpen()
 		end
 	end
 	action.Visible = show
@@ -375,6 +429,9 @@ local function openCapsule()
 	setControls(true)
 	opening = false
 	refresh()
+	if not first then
+		ShowOff:FireServer() -- hold the new squishy up for everyone to see
+	end
 	maybeOffer()
 end
 
@@ -386,8 +443,9 @@ oddsButton.MouseButton1Click:Connect(function()
 end)
 ---------------------------------------------------------------- the gift shop
 
+local SetTentColour = Remotes:WaitForChild("SetTentColour")
 local showShop
-function showShop()
+function showShop(upgrades)
 	Panels.showShop(playerGui, state, function(item)
 		Audio.play("click")
 		if item.coins then
@@ -398,7 +456,7 @@ function showShop()
 				Audio.play("register")
 				setState(result.state)
 				toast(item.name .. " is in your tent!")
-				showShop() -- draw the list again so the row reads Owned
+				showShop(upgrades) -- draw the list again so the row reads Owned
 			elseif ok and type(result) == "table" and result.error then
 				toast(result.error)
 			else
@@ -410,8 +468,24 @@ function showShop()
 				MarketplaceService:PromptGamePassPurchase(player, item.pass)
 			end)
 		end
-	end)
+	end, upgrades and {
+		upgrades = true,
+		onColour = function(index)
+			Audio.play("pop")
+			state.colour = index
+			SetTentColour:FireServer(index)
+			showShop(true) -- move the tick
+		end,
+	} or nil)
 	refresh()
+end
+for i = 1, Config.TentCount do
+	local t = carnival:WaitForChild("Tent" .. tostring(i))
+	t:WaitForChild("UpgradeSign"):WaitForChild("ProximityPrompt").Triggered:Connect(function()
+		if i == state.tent and not opening and not Panels.isOpen() then
+			showShop(true)
+		end
+	end)
 end
 carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPrompt").Triggered:Connect(function()
 	if not opening and not Panels.isOpen() then
@@ -697,7 +771,48 @@ local function stepBuddy(who, dt, now)
 	-- squishy faces look toward +Z, so turn it round to look where it is going
 	Builder.place(rec.obj, at * CFrame.Angles(0, math.pi, 0), BUDDY_SCALE, Vector3.new(wide, squash, wide))
 end
+-- The show-off pose: after a reveal the squishy floats over its owner's head for a few seconds, turning slowly,
+-- while they cheer with their arms up. The server sets "ShowOff" ("id|rarity|count"); "" ends it.
+local SHOW_SCALE = 0.75
+local shows = {} -- [player] = { obj, key, born }
+local function stepShow(who, now)
+	local key = who:GetAttribute("ShowOff")
+	local rec = shows[who]
+	if rec and rec.key ~= key then
+		Builder.destroy(rec.obj)
+		shows[who] = nil
+		rec = nil
+	end
+	local head = who.Character and who.Character:FindFirstChild("Head")
+	if type(key) ~= "string" or key == "" or not head then
+		return
+	end
+	if not rec then
+		local id, rarity = string.match(key, "^(.-)|(%d)|")
+		if not id or not Builder.has(id) then
+			return
+		end
+		rec = { obj = Builder.build(id, tonumber(rarity)), key = key, born = now }
+		rec.obj.model.Name = "ShowOff"
+		rec.obj.model.Parent = workspace
+		shows[who] = rec
+		if who == player then
+			stopDance()
+			local hum = who.Character:FindFirstChildOfClass("Humanoid")
+			playOnMe(hum and CHEER[hum.RigType], false)
+			Audio.play("fanfare", nil, 0.35)
+		end
+	end
+	local age = now - rec.born
+	local grow = math.clamp(age * 4, 0.15, 1)
+	local at = CFrame.new(head.Position + Vector3.new(0, 2.6 + math.sin(age * 3) * 0.25, 0)) * CFrame.Angles(0, age * 1.6, 0)
+	Builder.place(rec.obj, at, SHOW_SCALE * grow, Vector3.new(1, 1, 1))
+end
 Players.PlayerRemoving:Connect(function(who)
+	if shows[who] then
+		Builder.destroy(shows[who].obj)
+		shows[who] = nil
+	end
 	if buddies[who] then
 		Builder.destroy(buddies[who].obj)
 		buddies[who] = nil
@@ -719,8 +834,15 @@ RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	clock += dt
 
+	if danceTrack then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.MoveDirection.Magnitude > 0.1 then
+			stopDance()
+		end
+	end
 	for _, who in Players:GetPlayers() do
 		stepBuddy(who, dt, clock)
+		stepShow(who, clock)
 	end
 
 	-- squishies settle and bounce on their shelves

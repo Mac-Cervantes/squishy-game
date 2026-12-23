@@ -33,12 +33,15 @@ local SetBuddy = remote("RemoteEvent", "SetBuddy") -- client: this squishy follo
 local JobDone = remote("RemoteEvent", "JobDone") -- client: I did one of the four first-visit jobs
 local SeenOffer = remote("RemoteEvent", "SeenOffer") -- client: the one-time pack offer was shown
 local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
+local SetTentColour = remote("RemoteEvent", "SetTentColour") -- client: paint my tent (index into Config.TentColours, 0 = as it came)
+local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
 remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
 local lastOpen = {} -- [player] = time of the last capsule
+local lastPull = {} -- [player] = { id, rarity, time } of the capsule they just opened
 local passes = {} -- [player] = { [decor id] = true } for the game passes they own
 local rng = Random.new()
 
@@ -64,6 +67,7 @@ local function state(player, full)
 		s.inv = data.inv
 	end
 	s.buddy = data.buddy
+	s.colour = data.colour
 	s.jobs = {}
 	for _, name in Decor.Jobs do
 		if data.jobs[name] then
@@ -111,11 +115,42 @@ local function owned(player)
 	return out
 end
 
+-- Every squishy the player has, rarest first, one of each kind and rarity.
+local function ranked(data)
+	local all = {}
+	for _, s in Squishies.List do
+		local row = data.inv[s.id]
+		if row then
+			for r = 1, #Config.Rarities do
+				if (row[r] or 0) > 0 then
+					table.insert(all, { s.id, r, s.index })
+				end
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		if a[2] ~= b[2] then
+			return a[2] > b[2]
+		end
+		return a[3] < b[3]
+	end)
+	return all
+end
+
+local function paint(tent, colour)
+	for _, p in tent.tints do
+		p.Color = colour
+	end
+end
+
 local function showDecor(player)
 	local tent = tentOf[player]
 	if tent then
 		local has = owned(player)
-		TentDecor.show(tent, has)
+		local data = Data.get(player)
+		local colour = data and Config.TentColours[data.colour] or tent.colour
+		paint(tent, colour)
+		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, ownerId = player.UserId })
 		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
 	end
 end
@@ -224,6 +259,7 @@ OpenCapsule.OnServerInvoke = function(player)
 		data.buddy = id
 	end
 	showBuddy(player)
+	lastPull[player] = { id, rarity, os.clock() }
 	if isNew then
 		showDecor(player) -- a new Dex entry can earn the Trophy Case
 	end
@@ -274,23 +310,7 @@ local function stock(player)
 	if not data or not tent then
 		return
 	end
-	local all = {}
-	for _, s in Squishies.List do
-		local row = data.inv[s.id]
-		if row then
-			for r = 1, #Config.Rarities do
-				if (row[r] or 0) > 0 then
-					table.insert(all, { s.id, r, s.index })
-				end
-			end
-		end
-	end
-	table.sort(all, function(a, b)
-		if a[2] ~= b[2] then
-			return a[2] > b[2]
-		end
-		return a[3] < b[3]
-	end)
+	local all = ranked(data)
 	data.shelf = {}
 	for i = 1, math.min(Config.ShelfSlots, #all) do
 		data.shelf[i] = { all[i][1], all[i][2] }
@@ -301,6 +321,7 @@ local function stock(player)
 		data.tut = 2
 	end
 	showShelf(tent, player, data)
+	showDecor(player) -- the trophy case and upstairs spots show the same ranking
 	push(player)
 	if first then
 		ShowDex:FireClient(player)
@@ -455,6 +476,38 @@ BuyDecor.OnServerInvoke = function(player, id)
 	return { ok = true, state = state(player) }
 end
 
+-- Painting your tent is free: it changes nothing but the look.
+SetTentColour.OnServerEvent:Connect(function(player, index)
+	local data = Data.get(player)
+	if not data or type(index) ~= "number" or index ~= math.floor(index) or index < 0 or index > #Config.TentColours then
+		return
+	end
+	if data.colour ~= index then
+		data.colour = index
+		showDecor(player)
+		push(player)
+	end
+end)
+
+-- After a reveal the player holds the new squishy up over their head for a few seconds. Every client reads the
+-- "ShowOff" attribute ("id|rarity|count") and draws it.
+local showCount = 0
+ShowOff.OnServerEvent:Connect(function(player)
+	local pull = lastPull[player]
+	if not pull or os.clock() - pull[3] > 120 then
+		return
+	end
+	lastPull[player] = nil
+	showCount += 1
+	local key = pull[1] .. "|" .. tostring(pull[2]) .. "|" .. tostring(showCount)
+	player:SetAttribute("ShowOff", key)
+	task.delay(3.5, function()
+		if player:GetAttribute("ShowOff") == key then
+			player:SetAttribute("ShowOff", "")
+		end
+	end)
+end)
+
 -- Robux decorations are game passes. Roblox tells us when one is bought, and we also ask on joining.
 local function grantPass(player, item)
 	passes[player] = passes[player] or {}
@@ -522,11 +575,13 @@ Players.PlayerRemoving:Connect(function(player)
 		tent.model:SetAttribute("Owner", 0)
 		showShelf(tent, nil, nil)
 		TentDecor.show(tent, nil)
+		paint(tent, tent.colour)
 	end
 	tentOf[player] = nil
 	passes[player] = nil
 	lastEmote[player] = nil
 	lastOpen[player] = nil
+	lastPull[player] = nil
 	Data.release(player)
 end)
 

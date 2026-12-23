@@ -22,6 +22,10 @@ Decor.List = {
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
 	{ id = "GoldCase", name = "Champion Statue", about = "A golden squishy statue on the roof. Earn it!", dex = 30 },
+	-- tent upgrades (upgrade = true): bought with Coins at the sign by your own tent door, not in the Gift Shop.
+	-- Display only: the extra spots show squishies but earn no Coins (Mac: no runaway Coins). Prices are guesses.
+	{ id = "BigCase", name = "Grand Trophy Case", about = "Shows your 3 rarest squishies out front.", coins = 30000, upgrade = true, icon = "🏆" },
+	{ id = "Floor2", name = "Second Floor", about = "Stairs up to 8 more display spots.", coins = 50000, upgrade = true, icon = "🏠" },
 	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
 	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
 	{ id = "Starter", name = "Starter Decor Pack", about = "A balloon arch over the door and a welcome mat.", robux = 99, pass = 2129995380 },
