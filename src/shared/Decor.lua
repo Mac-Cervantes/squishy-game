@@ -5,6 +5,9 @@
 -- The five passes were made on 2026-12-22; their icons are in art/pass-icons.
 local Decor = {}
 
+-- The four first-visit jobs, in the order the game points to them.
+Decor.Jobs = { "squish", "buddy", "emoji", "peek" }
+
 Decor.List = {
 	{ id = "Plant", name = "Potted Palm", about = "A leafy friend by the door.", coins = 250 },
 	{ id = "Rug", name = "Cozy Rug", about = "A big soft rug for the floor.", coins = 300 },
@@ -12,6 +15,8 @@ Decor.List = {
 	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 400 },
 	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 500 },
 	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 800 },
+	-- the prize for the four first-visit jobs (quest = true): never bought
+	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
 	{ id = "GoldCase", name = "Champion Statue", about = "A golden squishy statue on the roof. Earn it!", dex = 30 },
@@ -30,7 +35,7 @@ end
 
 -- true if the row should be shown in the shop
 function Decor.onSale(item)
-	return item.coins ~= nil or item.dex ~= nil or (item.pass or 0) > 0
+	return item.coins ~= nil or item.dex ~= nil or item.quest or (item.pass or 0) > 0
 end
 
 return Decor

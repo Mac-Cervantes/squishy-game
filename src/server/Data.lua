@@ -21,6 +21,7 @@ local function fresh()
 		tut = 0, -- 0 opening capsules, 1 go stock your shelf, 2 done
 		buddy = "", -- the squishy that follows you around ("" = none)
 		offered = false, -- true once the one-time Starter Decor Pack offer has been shown
+		jobs = {}, -- jobs[name] = true for the four first-visit jobs: squish, buddy, emoji, peek
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end

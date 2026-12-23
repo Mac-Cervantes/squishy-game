@@ -24,6 +24,7 @@ local StockShelf = Remotes:WaitForChild("StockShelf")
 local Emote = Remotes:WaitForChild("Emote")
 local SetBuddy = Remotes:WaitForChild("SetBuddy")
 local SeenOffer = Remotes:WaitForChild("SeenOffer")
+local JobDone = Remotes:WaitForChild("JobDone")
 local Decor = require(Shared.Decor)
 local MarketplaceService = game:GetService("MarketplaceService")
 
@@ -31,7 +32,7 @@ local carnival = workspace:WaitForChild("Carnival")
 local machine = carnival:WaitForChild("CapsuleMachine")
 local machineBase = machine:WaitForChild("Base")
 
-local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {} }
+local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {}, jobs = { "squish", "buddy", "emoji", "peek" } }
 local opening = false -- true from pressing the button until the reveal is closed
 
 ---------------------------------------------------------------- screen buttons
@@ -48,6 +49,8 @@ local coinText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.68, 0.7), Positi
 
 local dexButton = Ui.button("Dex", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.13, 0.1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.42), Visible = false })
 
+local doJob, refresh -- filled in further down
+
 -- emoji bar: one tap opens six faces, one more tap shows it over your head for everyone
 local EMOJI = { "❤️", "😀", "👍", "😢", "😂", "💩" }
 local emojiButton = Ui.button("😀", Color3.fromRGB(255, 205, 70), hud, { Name = "EmojiButton", Size = UDim2.fromScale(0.1, 0.1), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.56), Visible = false })
@@ -58,11 +61,53 @@ for i, face in EMOJI do
 	b.MouseButton1Click:Connect(function()
 		emojiRow.Visible = false
 		Emote:FireServer(i)
+		doJob("emoji")
+		refresh()
 	end)
 end
 emojiButton.MouseButton1Click:Connect(function()
 	emojiRow.Visible = not emojiRow.Visible
 end)
+
+-- A bar under the Coin counter that fills toward the next capsule.
+local coinBar = Ui.new("Frame", { Name = "CoinBar", Size = UDim2.fromScale(0.2, 0.022), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.108), BackgroundColor3 = Ui.Ink, Visible = false }, hud)
+Ui.corner(coinBar, 0.5)
+local coinFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Gold }, coinBar)
+Ui.corner(coinFill, 0.5)
+
+-- The four first-visit jobs as pictures: no reading needed. A tick covers each one when done,
+-- and the present at the end is the prize.
+local JOB_ICON = { squish = "👆", buddy = "🐾", emoji = "😀", peek = "⛺" }
+local jobRow = Ui.new("Frame", { Name = "Jobs", Size = UDim2.fromScale(0.3, 0.085), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.145), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.25, Visible = false }, hud)
+Ui.corner(jobRow, 0.4)
+local jobTile = {}
+for i, name in Decor.Jobs do
+	local tile = Ui.new("TextLabel", { Name = "Job_" .. name, Size = UDim2.fromScale(0.17, 0.84), Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.08), Text = JOB_ICON[name], BackgroundTransparency = 0, BackgroundColor3 = Ui.Cream }, jobRow)
+	Ui.corner(tile, 0.3)
+	local tick = Ui.new("TextLabel", { Name = "Tick", Size = UDim2.fromScale(1, 1), Text = "✔", TextColor3 = Ui.Green, Visible = false, ZIndex = 3 }, tile)
+	Ui.textStroke(tick, Ui.Ink, 2)
+	jobTile[name] = { tile = tile, tick = tick }
+end
+Ui.new("TextLabel", { Name = "Prize", Size = UDim2.fromScale(0.18, 0.84), Position = UDim2.fromScale(0.8, 0.08), Text = "🎁" }, jobRow)
+
+local function jobLeft()
+	if state.tut < 2 then
+		return nil
+	end
+	for _, name in Decor.Jobs do
+		if not table.find(state.jobs or {}, name) then
+			return name
+		end
+	end
+	return nil
+end
+function doJob(name)
+	if state.tut >= 2 and not table.find(state.jobs or {}, name) then
+		table.insert(state.jobs, name)
+		JobDone:FireServer(name)
+		Audio.play("chime")
+	end
+end
 
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
@@ -95,11 +140,20 @@ local function commas(n)
 end
 
 local nearMachine = false
-local function refresh()
+function refresh()
 	coinText.Text = commas(state.coins)
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
 	dexButton.Visible = state.tut >= 2 and not opening
 	emojiButton.Visible = state.opened >= 1 and not opening
+	local short = state.free == 0 and state.coins < Config.BasicPrice
+	coinBar.Visible = short and not opening
+	coinFill.Size = UDim2.fromScale(math.clamp(state.coins / Config.BasicPrice, 0, 1), 1)
+	jobRow.Visible = jobLeft() ~= nil and not opening and not Panels.isOpen()
+	for name, t in jobTile do
+		local done = table.find(state.jobs or {}, name) ~= nil
+		t.tick.Visible = done
+		t.tile.BackgroundColor3 = done and Color3.fromRGB(200, 240, 205) or Ui.Cream
+	end
 	if not emojiButton.Visible then
 		emojiRow.Visible = false
 	end
@@ -335,6 +389,7 @@ end)
 local function pickBuddy(id)
 	local putAway = state.buddy == id
 	SetBuddy:FireServer(putAway and "" or id)
+	doJob("buddy")
 	Audio.squeak(Squishies.ById[id])
 	toast(putAway and (id .. " takes a rest.") or (id .. " is your buddy!"))
 	Panels.close()
@@ -408,6 +463,10 @@ local function fillSlot(slot)
 		rec.vel = -9
 		rec.moving = true
 		Audio.squeak(Squishies.ById[id])
+		if slot:GetAttribute("Owner") == player.UserId then
+			doJob("squish")
+			refresh()
+		end
 		local puff = Instance.new("BillboardGui")
 		puff.Name = "Burst"
 		puff.Size = UDim2.fromScale(7, 7)
@@ -486,6 +545,18 @@ local function guideTarget()
 	if state.tut == 1 and tent and tent:FindFirstChild("Shelf") then
 		local p = tent.Shelf.Position
 		return p + Vector3.new(0, 7, 0), "Go to your shop!", Vector3.new(p.X, 1, p.Z)
+	end
+	-- the first-visit jobs that happen out in the world get an arrow too
+	local job = jobLeft()
+	local canBuy = state.coins >= Config.BasicPrice
+	if job == "squish" and not canBuy and tent and tent:FindFirstChild("Shelf") then
+		local p = tent.Shelf.Position
+		return p + Vector3.new(0, 7, 0), "Squish one!", Vector3.new(p.X, 1, p.Z)
+	end
+	local nextDoor = job == "peek" and not canBuy and carnival:FindFirstChild("Tent" .. tostring(state.tent % Config.TentCount + 1)) or nil
+	if nextDoor and nextDoor:FindFirstChild("Shelf") then
+		local p = nextDoor.Shelf.Position
+		return p + Vector3.new(0, 7, 0), "Peek next door!", Vector3.new(p.X, 1, p.Z)
 	end
 	-- while the loop is still new: show the way back to the machine once you can afford a capsule
 	if state.tut >= 2 and state.opened < 8 and state.coins >= Config.BasicPrice and not nearMachine then
@@ -645,6 +716,20 @@ RunService.RenderStepped:Connect(function(dt)
 		if turnWheel then
 			turnWheel(wheelHome * CFrame.Angles(clock * 0.06, 0, 0))
 		end
+		-- job: peek into the tent next door
+		if hrp and jobLeft() == "peek" then
+			local nextDoor = carnival:FindFirstChild("Tent" .. tostring(state.tent % Config.TentCount + 1))
+			local theirShelf = nextDoor and nextDoor:FindFirstChild("Shelf")
+			if theirShelf and (hrp.Position - theirShelf.Position).Magnitude <= 15 then
+				doJob("peek")
+				refresh()
+			end
+		end
+		-- the button for the job in hand gently pulses
+		local pulse = 1 + math.sin(clock * 7) * 0.08
+		local job = jobLeft()
+		dexButton.Size = UDim2.fromScale(0.13 * (job == "buddy" and pulse or 1), 0.1 * (job == "buddy" and pulse or 1))
+		emojiButton.Size = UDim2.fromScale(0.1 * (job == "emoji" and pulse or 1), 0.1 * (job == "emoji" and pulse or 1))
 		-- walking into your tent with new squishies puts them on the shelf
 		local mine = myTent()
 		local shelfPart = mine and mine:FindFirstChild("Shelf")

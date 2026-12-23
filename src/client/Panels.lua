@@ -186,6 +186,8 @@ function Panels.showShop(playerGui, state, onBuy)
 			local text, colour
 			if has[item.id] then
 				text, colour = "Owned", Color3.fromRGB(150, 160, 175)
+			elseif item.quest then
+				text, colour = "🎁 " .. tostring(#(state.jobs or {})) .. "/4", Color3.fromRGB(120, 150, 255)
 			elseif item.dex then
 				text, colour = "Dex " .. tostring(math.min(state.dex or 0, item.dex)) .. "/" .. tostring(item.dex), Color3.fromRGB(120, 150, 255)
 			elseif item.coins then

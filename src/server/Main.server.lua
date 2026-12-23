@@ -30,6 +30,7 @@ local ShowDex = remote("RemoteEvent", "ShowDex")
 local StockShelf = remote("RemoteEvent", "StockShelf") -- client: I walked into my tent with new squishies
 local Emote = remote("RemoteEvent", "Emote") -- client: show this emoji over my head
 local SetBuddy = remote("RemoteEvent", "SetBuddy") -- client: this squishy follows me ("" puts it away)
+local JobDone = remote("RemoteEvent", "JobDone") -- client: I did one of the four first-visit jobs
 local SeenOffer = remote("RemoteEvent", "SeenOffer") -- client: the one-time pack offer was shown
 local BuyDecor = remote("RemoteFunction", "BuyDecor") -- buy a Gift Shop decoration with Coins
 
@@ -63,6 +64,12 @@ local function state(player, full)
 		s.inv = data.inv
 	end
 	s.buddy = data.buddy
+	s.jobs = {}
+	for _, name in Decor.Jobs do
+		if data.jobs[name] then
+			table.insert(s.jobs, name)
+		end
+	end
 	s.offered = data.offered
 	-- every decoration this player has, as a list of ids
 	s.decor = {}
@@ -357,6 +364,26 @@ SetBuddy.OnServerEvent:Connect(function(player, id)
 	end
 	data.buddy = id
 	showBuddy(player)
+	push(player)
+end)
+
+-- The four first-visit jobs fill the wait before the fourth capsule. The prize is a decoration,
+-- never Coins or capsules (Mac's rule).
+JobDone.OnServerEvent:Connect(function(player, name)
+	local data = Data.get(player)
+	if not data or type(name) ~= "string" or not table.find(Decor.Jobs, name) or data.jobs[name] or data.tut < 2 then
+		return
+	end
+	data.jobs[name] = true
+	local all = true
+	for _, job in Decor.Jobs do
+		all = all and data.jobs[job] == true
+	end
+	if all and not data.decor.Ribbon then
+		data.decor.Ribbon = true
+		showDecor(player)
+		Toast:FireClient(player, "You won the Welcome Ribbon!")
+	end
 	push(player)
 end)
 

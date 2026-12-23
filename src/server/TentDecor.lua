@@ -179,6 +179,18 @@ function build.VIP(f, cf)
 	end
 end
 
+function build.Ribbon(f, cf)
+	-- a prize rosette on the front left post
+	local at = cf * CFrame.new(-9.4, 7.4, -7.5)
+	local face = CFrame.Angles(math.pi / 2, 0, 0) -- turns an upright disc to face out of the tent
+	column(f, 2.6, 0.2, at * face, rgb(70, 140, 255))
+	column(f, 1.9, 0.26, at * face, CREAM)
+	column(f, 1.2, 0.32, at * face, GOLD)
+	for _, sx in { -1, 1 } do
+		block(f, Vector3.new(0.7, 2.6, 0.12), at * CFrame.new(sx * 0.5, -2, 0) * CFrame.Angles(0, 0, sx * 0.22), rgb(70, 140, 255))
+	end
+end
+
 function build.Case(f, cf)
 	local at = cf * CFrame.new(-8.2, 0.4, 3.6)
 	block(f, Vector3.new(2.2, 1.6, 2.2), at * CFrame.new(0, 0.8, 0), rgb(120, 85, 55), Enum.Material.Wood)
