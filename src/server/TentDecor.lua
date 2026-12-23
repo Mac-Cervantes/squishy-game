@@ -116,19 +116,6 @@ function build.Lamp(f, cf)
 	column(f, 1, 0.3, at * CFrame.new(0, 5.2, 0), RED)
 end
 
-function build.Disco(f, cf)
-	local at = cf * CFrame.new(0, 7.6, -3)
-	column(f, 0.1, 2.2, at * CFrame.new(0, 2.1, 0), rgb(200, 200, 210))
-	local b = ball(f, 2.2, at, rgb(215, 220, 235), Enum.Material.Metal)
-	b.Reflectance = 0.35
-	b.Name = "DiscoBall"
-	glow(b, rgb(205, 130, 255), 14, 0.5)
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2
-		ball(f, 0.32, at * CFrame.new(math.cos(a) * 1.08, (i % 2) * 0.5 - 0.25, math.sin(a) * 1.08), BRIGHT[i % #BRIGHT + 1], Enum.Material.Neon)
-	end
-end
-
 function build.Neon(f, cf)
 	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, 9.0, 6.85), rgb(40, 30, 60))
 	words(board, Enum.NormalId.Front, "SQUISHY!", rgb(255, 120, 200))

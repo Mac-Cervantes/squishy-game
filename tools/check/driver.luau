@@ -437,7 +437,7 @@ Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.VIP.pass, true)
 pump(1)
 check(tent:FindFirstChild("Decor"):FindFirstChild("VIP") ~= nil and string.find(textOf(find(tent, function(d) return d.ClassName == "TextLabel" and string.find(d._props.Text, "Shop") ~= nil end)), "VIP") ~= nil, "buying the VIP Tent pass builds it and marks the sign")
 for _, item in Decor.List do data.decor[item.id] = true end
-Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Disco.pass, true)
+Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Neon.pass, true)
 pump(1)
 check(#tent:FindFirstChild("Decor"):GetChildren() == #Decor.List, "all " .. #Decor.List .. " decorations build without error")
 for _, item in Decor.List do if item.id ~= "Rug" then data.decor[item.id] = nil end end

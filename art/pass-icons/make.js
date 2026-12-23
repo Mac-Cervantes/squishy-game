@@ -2,7 +2,6 @@ const { chromium } = require('playwright');
 const items = [
   { f:'starter', t:['STARTER','DECOR'], a:'#7FD0FF', b:'#1C5FD0', e:['🎈','🎪','🎈'] },
   { f:'vip', t:['VIP','TENT'], a:'#FFE27A', b:'#E0408F', e:['⭐','👑','⭐'] },
-  { f:'disco', t:['DISCO','BALL'], a:'#D9A4FF', b:'#7A2BD0', e:['✨','🪩','✨'] },
   { f:'neon', t:['NEON','SIGN'], a:'#FFB0DD', b:'#E0408F', e:['💡','💖','💡'] },
   { f:'trophy', t:['GOLDEN','STAR'], a:'#FFE27A', b:'#F07A1A', e:['✨','🌟','✨'] },
 ];

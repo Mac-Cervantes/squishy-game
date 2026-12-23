@@ -2,7 +2,8 @@
 -- Coins or gives capsules (Mac's rule, 2026-12-22). Coin items are bought with Coins. Robux items are
 -- game passes, so they are bought once and kept for good.
 -- pass = the game pass id on experience 5066113888 (0 = not on sale yet, the row is hidden).
--- The five passes were made on 2026-12-22; their icons are in art/pass-icons.
+-- Five passes were made on 2026-12-22 (the Disco Ball, pass 2129693110, was removed and taken off sale
+-- the same night: Mac found it unnecessary); their icons are in art/pass-icons.
 local Decor = {}
 
 -- The four first-visit jobs, in the order the game points to them.
@@ -20,7 +21,6 @@ Decor.List = {
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
 	{ id = "GoldCase", name = "Champion Statue", about = "A golden squishy statue on the roof. Earn it!", dex = 30 },
-	{ id = "Disco", name = "Disco Ball", about = "A glittering ball hung from the roof.", robux = 49, pass = 2129693110 },
 	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
 	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
 	{ id = "Starter", name = "Starter Decor Pack", about = "A balloon arch over the door and a welcome mat.", robux = 99, pass = 2129995380 },
