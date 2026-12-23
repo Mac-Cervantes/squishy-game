@@ -187,7 +187,8 @@ local function roll(data)
 	end
 	-- the lucky streak gives exactly a Rare, never a free shot at Epic or Legendary
 	local rarity = data.pity >= Config.PityEvery - 1 and Config.PityRarity or pickRarity(1)
-	local id = Squishies.List[rng:NextInteger(1, #Squishies.List)].id
+	local pool = Squishies.pool(rarity) -- chase squishies are missing from the low rarities
+	local id = pool[rng:NextInteger(1, #pool)].id
 	return id, rarity
 end
 
@@ -278,7 +279,7 @@ OpenCapsule.OnServerInvoke = function(player)
 		setLeft = setTotal - setHave,
 		wasFree = wasFree,
 		-- "1 in N": how rare this exact pull is in a Basic capsule
-		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.List) + 0.5),
+		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.pool(rarity)) + 0.5),
 		state = s,
 	}
 end

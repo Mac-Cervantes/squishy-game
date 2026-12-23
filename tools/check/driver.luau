@@ -160,7 +160,7 @@ local opening, card, s = openOne("capsule 1")
 check(s.free == 2 and s.coins == 0, "capsule 1 was free")
 local firstId
 for id, row in s.inv do firstId = id check(row[3] == 1, "the first squishy is a Rare (" .. id .. ")") end
-check(firstId == "Bunny" or firstId == "Dragon" or firstId == "Whale", "the first squishy is one of the three starters")
+check(firstId == "Bunny" or firstId == "Octopus" or firstId == "Whale", "the first squishy is one of the three starters")
 button(card, "Open another").MouseButton1Click:Fire()
 opening, card, s = openOne("capsule 2", true)
 button(card, "Open another").MouseButton1Click:Fire()
@@ -284,9 +284,16 @@ for _ = 1, 3000 do
 	task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
 	if not r or r.error then fail("server refused a capsule: " .. tostring(r and r.error)) break end
 	counts[r.rarity] += 1
+	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
 end
 print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
+do
+	local S = modules[Shared:FindFirstChild("Squishies")].value
+	local sum = 0
+	for _, o in S.basicOdds() do sum += o.each * o.count end
+	check(#S.pool(1) == 15 and #S.pool(2) == 17 and #S.pool(3) == 18 and S.Total == 86 and math.abs(sum - 100) < 1e-9, "chase squishies: Dragon from Rare, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+end
 check(worst <= 299, "never more than 299 capsules in a row without a Rare or better")
 do -- the 300th capsule of a dry run is a plain Rare, every time
 	local rares = 0

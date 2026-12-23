@@ -613,7 +613,7 @@ local function fillSlot(slot)
 		-- squish! with a burst that shows the rarity
 		rec.vel = -9
 		rec.moving = true
-		Audio.squeak(Squishies.ById[id])
+		Audio.squeak(Squishies.ById[id], nil, rarity)
 		if slot:GetAttribute("Owner") == player.UserId then
 			doJob("squish")
 			refresh()

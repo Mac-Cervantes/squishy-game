@@ -108,6 +108,9 @@ function Panels.showDex(playerGui, state, onPick)
 		obj.model.Parent = view
 		table.insert(built, obj)
 		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
+		if (sq.min or 1) > 1 then
+			Ui.new("TextLabel", { Name = "ChaseMark", Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.02, 0.02), Text = "✨" }, cell)
+		end
 		-- tap one you own to make it your buddy; your buddy has a gold frame and a heart
 		if best > 0 then
 			if state.buddy == sq.id then
@@ -155,9 +158,13 @@ function Panels.showOdds(playerGui, state)
 		Ui.corner(l, 0.3)
 		Ui.stroke(l, Ui.Ink, 2)
 		Ui.pad(l, 0.12)
-		row(string.format("Each of the %d squishies below: %.4f%%", #names, o.each), nil, 0.8)
+		if #o.missing > 0 then
+			row(string.format("Each of %d squishies: %.4f%%  (no %s)", o.count, o.each, table.concat(o.missing, ", ")), nil, 0.8)
+		else
+			row(string.format("Each of the %d squishies below: %.4f%%", o.count, o.each), nil, 0.8)
+		end
 	end
-	row("The squishies: " .. table.concat(names, ", ") .. ". Every one comes in all 5 rarities.", nil, 3.4)
+	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	local pityName = Config.Rarities[Config.PityRarity].name
 	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
 	if state and state.pityLeft then

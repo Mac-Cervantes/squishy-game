@@ -336,7 +336,7 @@ function Opening.play(playerGui, info, opts)
 	local pressConn = viewport.InputBegan:Connect(function(input)
 		if phase == "reveal" and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
 			pressed = true
-			Audio.squeak(sq, 0.85)
+			Audio.squeak(sq, 0.85, info.rarity)
 			Ui.burst(viewport, info.rarity)
 			if info.rarity == 5 then
 				Audio.play("zap")

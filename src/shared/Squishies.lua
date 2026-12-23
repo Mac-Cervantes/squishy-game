@@ -1,4 +1,6 @@
 -- The squishy catalogue. Each one has its own model in SquishyParts (made from the approved pictures).
+-- min = the lowest rarity it comes in. Chase squishies (Mac, 2026-12-23: "Some in the set shouldn't be common at
+-- all like the dragon. Make it a chase squishy") have min above 1; which ones and how high are first picks.
 -- squeak = which squeak sound it uses and at what pitch, so each one sounds a little different.
 local Config = require(script.Parent.Config)
 
@@ -8,7 +10,7 @@ Squishies.List = {
 	{ id = "Carrot", set = "Veggie Patch", squeak = 1, pitch = 1.15 },
 	{ id = "Strawberry", set = "Fruit Bowl", squeak = 2, pitch = 1.25 },
 	{ id = "Bunny", set = "Animal Pals", squeak = 3, pitch = 1.3 },
-	{ id = "Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.85 },
+	{ id = "Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.85, min = 3 },
 	{ id = "Octopus", set = "Sea Creatures", squeak = 5, pitch = 1.0 },
 	{ id = "Whale", set = "Sea Creatures", squeak = 4, pitch = 0.7 },
 	{ id = "Oak Tree", set = "Nature Nook", squeak = 1, pitch = 0.8 },
@@ -16,11 +18,11 @@ Squishies.List = {
 	{ id = "Cactus", set = "Nature Nook", squeak = 3, pitch = 1.1 },
 	{ id = "Leafy Pot", set = "Nature Nook", squeak = 5, pitch = 1.2 },
 	{ id = "Sunflower", set = "Nature Nook", squeak = 1, pitch = 1.35 },
-	{ id = "Mushroom", set = "Nature Nook", squeak = 2, pitch = 1.05 },
+	{ id = "Mushroom", set = "Nature Nook", squeak = 2, pitch = 1.05, min = 2 },
 	{ id = "Donut", set = "Dessert Cart", squeak = 3, pitch = 0.95 },
 	{ id = "Cupcake", set = "Dessert Cart", squeak = 4, pitch = 1.2 },
 	{ id = "Ice Cream", set = "Dessert Cart", squeak = 5, pitch = 1.3 },
-	{ id = "Macaron", set = "Dessert Cart", squeak = 1, pitch = 1.0 },
+	{ id = "Macaron", set = "Dessert Cart", squeak = 1, pitch = 1.0, min = 2 },
 	{ id = "Pudding", set = "Dessert Cart", squeak = 2, pitch = 0.75 },
 	{ id = "Lollipop", set = "Dessert Cart", squeak = 3, pitch = 1.4 },
 }
@@ -31,7 +33,21 @@ for i, s in Squishies.List do
 	Squishies.ById[s.id] = s
 end
 
-Squishies.Total = #Squishies.List * #Config.Rarities
+-- The squishies that can come out at a rarity.
+function Squishies.pool(rarity)
+	local out = {}
+	for _, s in Squishies.List do
+		if (s.min or 1) <= rarity then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+
+Squishies.Total = 0
+for r = 1, #Config.Rarities do
+	Squishies.Total += #Squishies.pool(r)
+end
 
 -- How many different squishies (shape + rarity) an inventory holds.
 function Squishies.dexCount(inv)
@@ -40,7 +56,7 @@ function Squishies.dexCount(inv)
 		local row = inv[s.id]
 		if row then
 			for r = 1, #Config.Rarities do
-				if (row[r] or 0) > 0 then
+				if (row[r] or 0) > 0 and r >= (s.min or 1) then
 					n += 1
 				end
 			end
@@ -53,7 +69,14 @@ end
 function Squishies.basicOdds()
 	local rows = {}
 	for r, rar in Config.Rarities do
-		table.insert(rows, { rarity = r, name = rar.name, chance = rar.chance, each = rar.chance / #Squishies.List })
+		local pool = Squishies.pool(r)
+		local missing = {}
+		for _, s in Squishies.List do
+			if (s.min or 1) > r then
+				table.insert(missing, s.id)
+			end
+		end
+		table.insert(rows, { rarity = r, name = rar.name, chance = rar.chance, each = rar.chance / #pool, count = #pool, missing = missing })
 	end
 	return rows
 end

@@ -28,7 +28,8 @@ Config.SetColours = {
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule
 Config.FreeCapsules = 3 -- free openings for a new player
-Config.StarterChoices = { "Bunny", "Dragon", "Whale" } -- the first capsule is always a Rare one of these
+Config.StarterChoices = { "Bunny", "Octopus", "Whale" } -- (the Dragon is a chase squishy now, so it is not handed out)
+-- -- the first capsule is always a Rare one of these
 Config.StarterRarity = 3
 Config.PityEvery = 300 -- after 299 capsules with no Rare or better, the 300th is a plain Rare (Mac asked for "like 1:300"; 30 before; 10, with a shot at Epic and Legendary, was "too generous")
 Config.PityRarity = 3
