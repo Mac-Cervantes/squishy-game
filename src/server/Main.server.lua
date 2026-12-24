@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
+local AnalyticsService = game:GetService("AnalyticsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -46,6 +47,25 @@ remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
 local lastOpen = {} -- [player] = time of the last capsule
+-- The first visit as steps on Roblox's onboarding funnel chart (Creator Dashboard > Analytics > Funnels), so
+-- Mac can see where new players leave. Each step is sent once per player, in order, and changes nothing in play.
+local FUNNEL = { "Joined", "Capsule 1", "Capsule 2", "Capsule 3", "Shelf stocked", "Capsule 4", "Capsule 6", "Capsule 10" }
+local CAPSULE_STEP = { [1] = 2, [2] = 3, [3] = 4, [4] = 6, [6] = 7, [10] = 8 }
+local function funnel(player, data, step)
+	if not step or (data.funnel or 0) >= step then
+		return
+	end
+	data.funnel = step
+	task.spawn(function()
+		local ok, err = pcall(function()
+			AnalyticsService:LogOnboardingFunnelStepEvent(player, step, FUNNEL[step])
+		end)
+		if not ok then
+			warn("funnel step not sent:", err)
+		end
+	end)
+end
+
 local lastPull = {} -- [player] = { id, rarity, time } of the capsule they just opened
 local passes = {} -- [player] = { [decor id] = true } for the game passes they own
 local rng = Random.new()
@@ -312,6 +332,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		data.look[id] = look
 	end
 	data.unstocked += 1
+	funnel(player, data, CAPSULE_STEP[data.opened])
 	if data.tut == 0 and data.free == 0 then
 		data.tut = 1
 	end
@@ -448,6 +469,7 @@ local function stock(player)
 	local first = data.tut < 2 and #data.shelf > 0
 	if first then
 		data.tut = 2
+		funnel(player, data, 5)
 	end
 	showShelf(tent, player, data)
 	showDecor(player) -- the trophy case and upstairs spots show the same ranking
@@ -751,6 +773,7 @@ local function onJoin(player)
 	showDecor(player)
 	showBuddy(player)
 	push(player, true)
+	funnel(player, data, 1)
 	task.spawn(checkPasses, player)
 end
 

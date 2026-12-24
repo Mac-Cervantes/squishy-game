@@ -527,6 +527,11 @@ function methods:GetService(name)
 	return s
 end
 function methods:GetPolicyInfoForPlayerAsync(p) return { ArePaidRandomItemsRestricted = POLICY_RESTRICTED == true } end
+FUNNEL_LOG = {}
+function methods:LogOnboardingFunnelStepEvent(p, step, name)
+	assert(self.ClassName == "AnalyticsService" and p.ClassName == "Player" and type(step) == "number" and type(name) == "string", "LogOnboardingFunnelStepEvent(player, number, string)")
+	table.insert(FUNNEL_LOG, tostring(p._props.UserId) .. ":" .. tostring(step) .. ":" .. name)
+end
 function methods:PromptProductPurchase(p, id) PROMPTED = id end
 function methods:GetProductInfo(id, kind) return { PriceInRobux = 25 } end
 function methods:GetPlayerByUserId(id)

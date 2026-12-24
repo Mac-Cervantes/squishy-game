@@ -28,6 +28,7 @@ local function fresh()
 		colour = 0, -- the tent colour picked at the sign by the door (0 = the colour the tent came in)
 		colours = {}, -- colours[id][look] = how many of that colour you have pulled (looks: SquishyLooks)
 		look = {}, -- look[id] = the colour of that squishy you show on shelves, as a buddy and in the Dex
+		funnel = 0, -- the last first-visit step sent to Roblox's onboarding funnel chart (Main: FUNNEL)
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end
@@ -60,6 +61,8 @@ function Data.load(player)
 	end
 	if type(data) ~= "table" then
 		data = fresh()
+	elseif data.funnel == nil and (data.opened or 0) > 0 then
+		data.funnel = 99 -- played before the funnel was counted: never count them half way through
 	end
 	for k, v in fresh() do
 		if data[k] == nil then

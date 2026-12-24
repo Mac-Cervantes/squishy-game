@@ -200,6 +200,14 @@ check(filled >= 1 and filled <= 3, "the shelf shows the squishies (" .. filled .
 pump(2.5)
 local panels = gui:FindFirstChild("Panels")
 check(panels ~= nil and panels.Enabled == true, "the Dex opens by itself after the first stocking")
+do
+	local mine = {}
+	for _, line in FUNNEL_LOG do
+		if string.sub(line, 1, 4) == "101:" then table.insert(mine, line) end
+	end
+	local got = table.concat(mine, " ")
+	check(got == "101:1:Joined 101:2:Capsule 1 101:3:Capsule 2 101:4:Capsule 3 101:5:Shelf stocked", "the first five funnel steps were sent once each, in order (" .. got .. ")")
+end
 local views = 0
 for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
 check(views == 31, "the Dex shows all 31 squishies (" .. views .. ")")
