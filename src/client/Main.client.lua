@@ -61,6 +61,11 @@ Ui.corner(coinDot, 0.5)
 Ui.stroke(coinDot, Color3.fromRGB(200, 130, 20), 2)
 local coinText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.68, 0.7), Position = UDim2.fromScale(0.27, 0.15), Text = "0", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }, coinPill)
 
+-- the Coin rate, small, under the counter (Mac, 2026-12-24: "a coin per seconds icon... underneath it's +2 per second").
+-- It shows the shelf's real payout, which lands every few seconds, so the number matches what pops up.
+local coinRate = Ui.new("TextLabel", { Name = "CoinRate", Size = UDim2.fromScale(0.2, 0.036), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.133), Text = "", TextColor3 = Ui.Gold, Visible = false }, hud)
+Ui.textStroke(coinRate, Ui.Ink, 2)
+
 local dexButton = Ui.button("Dex", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.13, 0.1), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.012, 0.42), Visible = false })
 
 local doJob, refresh -- filled in further down
@@ -144,7 +149,7 @@ Ui.corner(coinFill, 0.5)
 -- The four first-visit jobs as pictures: no reading needed. A tick covers each one when done,
 -- and the present at the end is the prize.
 local JOB_ICON = { squish = "👆", buddy = "🐾", emoji = "😀", peek = "⛺" }
-local jobRow = Ui.new("Frame", { Name = "Jobs", Size = UDim2.fromScale(0.3, 0.085), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.145), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.25, Visible = false }, hud)
+local jobRow = Ui.new("Frame", { Name = "Jobs", Size = UDim2.fromScale(0.3, 0.085), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.175), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.25, Visible = false }, hud)
 Ui.corner(jobRow, 0.4)
 local jobTile = {}
 for i, name in Decor.Jobs do
@@ -244,6 +249,8 @@ local robuxPrice = { gold = Config.GoldPrice, basic = Config.BasicRobux }
 local nearGold = false -- standing at the Gold (Robux) machine, where its button replaces the Coin one
 function refresh()
 	coinText.Text = commas(state.coins)
+	coinRate.Visible = (state.earn or 0) > 0
+	coinRate.Text = "+" .. commas(state.earn or 0) .. " every " .. tostring(Config.PayoutSeconds) .. " sec"
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
 	dexButton.Visible = state.tut >= 2 and not opening
 	emojiButton.Visible = state.opened >= 1 and not opening
@@ -960,7 +967,7 @@ end)
 -- board (Mac: "Show a list of what people are getting on the top right like a chat board"). No words: the
 -- player's face, the squishy, and its stars on the rarity's colour. A line fades after a few seconds.
 local FEED_ROWS, FEED_SECONDS = 4, 8
-local feed = Ui.new("Frame", { Name = "Feed", Size = UDim2.fromScale(0.2, 0.36), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.245), BackgroundTransparency = 1 }, hud)
+local feed = Ui.new("Frame", { Name = "Feed", Size = UDim2.fromScale(0.2, 0.36), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.27), BackgroundTransparency = 1 }, hud)
 local feedLines = {} -- newest first: { frame, obj }
 local function feedLayout()
 	for i, line in feedLines do

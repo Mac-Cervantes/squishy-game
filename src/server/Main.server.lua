@@ -93,6 +93,13 @@ local function state(player, full)
 		tent = tent and tent.index or 0,
 		shelfCount = #data.shelf,
 	}
+	-- what the shelf pays each payout, for the small rate line under the Coin counter
+	s.earn = 0
+	if tent then
+		for _, item in data.shelf do
+			s.earn += Config.Rarities[item[2]].earn
+		end
+	end
 	if full then
 		s.inv = data.inv
 	end
