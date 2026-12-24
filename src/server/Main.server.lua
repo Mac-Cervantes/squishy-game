@@ -205,6 +205,25 @@ local function push(player, full)
 	end
 end
 
+-- Capsule Drop's grand prize slot (Mac: "Grand prize can be a capsule"): one free capsule, the same kind
+-- the machine gives a new player. The ride costs nothing, so this is not a paid random item. Capped per
+-- player so riding does not replace buying capsules with Coins.
+Rides.onGrand = function(player)
+	local data = Data.get(player)
+	if not data then
+		return false
+	end
+	local now = os.time()
+	if now - (data.grandAt or 0) < Config.RideGrandMinutes * 60 then
+		return false
+	end
+	data.grandAt = now
+	data.free += 1
+	push(player)
+	Toast:FireClient(player, "Grand prize! You won a free capsule!")
+	return true
+end
+
 ---------------------------------------------------------------- capsules
 
 local function pickRarity(minRarity)

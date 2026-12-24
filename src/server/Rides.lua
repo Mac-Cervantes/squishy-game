@@ -1,12 +1,12 @@
 -- Two free pachinko rides where the player, sealed in a clear capsule, is the ball (Mac's idea).
 --   Capsule Drop: a tall peg board on the west side. A spring shoots you up the side lane and over the
 --     top; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
---     The middle slot is the grand prize (a celebration only). The slot on each side of it is a cannon
+--     The middle slot is the grand prize: one free capsule, at most once every Config.RideGrandMinutes. The slot on each side of it is a cannon
 --     that fires you across the map to go splat on a target board, slide down, and land back at the
 --     capsule machine.
 --   Capsule Spin: a round board on the east side, laid out like an old pachinko machine: a rail launches
 --     you up the edge and over the top, with peg arcs, two spinner wheels and nine catcher cups.
--- Both are free: no Coins or Robux to ride, and nothing is won (Mac: "I want them to be free").
+-- Both are free: no Coins or Robux to ride (Mac: "I want them to be free"), so the prize capsule is never paid for.
 -- You get on at a gate in the plaza; nobody walks outside the fence.
 -- NOT YET SEEN IN ROBLOX. How capsules bounce, and every number marked "tune", are first guesses.
 local Players = game:GetService("Players")
@@ -753,6 +753,10 @@ local function ride(player, b)
 			return from:Lerp(at, t)
 		end)
 		if ok and i == b.GRAND then
+			-- (Mac: "Grand prize can be a capsule") Main decides whether this player is due one
+			if Rides.onGrand then
+				Rides.onGrand(player)
+			end
 			ok = celebrate(player, st, at)
 		elseif ok and b.CANNONS[i] then
 			ok = cannonShot(player, st, b.cannons[i])

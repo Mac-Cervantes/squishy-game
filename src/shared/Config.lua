@@ -72,4 +72,8 @@ Config.TentColours = {
 	Color3.fromRGB(60, 60, 90), Color3.fromRGB(150, 100, 70),
 }
 
+-- Capsule Drop's middle slot gives one free capsule, at most once per player in this many minutes
+-- (30 is the coordinator's number, told to Mac).
+Config.RideGrandMinutes = 30
+
 return Config

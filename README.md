@@ -33,7 +33,8 @@ Design plan: https://claude.ai/artifact/Q1vkFMXrFyuQcEtehMRvQW
 
 - **Two free capsule rides** (`src/server/Rides.lua`), where you are the ball. Get on at a gate in the
   plaza. **Capsule Drop** (west): a spring shoots you up the side of a tall peg board; you fall through
-  pegs and pinball bumpers, bumping other players, into seven slots. The middle slot is a celebration;
+  pegs and pinball bumpers, bumping other players, into seven slots. The middle slot wins one free
+  capsule (at most once every `Config.RideGrandMinutes`);
   the slot each side of it is a cannon that fires you across the map onto a splat board, and you land
   back at the capsule machine. **Capsule Spin** (east): a round board with a launch rail, spinner
   wheels and catcher cups. No Coins or Robux in or out. Not yet seen in Roblox: bounce, speeds and

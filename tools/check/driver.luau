@@ -882,9 +882,17 @@ do
 	-- the grand prize slot
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
+	local freeBefore = state().free
 	capsule().CFrame = CFrame.new(-111.5, 10, 0)
 	pump(3.5)
 	check(capsule() == nil and near(Vector3.new(-35, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
+	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(3)
+	capsule().CFrame = CFrame.new(-111.5, 10, 0)
+	pump(3.5)
+	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
+	Data.get(me).free = freeBefore
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(50)
