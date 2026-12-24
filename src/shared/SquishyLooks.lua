@@ -172,4 +172,97 @@ return {
 			{ [3] = 0x8fe38f, [4] = 0x8fe38f, [5] = 0x8fe38f, [6] = 0x8fe38f, [7] = 0x8fe38f }, -- Rainbow
 		},
 	},
+	["Snowman"] = {
+		names = { "Classic", "Blue Scarf", "Green Scarf", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0xf7fbff, 0xf7fbff, 0xf7fbff, 0xffc62e, 0x7fc4ff },
+		parts = {
+			{  }, -- Classic
+			{ [3] = 0x4f9ef0, [4] = 0x4f9ef0, [8] = 0x4f9ef0 }, -- Blue Scarf
+			{ [3] = 0x3fb87a, [4] = 0x3fb87a, [8] = 0x3fb87a }, -- Green Scarf
+			{ [1] = 0xffc62e, [2] = 0xffc62e, [3] = 0xf2a81d, [4] = 0xf2a81d, [5] = 0xffe07a, [8] = 0xf2a81d, [17] = 0xffe07a, [18] = 0xffe07a, [21] = 0xffe07a, [22] = 0xffe07a }, -- Gold
+			{ [1] = 0x7fc4ff, [2] = 0xff9fc0, [3] = 0xffdb5c, [4] = 0xffdb5c, [6] = 0xc58cff, [7] = 0xc58cff, [8] = 0x8fe38f }, -- Rainbow
+		},
+	},
+	["Gingerbread"] = {
+		names = { "Classic", "Cocoa", "Pink", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0xcf8f4f, 0x8f5a38, 0xffa9c4, 0xffc62e, 0x8fe38f },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0x8f5a38, [2] = 0x8f5a38, [3] = 0x8f5a38, [5] = 0x8f5a38, [7] = 0x8f5a38, [9] = 0x8f5a38 }, -- Cocoa
+			{ [1] = 0xffa9c4, [2] = 0xffa9c4, [3] = 0xffa9c4, [5] = 0xffa9c4, [7] = 0xffa9c4, [9] = 0xffa9c4, [11] = 0x7fc4ff, [13] = 0x7fc4ff, [14] = 0x7fc4ff, [15] = 0x4f9ef0 }, -- Pink
+			{ [1] = 0xffc62e, [2] = 0xffc62e, [3] = 0xffc62e, [5] = 0xffc62e, [7] = 0xffc62e, [9] = 0xffc62e }, -- Gold
+			{ [1] = 0xffdb5c, [2] = 0x8fe38f, [3] = 0xff7f9c, [5] = 0xc58cff, [7] = 0x6fc9ff, [9] = 0xffa45c, [13] = 0x8f9bff, [14] = 0x8f9bff, [15] = 0x6f7bef }, -- Rainbow
+		},
+	},
+	["Reindeer"] = {
+		names = { "Classic", "Snowy", "Cocoa", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0xc48a5a, 0xf4f6fb, 0x8a5a3c, 0xffc62e, 0x8fe38f },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0xf4f6fb, [2] = 0xffffff, [3] = 0xf4f6fb, [4] = 0xffffff, [6] = 0xf4f6fb, [14] = 0xf4f6fb, [15] = 0x9aa3b5, [16] = 0xf4f6fb, [17] = 0xf4f6fb, [25] = 0xf4f6fb, [26] = 0x9aa3b5, [27] = 0xf4f6fb, [30] = 0xf4f6fb }, -- Snowy
+			{ [1] = 0x8a5a3c, [3] = 0x8a5a3c, [6] = 0x8a5a3c, [14] = 0x8a5a3c, [16] = 0x8a5a3c, [17] = 0x8a5a3c, [25] = 0x8a5a3c, [27] = 0x8a5a3c, [28] = 0xff4f6d, [30] = 0x8a5a3c }, -- Cocoa
+			{ [1] = 0xffc62e, [2] = 0xffe07a, [3] = 0xffc62e, [4] = 0xffe07a, [6] = 0xffc62e, [8] = 0xffe07a, [9] = 0xffe07a, [10] = 0xffe07a, [11] = 0xffe07a, [12] = 0xffe07a, [13] = 0xffe07a, [14] = 0xffc62e, [15] = 0xf2a81d, [16] = 0xffc62e, [17] = 0xffc62e, [19] = 0xffe07a, [20] = 0xffe07a, [21] = 0xffe07a, [22] = 0xffe07a, [23] = 0xffe07a, [24] = 0xffe07a, [25] = 0xffc62e, [26] = 0xf2a81d, [27] = 0xffc62e, [30] = 0xffc62e }, -- Gold
+			{ [1] = 0x8fe38f, [3] = 0xffdb5c, [6] = 0xffa45c, [8] = 0xff8fd0, [9] = 0xff8fd0, [10] = 0xff8fd0, [11] = 0xff8fd0, [12] = 0xff8fd0, [13] = 0xff8fd0, [14] = 0x6fc9ff, [15] = 0x4f9ef0, [16] = 0xc58cff, [17] = 0xffa45c, [19] = 0x8f9bff, [20] = 0x8f9bff, [21] = 0x8f9bff, [22] = 0x8f9bff, [23] = 0x8f9bff, [24] = 0x8f9bff, [25] = 0x6fc9ff, [26] = 0x4f9ef0, [27] = 0xc58cff, [30] = 0xff7f9c }, -- Rainbow
+		},
+	},
+	["Gift Box"] = {
+		names = { "Classic", "Green", "Blue", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0xff5d6c, 0x3fb87a, 0x6fb8ff, 0xffc62e, 0xc58cff },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0x3fb87a, [2] = 0x57cc8c, [3] = 0xff5d6c, [4] = 0xff5d6c, [5] = 0xff5d6c, [6] = 0xff7c88, [7] = 0xff7c88, [8] = 0xff5d6c, [9] = 0xff5d6c, [10] = 0xff5d6c }, -- Green
+			{ [1] = 0x6fb8ff, [2] = 0x8fcaff, [3] = 0xf4fbff, [4] = 0xf4fbff, [5] = 0xf4fbff, [6] = 0xffffff, [7] = 0xffffff, [8] = 0xf4fbff, [9] = 0xf4fbff, [10] = 0xf4fbff }, -- Blue
+			{ [1] = 0xffc62e, [2] = 0xffe07a, [3] = 0xfffaf0, [4] = 0xfffaf0, [5] = 0xfffaf0, [6] = 0xfffaf0, [7] = 0xfffaf0, [8] = 0xfffaf0, [9] = 0xfffaf0, [10] = 0xfffaf0 }, -- Gold
+			{ [1] = 0xc58cff, [2] = 0x6fc9ff, [6] = 0xff7f9c, [7] = 0xff7f9c, [11] = 0xff7f9c, [12] = 0x6fc9ff, [13] = 0x8fe38f, [14] = 0xff8fd0, [15] = 0x8f9bff }, -- Rainbow
+		},
+	},
+	["Cocoa Mug"] = {
+		names = { "Classic", "Red", "Blue", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0x3fb87a, 0xff5d6c, 0x6fb8ff, 0xffc62e, 0x8fe38f },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0xff5d6c, [4] = 0xff5d6c, [5] = 0xff5d6c, [6] = 0xff5d6c, [7] = 0xff5d6c, [8] = 0xff5d6c, [9] = 0xff5d6c, [10] = 0xff5d6c, [11] = 0xff5d6c, [12] = 0xff5d6c, [13] = 0xff5d6c, [14] = 0xff5d6c, [15] = 0xff5d6c, [16] = 0xff5d6c, [17] = 0xff5d6c, [18] = 0xff5d6c, [19] = 0xff5d6c, [20] = 0xff5d6c, [21] = 0xff5d6c, [22] = 0xff5d6c, [23] = 0xff5d6c, [24] = 0xff5d6c, [25] = 0xff5d6c, [26] = 0xff5d6c, [27] = 0xff5d6c, [28] = 0xff5d6c, [29] = 0xff5d6c, [30] = 0xff5d6c, [31] = 0xff5d6c, [32] = 0xff5d6c, [33] = 0xff5d6c, [34] = 0xff5d6c, [40] = 0x3fb87a, [42] = 0x3fb87a, [44] = 0x3fb87a }, -- Red
+			{ [1] = 0x6fb8ff, [4] = 0x6fb8ff, [5] = 0x6fb8ff, [6] = 0x6fb8ff, [7] = 0x6fb8ff, [8] = 0x6fb8ff, [9] = 0x6fb8ff, [10] = 0x6fb8ff, [11] = 0x6fb8ff, [12] = 0x6fb8ff, [13] = 0x6fb8ff, [14] = 0x6fb8ff, [15] = 0x6fb8ff, [16] = 0x6fb8ff, [17] = 0x6fb8ff, [18] = 0x6fb8ff, [19] = 0x6fb8ff, [20] = 0x6fb8ff, [21] = 0x6fb8ff, [22] = 0x6fb8ff, [23] = 0x6fb8ff, [24] = 0x6fb8ff, [25] = 0x6fb8ff, [26] = 0x6fb8ff, [27] = 0x6fb8ff, [28] = 0x6fb8ff, [29] = 0x6fb8ff, [30] = 0x6fb8ff, [31] = 0x6fb8ff, [32] = 0x6fb8ff, [33] = 0x6fb8ff, [34] = 0x6fb8ff }, -- Blue
+			{ [1] = 0xffc62e, [4] = 0xffc62e, [5] = 0xffc62e, [6] = 0xffc62e, [7] = 0xffc62e, [8] = 0xffc62e, [9] = 0xffc62e, [10] = 0xffc62e, [11] = 0xffc62e, [12] = 0xffc62e, [13] = 0xffc62e, [14] = 0xffc62e, [15] = 0xffc62e, [16] = 0xffc62e, [17] = 0xffc62e, [18] = 0xffc62e, [19] = 0xffc62e, [20] = 0xffc62e, [21] = 0xffc62e, [22] = 0xffc62e, [23] = 0xffc62e, [24] = 0xffc62e, [25] = 0xffc62e, [26] = 0xffc62e, [27] = 0xffc62e, [28] = 0xffc62e, [29] = 0xffc62e, [30] = 0xffc62e, [31] = 0xffc62e, [32] = 0xffc62e, [33] = 0xffc62e, [34] = 0xffc62e }, -- Gold
+			{ [1] = 0x8f9bff, [2] = 0xffdb5c, [4] = 0xff7f9c, [5] = 0xff7f9c, [6] = 0xff7f9c, [7] = 0xff7f9c, [8] = 0xff7f9c, [9] = 0xff7f9c, [10] = 0xff7f9c, [11] = 0xff7f9c, [12] = 0xffa45c, [13] = 0xffa45c, [14] = 0xffa45c, [15] = 0xffa45c, [16] = 0xffdb5c, [17] = 0xffdb5c, [18] = 0xffdb5c, [19] = 0xffdb5c, [20] = 0x8fe38f, [21] = 0x8fe38f, [22] = 0x8fe38f, [23] = 0x6fc9ff, [24] = 0x6fc9ff, [25] = 0x6fc9ff, [26] = 0x6fc9ff, [27] = 0x8f9bff, [28] = 0x8f9bff, [29] = 0x8f9bff, [30] = 0x8f9bff, [31] = 0x8f9bff, [32] = 0x8f9bff, [33] = 0x8f9bff, [34] = 0x8f9bff, [38] = 0x8fe38f, [39] = 0xff8fd0, [45] = 0xff7f9c, [46] = 0xffa45c, [47] = 0xffdb5c, [48] = 0x8fe38f, [49] = 0x6fc9ff }, -- Rainbow
+		},
+	},
+	["Candy Cane"] = {
+		names = { "Classic", "Mint", "Blue", "Gold", "Rainbow" }, gold = 4, rainbow = 5,
+		swatch = { 0xfffafc, 0xfffafc, 0xfffafc, 0xffc62e, 0xfffafc },
+		parts = {
+			{  }, -- Classic
+			{ [2] = 0x58d3c4, [4] = 0x58d3c4, [6] = 0x58d3c4, [12] = 0x58d3c4, [13] = 0x58d3c4, [14] = 0x58d3c4, [15] = 0x58d3c4, [16] = 0x58d3c4, [22] = 0x58d3c4, [23] = 0x58d3c4, [24] = 0x58d3c4, [25] = 0x58d3c4, [26] = 0x58d3c4, [32] = 0x58d3c4, [33] = 0x58d3c4, [34] = 0x58d3c4, [35] = 0x58d3c4, [36] = 0x58d3c4 }, -- Mint
+			{ [2] = 0x6fb8ff, [4] = 0x6fb8ff, [6] = 0x6fb8ff, [12] = 0x6fb8ff, [13] = 0x6fb8ff, [14] = 0x6fb8ff, [15] = 0x6fb8ff, [16] = 0x6fb8ff, [22] = 0x6fb8ff, [23] = 0x6fb8ff, [24] = 0x6fb8ff, [25] = 0x6fb8ff, [26] = 0x6fb8ff, [32] = 0x6fb8ff, [33] = 0x6fb8ff, [34] = 0x6fb8ff, [35] = 0x6fb8ff, [36] = 0x6fb8ff }, -- Blue
+			{ [1] = 0xffe07a, [2] = 0xffc62e, [3] = 0xffe07a, [4] = 0xffc62e, [5] = 0xffe07a, [6] = 0xffc62e, [7] = 0xffe07a, [8] = 0xffe07a, [9] = 0xffe07a, [10] = 0xffe07a, [11] = 0xffe07a, [12] = 0xffc62e, [13] = 0xffc62e, [14] = 0xffc62e, [15] = 0xffc62e, [16] = 0xffc62e, [17] = 0xffe07a, [18] = 0xffe07a, [19] = 0xffe07a, [20] = 0xffe07a, [21] = 0xffe07a, [22] = 0xffc62e, [23] = 0xffc62e, [24] = 0xffc62e, [25] = 0xffc62e, [26] = 0xffc62e, [27] = 0xffe07a, [28] = 0xffe07a, [29] = 0xffe07a, [30] = 0xffe07a, [31] = 0xffe07a, [32] = 0xffc62e, [33] = 0xffc62e, [34] = 0xffc62e, [35] = 0xffc62e, [36] = 0xffc62e, [37] = 0xffe07a, [38] = 0xffe07a }, -- Gold
+			{ [2] = 0xff7f9c, [4] = 0xffa45c, [6] = 0xffdb5c, [12] = 0x8fe38f, [13] = 0x8fe38f, [14] = 0x8fe38f, [15] = 0x8fe38f, [16] = 0x8fe38f, [22] = 0x6fc9ff, [23] = 0x6fc9ff, [24] = 0x6fc9ff, [25] = 0x6fc9ff, [26] = 0x6fc9ff, [32] = 0x8f9bff, [33] = 0x8f9bff, [34] = 0x8f9bff, [35] = 0x8f9bff, [36] = 0x8f9bff }, -- Rainbow
+		},
+	},
+	["Santa"] = {
+		names = { "Classic", "Gold", "Rainbow" }, gold = 2, rainbow = 3,
+		swatch = { 0xff4f6d, 0xffc62e, 0xffa45c },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0xffc62e, [2] = 0xf2a81d, [4] = 0xffe07a, [15] = 0xffc62e, [16] = 0xffc62e, [18] = 0xffc62e, [20] = 0xf2a81d, [21] = 0xffc62e, [23] = 0xf2a81d }, -- Gold
+			{ [1] = 0xffa45c, [2] = 0xffa45c, [4] = 0xffdb5c, [15] = 0x8fe38f, [16] = 0x6fc9ff, [18] = 0x6fc9ff, [20] = 0xffdb5c, [21] = 0xffa45c, [23] = 0xffa45c }, -- Rainbow
+		},
+	},
+	["Elf"] = {
+		names = { "Classic", "Gold", "Rainbow" }, gold = 2, rainbow = 3,
+		swatch = { 0xffd9b8, 0xffc62e, 0xffa45c },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0xf2a81d, [2] = 0xf2a81d, [5] = 0xffc62e, [6] = 0xffc62e, [8] = 0xf2a81d, [9] = 0xffc62e, [10] = 0xf2a81d, [11] = 0xf2a81d, [13] = 0xffc62e, [15] = 0xf2a81d, [16] = 0xffc62e, [17] = 0xf2a81d, [18] = 0xf2a81d, [20] = 0xf2a81d, [21] = 0xf2a81d, [22] = 0xf2a81d, [23] = 0xf2a81d, [24] = 0xf2a81d }, -- Gold
+			{ [1] = 0xff7f9c, [2] = 0xffa45c, [5] = 0xffdb5c, [6] = 0xc58cff, [8] = 0x6fc9ff, [9] = 0x8fe38f, [10] = 0xffdb5c, [11] = 0xffdb5c, [13] = 0xffdb5c, [15] = 0xffa45c, [16] = 0xff7f9c, [17] = 0xffa45c, [18] = 0xffa45c, [20] = 0x8fe38f, [21] = 0x8fe38f, [22] = 0x8fe38f, [23] = 0x6fc9ff, [24] = 0x6fc9ff }, -- Rainbow
+		},
+	},
+	["Sleigh"] = {
+		names = { "Classic", "Gold", "Rainbow" }, gold = 2, rainbow = 3,
+		swatch = { 0xff4f6d, 0xffc62e, 0xffa45c },
+		parts = {
+			{  }, -- Classic
+			{ [1] = 0xffc62e, [2] = 0xffc62e, [3] = 0xffc62e, [4] = 0xffc62e, [6] = 0xffc62e, [86] = 0xffe07a, [87] = 0xffe07a }, -- Gold
+			{ [1] = 0xffa45c, [2] = 0xffa45c, [3] = 0xc58cff, [4] = 0xc58cff, [6] = 0xffa45c, [86] = 0xffdb5c, [87] = 0x8fe38f }, -- Rainbow
+		},
+	},
 }

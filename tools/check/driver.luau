@@ -202,7 +202,7 @@ local panels = gui:FindFirstChild("Panels")
 check(panels ~= nil and panels.Enabled == true, "the Dex opens by itself after the first stocking")
 local views = 0
 for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
-check(views == 22, "the Dex shows all 22 squishies (" .. views .. ")")
+check(views == 31, "the Dex shows all 31 squishies (" .. views .. ")")
 GUISHOT("5-dex", gui)
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
@@ -364,7 +364,7 @@ do
 	local S = modules[Shared:FindFirstChild("Squishies")].value
 	local sum = 0
 	for _, o in S.basicOdds() do sum += o.each * o.count end
-	check(#S.pool(1) == 15 and #S.pool(2) == 17 and #S.pool(4) == 17 and #S.pool(5) == 22 and S.Total == 88 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 31 and S.Total == 130 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
 end
 print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
 check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 20, "every capsule rolls a colour; Gold is about 1 in 100 and Rainbow rarer")

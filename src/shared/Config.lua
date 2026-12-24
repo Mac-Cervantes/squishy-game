@@ -26,6 +26,7 @@ Config.SetColours = {
 	["Sea Creatures"] = Color3.fromRGB(80, 170, 255), -- blue
 	["Nature Nook"] = Color3.fromRGB(100, 205, 115), -- green
 	["Dessert Cart"] = Color3.fromRGB(255, 120, 175), -- pink
+	["Christmas"] = Color3.fromRGB(235, 245, 255), -- snow white (my pick)
 }
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule

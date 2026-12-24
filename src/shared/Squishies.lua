@@ -34,6 +34,17 @@ Squishies.List = {
 	{ id = "Macaron", set = "Dessert Cart", squeak = 1, pitch = 1.0, min = 2 },
 	{ id = "Pudding", set = "Dessert Cart", squeak = 2, pitch = 0.75 },
 	{ id = "Lollipop", set = "Dessert Cart", squeak = 3, pitch = 1.4 },
+	-- The Christmas set, approved by Mac from pictures on 2026-12-24 ("Great throw them in"). Santa is its chase
+	-- squishy (Rare or better) and the Sleigh starts at Uncommon; those two limits are my picks.
+	{ id = "Snowman", set = "Christmas", squeak = 1, pitch = 1.1 },
+	{ id = "Gingerbread", set = "Christmas", squeak = 2, pitch = 1.25 },
+	{ id = "Reindeer", set = "Christmas", squeak = 4, pitch = 1.0 },
+	{ id = "Gift Box", set = "Christmas", squeak = 3, pitch = 0.85 },
+	{ id = "Cocoa Mug", set = "Christmas", squeak = 5, pitch = 0.9 },
+	{ id = "Candy Cane", set = "Christmas", squeak = 3, pitch = 1.3 },
+	{ id = "Santa", set = "Christmas", squeak = 4, pitch = 0.8, min = 3 },
+	{ id = "Elf", set = "Christmas", squeak = 2, pitch = 1.4 },
+	{ id = "Sleigh", set = "Christmas", squeak = 1, pitch = 0.7, min = 2 },
 }
 
 Squishies.ById = {}
