@@ -573,7 +573,7 @@ function showShop(upgrades)
 	end, upgrades and {
 		upgrades = true,
 		onColour = function(index)
-			Audio.play("pop")
+			Audio.play("spray")
 			state.colour = index
 			SetTentColour:FireServer(index)
 			showShop(true) -- move the tick
