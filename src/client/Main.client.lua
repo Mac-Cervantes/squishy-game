@@ -672,7 +672,7 @@ end
 
 ---------------------------------------------------------------- squishies on shelves
 
-local SHELF_SCALE = 0.62
+local SHELF_SCALE = 0.72 -- was 0.62 (Mac: "Maybe make the squishies a little bigger too")
 local shelf = {} -- [slot part] = { obj, squash, vel }
 
 local function fillSlot(slot)
@@ -697,9 +697,13 @@ local function fillSlot(slot)
 	tag.Name = "StarTag"
 	-- A label at its feet, on the front edge of the glass, like a price tag. (They used to float far above, tiny,
 	-- behind the board and the neon sign: Mac "I can't see the star rating".)
-	tag.Size = UDim2.fromScale(3, 0.72)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.root.Size.Y / 2 - 0.05, 0)
-	tag.StudsOffset = Vector3.new(0, 0, 1.6) -- toward the camera, clear of the squishy
+	-- Small, and tucked under its feet (Mac said yes to that): at 3 studs wide and pulled toward the camera
+	-- they covered the squishies.
+	tag.Size = UDim2.fromScale(1.9, 0.44)
+	-- measured from its full standing height: when this runs it has just been placed squashed flat, and
+	-- going by that size put the label over its face
+	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.height * SHELF_SCALE * (obj.baseScale or 1) / 2 - 0.24, 0)
+	tag.StudsOffset = Vector3.new(0, 0, 0.3)
 	tag.MaxDistance = 30
 	tag.LightInfluence = 0
 	tag.Adornee = obj.root
