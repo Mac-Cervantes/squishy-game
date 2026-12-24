@@ -1,0 +1,831 @@
+-- Two free pachinko rides where the player, sealed in a clear capsule, is the ball (Mac's idea).
+--   Capsule Drop: a tall peg board on the west side. A spring shoots you up the side lane and over the
+--     top; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
+--     The middle slot is the grand prize (a celebration only). The slot on each side of it is a cannon
+--     that fires you across the map to go splat on a target board, slide down, and land back at the
+--     capsule machine.
+--   Capsule Spin: a round board on the east side, laid out like an old pachinko machine: a rail launches
+--     you up the edge and over the top, with peg arcs, two spinner wheels and nine catcher cups.
+-- Both are free: no Coins or Robux to ride, and nothing is won (Mac: "I want them to be free").
+-- You get on at a gate in the plaza; nobody walks outside the fence.
+-- NOT YET SEEN IN ROBLOX. How capsules bounce, and every number marked "tune", are first guesses.
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
+
+local Rides = {}
+
+local rgb = Color3.fromRGB
+local CREAM, RED, PURPLE, NIGHT, GOLD = rgb(255, 246, 232), rgb(200, 36, 63), rgb(90, 47, 176), rgb(43, 26, 94), rgb(255, 200, 70)
+local BULBS = { rgb(255, 216, 74), rgb(255, 111, 174), rgb(99, 224, 255), rgb(157, 255, 122) }
+local CANDY = { rgb(255, 127, 191), rgb(255, 224, 102), rgb(111, 227, 255), rgb(180, 140, 255) }
+local CAPS = { rgb(255, 93, 158), rgb(74, 184, 255), rgb(255, 201, 61), rgb(123, 227, 106), rgb(180, 140, 255), rgb(255, 122, 69) }
+
+local R = 4 -- capsule radius
+local D = 9 -- depth of the channel a capsule falls in, between the back wall and the unseen front glass
+local GRAVITY = 0.4 -- tune: the share of real gravity a falling capsule feels, so a drop lasts long enough to enjoy
+local LEAN = 45 -- tune: sideways push of the lean buttons, studs per second squared
+local KICK = 60 -- tune: speed a bumper throws a capsule away at
+local MAX_SECONDS = 45 -- a ride that has not ended by now is ended for you
+local SOUNDS = { -- from Roblox's free sound library, picked by name; not heard by Claude
+	pop = 9113263649, -- the game's own capsule pop
+	whoosh = 15675024286, -- the launch
+	bumper = 16480574637, -- Roblox_Pinball_Bumper_Full_01 (Roblox)
+	boom = 9114447104, -- the game's fireworks sound, as the cannon
+	splat = 12222152, -- splat.wav (Roblox)
+	oof = 79348298352567, -- Official OOF Sound Effect (Roblox)
+	slide = 9119198150, -- Slide Whistle 6 (ProSoundEffects)
+	fanfare = 1844584698, -- the game's fanfare, for the grand prize
+}
+
+local root, RideRemote
+local riders = {} -- [player] = { ball, lean }
+local QUIET = { CanCollide = false, CanQuery = false, CanTouch = false }
+
+local function part(props, extra)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	p.CastShadow = false
+	for k, v in props do
+		p[k] = v
+	end
+	for k, v in extra or {} do
+		p[k] = v
+	end
+	p.Parent = root
+	return p
+end
+local function block(size, cf, colour, extra)
+	return part({ Size = size, CFrame = cf, Color = colour }, extra)
+end
+local function ball(d, cf, colour, extra)
+	return part({ Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), CFrame = cf, Color = colour }, extra)
+end
+-- a cylinder d wide and len long whose axis is cf's Z (on a board: sticking out toward the viewer)
+local function rod(d, len, cf, colour, extra)
+	return part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, d, d), CFrame = cf * CFrame.Angles(0, math.pi / 2, 0), Color = colour }, extra)
+end
+-- a cylinder standing on its end
+local function column(d, h, cf, colour, extra)
+	return part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, d, d), CFrame = cf * CFrame.Angles(0, 0, math.pi / 2), Color = colour }, extra)
+end
+local function bulb(cf, i, d)
+	return ball(d or 1.5, cf, BULBS[(i - 1) % #BULBS + 1], { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Name = "Bulb" })
+end
+local function sign(target, text, colour)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- a board's front is its +Z side
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.LightInfluence = 0
+	gui.Parent = target
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = colour
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Parent = gui
+	return label
+end
+local function glow(parent, colour)
+	local l = Instance.new("PointLight")
+	l.Color = colour
+	l.Range = 40
+	l.Brightness = 0.4 -- kept weak: bright lights glared white on a phone
+	l.Shadows = false
+	l.Parent = parent
+end
+local function play(parent, name, volume, pitch)
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. tostring(SOUNDS[name])
+	s.Volume = volume or 0.6
+	s.PlaybackSpeed = pitch or 1
+	s.RollOffMinDistance = 50
+	s.RollOffMaxDistance = 320
+	s.Parent = parent
+	s:Play()
+	task.delay(6, function()
+		s:Destroy()
+	end)
+end
+local function confetti(at)
+	local p = block(Vector3.new(1, 1, 1), at, GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Lifetime = NumberRange.new(1.2, 2)
+	e.Speed = NumberRange.new(20, 34)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new(1.1)
+	e.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, BULBS[1]), ColorSequenceKeypoint.new(0.5, BULBS[2]), ColorSequenceKeypoint.new(1, BULBS[3]) })
+	e.LightEmission = 0.6
+	e.Acceleration = Vector3.new(0, -30, 0)
+	e.Parent = p
+	e:Emit(60)
+	task.delay(3, function()
+		p:Destroy()
+	end)
+end
+
+---------------------------------------------------------------- shared by both boards
+
+-- the candy-striped frame bar: a red block with cream bands along it
+local function striped(size, cf, along, bands)
+	block(size, cf, RED)
+	local len = along == "X" and size.X or size.Y
+	for k = 1, bands do
+		local at = -len / 2 + (k - 0.5) * len / bands
+		if k % 2 == 0 then
+			local s = along == "X" and Vector3.new(len / bands, size.Y + 0.2, size.Z + 0.2) or Vector3.new(size.X + 0.2, len / bands, size.Z + 0.2)
+			block(s, cf * (along == "X" and CFrame.new(at, 0, 0) or CFrame.new(0, at, 0)), CREAM, QUIET)
+		end
+	end
+end
+
+local function bumper(b, u, y)
+	local at = b.cf * CFrame.new(u, y, D / 2)
+	rod(5, D, at, CREAM) -- the solid post a capsule hits
+	local cap = rod(6, 1.4, at * CFrame.new(0, 0, D / 2 - 1), rgb(255, 59, 87), { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Name = "BumperCap" })
+	rod(7.4, 1, at * CFrame.new(0, 0, D / 2 - 1.8), CREAM, QUIET)
+	rod(2.6, 0.5, at * CFrame.new(0, 0, D / 2 - 0.1), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
+	table.insert(b.bumpers, { u = u, y = y, cap = cap, last = 0 })
+end
+
+local function spring(b, u, y)
+	for k = 0, 3 do
+		column(6.5, 0.9, b.cf * CFrame.new(u, y - 8.6 + k * 1.3, D / 2), k % 2 == 0 and rgb(200, 204, 214) or rgb(141, 146, 163), { Material = Enum.Material.Metal, CanCollide = false, CanQuery = false, CanTouch = false })
+	end
+	column(8.5, 1.2, b.cf * CFrame.new(u, y - 4.6, D / 2), rgb(255, 59, 87), QUIET)
+end
+
+-- the gate in the plaza where you get on: an arch, a round pad and a prompt
+local function gate(b, at, title)
+	local cf = CFrame.lookAt(at, Vector3.new(0, at.Y, 0)) * CFrame.Angles(0, math.pi, 0) -- +Z faces the middle of the plaza
+	for _, sx in { -1, 1 } do
+		column(1.2, 13, cf * CFrame.new(sx * 6, 6.5, 0), CREAM)
+		bulb(cf * CFrame.new(sx * 6, 13.6, 0), sx + 2, 1.8)
+	end
+	local beam = block(Vector3.new(15, 4, 1), cf * CFrame.new(0, 12, 0), b.colour, { Name = "RideSign" })
+	sign(beam, title, rgb(255, 232, 150))
+	for k = 1, 6 do
+		bulb(cf * CFrame.new(-7.5 + k * 15 / 7, 14.4, 0.2), k, 1)
+	end
+	local pad = column(9, 0.5, cf * CFrame.new(0, 0.25, 2), rgb(255, 59, 87), { Name = "RidePad", CanCollide = false })
+	column(6, 0.56, cf * CFrame.new(0, 0.25, 2), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Ride"
+	prompt.ObjectText = title
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = pad
+	b.prompt = prompt
+	b.exit = cf * CFrame.new(0, 3.6, 9) -- where a finished ride sets you down, facing back at the gate and the board behind it
+end
+
+---------------------------------------------------------------- Capsule Drop: the tall board
+
+local drop = { name = "Drop", bumpers = {}, colour = RED }
+do
+	drop.cf = CFrame.new(-116, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) -- its front (+Z) faces the plaza; +X is the viewer's right
+	drop.HW, drop.Y0, drop.Y1 = 30, 16, 148 -- half width of the peg field, top of the slots, top of the pegs
+	drop.SW = 2 * drop.HW / 7 -- slot width
+	drop.laneU = -(drop.HW + 8.5)
+	drop.GRAND, drop.CANNONS = 4, { [3] = true, [5] = true } -- (Mac: "Just two canons next to the grand prize")
+	drop.target = CFrame.new(0, 0, 119) * CFrame.Angles(0, math.pi, 0) -- the splat board, south of the fence, facing the plaza
+end
+
+local function buildDrop()
+	local b = drop
+	local HW, Y0, Y1, SW = b.HW, b.Y0, b.Y1, b.SW
+	local function L(u, y, w)
+		return b.cf * CFrame.new(u, y, w or D / 2)
+	end
+	local wide, mid = 2 * HW + 22, -7 -- the whole cabinet, lane included
+	block(Vector3.new(wide, 6, D + 6), L(mid, 3), rgb(122, 31, 61), { Name = "DropBase" })
+	block(Vector3.new(wide - 3, Y1 + 6, 1), L(mid, (Y1 + 6) / 2, -0.5), NIGHT, { Name = "DropBack" })
+	block(Vector3.new(wide - 3, Y1 + 10, 1), L(mid, (Y1 + 10) / 2, D + 0.5), CREAM, { Transparency = 1, Name = "DropGlass" })
+	striped(Vector3.new(3, Y1 + 8, D + 3), L(HW + 1.5, (Y1 + 8) / 2), "Y", 16)
+	striped(Vector3.new(3, Y1 - 22, D + 3), L(-(HW + 1.5), (Y1 - 22) / 2), "Y", 13) -- stops short of the top, where the lane opens into the field
+	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 15.5), (Y1 + 8) / 2), "Y", 16)
+	striped(Vector3.new(wide, 3, D + 3), L(mid, Y1 + 9.5), "X", 16)
+	block(Vector3.new(14, 3, D), L(-(HW + 13), Y1 + 4) * CFrame.Angles(0, 0, math.pi / 4), CREAM) -- the top corner that turns a launched capsule into the field
+	for k = 0, 25 do
+		for _, u in { HW + 1.5, -(HW + 15.5) } do
+			bulb(L(u, 5 + k * (Y1 + 2) / 25, D + 2), k + 1)
+		end
+		bulb(L(-(HW + 15.5) + (k + 0.5) * wide / 26, Y1 + 9.5, D + 2), k + 2)
+	end
+	local name = block(Vector3.new(46, 13, 2), L(0, Y1 + 18, D / 2), PURPLE, { Name = "DropSign" })
+	sign(name, "CAPSULE DROP", rgb(255, 224, 102))
+	for k = 0, 9 do
+		bulb(L(-23 + k * 46 / 9, Y1 + 25.2, D / 2), k + 1, 1.8)
+	end
+	for k = 1, 5 do -- up arrows in the launch lane
+		for _, sg in { -1, 1 } do
+			block(Vector3.new(5, 1.1, 0.3), L(b.laneU + sg * 1.6, 20 + k * 20, 0.2) * CFrame.Angles(0, 0, sg * 0.7), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
+		end
+	end
+	spring(b, b.laneU, 19.9)
+	-- pegs: rows 10 apart, every other row shifted half a step, so a capsule 8 wide always has a way down
+	local row = 0
+	for y = Y0 + 14, Y1 - 10, 10 do
+		local us = row % 2 == 0 and { -27, -13.5, 0, 13.5, 27 } or { -20.25, -6.75, 6.75, 20.25 }
+		for i, u in us do
+			local isBumper = (row % 3 == 1 and i == (row % 2 == 0 and 2 or 1) + math.floor(row / 3) % 3) or (row % 4 == 2 and i == 4)
+			if isBumper then
+				bumper(b, u, y)
+			else
+				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
+			end
+		end
+		row += 1
+	end
+	-- seven slots: the middle one gold (grand prize), a cannon each side of it
+	local slotCols = { rgb(74, 163, 255), rgb(73, 209, 125), rgb(60, 60, 72), GOLD, rgb(60, 60, 72), rgb(73, 209, 125), rgb(74, 163, 255) }
+	for i = 1, 7 do
+		local u = -HW + (i - 0.5) * SW
+		block(Vector3.new(SW, 1, D), L(u, 6.5), slotCols[i], { Name = "SlotFloor", Material = i == b.GRAND and Enum.Material.Neon or Enum.Material.SmoothPlastic })
+		block(Vector3.new(SW - 0.4, Y0 - 7, 0.4), L(u, 7 + (Y0 - 7) / 2, 0.2), slotCols[i], QUIET)
+		local tag = block(Vector3.new(SW - 1, 4.4, 0.4), L(u, 3.2, D + 3.2), rgb(122, 31, 61), QUIET)
+		sign(tag, i == b.GRAND and "⭐" or (b.CANNONS[i] and "💥" or "😀"), rgb(255, 255, 255))
+		if i > 1 then
+			block(Vector3.new(0.6, Y0 - 7, D), L(-HW + (i - 1) * SW, 7 + (Y0 - 7) / 2), CREAM, QUIET) -- dividers are for show: a slot is as wide as a capsule
+		end
+	end
+	glow(block(Vector3.new(1, 1, 1), L(0, 12, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(255, 220, 150))
+	glow(block(Vector3.new(1, 1, 1), L(0, 80, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(200, 170, 255))
+	-- the two cannons, under their slots, aimed at the splat board
+	local aim = (b.target * CFrame.new(0, 40, 0)).Position
+	b.cannons = {}
+	for i in b.CANNONS do
+		local base = L(-HW + (i - 0.5) * SW, 6, D + 6).Position
+		local look = CFrame.lookAt(base, Vector3.new(aim.X, base.Y + 70, aim.Z)) -- tilted well up
+		rod(8, 12, look * CFrame.new(0, 0, -4), rgb(40, 40, 52), QUIET)
+		rod(9, 1.6, look * CFrame.new(0, 0, -9.6), GOLD, QUIET)
+		rod(9, 1.6, look * CFrame.new(0, 0, 1.6), GOLD, QUIET)
+		for _, sx in { -1, 1 } do
+			rod(5, 1.2, L(-HW + (i - 0.5) * SW + sx * 4.4, 2.5, D + 6) * CFrame.Angles(0, math.pi / 2, 0), rgb(150, 90, 50), QUIET) -- wheels
+		end
+		b.cannons[i] = { breech = look * CFrame.new(0, 0, -3), mouth = (look * CFrame.new(0, 0, -11)).Position }
+	end
+	-- the launch path: straight up the lane, then round the top corner into the field
+	local top, turn = Y1 - 10, 12
+	local straight = top - 19.9
+	local total = straight + turn * math.pi / 2
+	function b.path(s)
+		local d = s * total
+		if d <= straight then
+			return L(b.laneU, 19.9 + d)
+		end
+		local a = (d - straight) / turn
+		return L(b.laneU + turn - math.cos(a) * turn, top + math.sin(a) * turn)
+	end
+	b.start = L(b.laneU, 19.9)
+	b.pull = 2.5
+	b.launchSeconds = 1.7
+	b.launchVelocity = Vector3.new(18, 0, 0)
+	gate(b, Vector3.new(-44, 0, 0), "CAPSULE DROP")
+
+	-- the splat board
+	local t = b.target
+	block(Vector3.new(50, 62, 2), t * CFrame.new(0, 35, 0), PURPLE, { Name = "SplatBoard" })
+	for k, d in { 46, 36, 26, 16, 7 } do
+		rod(d, 0.3, t * CFrame.new(0, 40, 1 + k * 0.06), k % 2 == 1 and RED or CREAM, QUIET)
+	end
+	for _, sx in { -1, 1 } do
+		striped(Vector3.new(3, 68, 3), t * CFrame.new(sx * 26.5, 34, 0), "Y", 9)
+	end
+	striped(Vector3.new(56, 3, 3), t * CFrame.new(0, 67.5, 0), "X", 9)
+	for k = 0, 12 do
+		bulb(t * CFrame.new(-26 + k * 52 / 12, 67.5, 2), k + 1, 2)
+	end
+	local splat = block(Vector3.new(30, 9, 1), t * CFrame.new(0, 75, 0), RED, { Name = "SplatSign" })
+	sign(splat, "SPLAT!", rgb(255, 255, 255))
+	glow(block(Vector3.new(1, 1, 1), t * CFrame.new(0, 40, 8), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(255, 220, 150))
+end
+
+function drop.check(lp)
+	if lp.X < -drop.HW - 3 and lp.Y < 30 then
+		return { relaunch = true } -- it bounced back down the launch lane: shoot it up again
+	end
+	if lp.Y < drop.Y0 - 2 then
+		return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
+	end
+	return nil
+end
+function drop.giveUp(lp)
+	return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
+end
+
+---------------------------------------------------------------- Capsule Spin: the round board
+
+local spin = { name = "Spin", bumpers = {}, colour = rgb(31, 143, 138) }
+do
+	spin.cf = CFrame.new(116, 0, 6) * CFrame.Angles(0, -math.pi / 2, 0) -- its front faces the plaza
+	spin.C, spin.RO, spin.RI = 72, 60, 50 -- height of the middle, radius of the ring, radius of the launch rail
+	spin.cups = { -- u, height above the middle, kind (3 = the grand cup)
+		{ -31, -2, 1 }, { 31, -2, 1 }, { -17, -13, 2 }, { 17, -13, 2 }, { 0, -20, 3 },
+		{ -37, -20, 1 }, { 37, -20, 1 }, { -19, -36, 2 }, { 19, -36, 2 },
+	}
+end
+
+local function buildSpin()
+	local b = spin
+	local C, RO, RI = b.C, b.RO, b.RI
+	local S = RO + 6
+	local function L(u, y, w)
+		return b.cf * CFrame.new(u, y, w or D / 2)
+	end
+	local function pol(deg, r)
+		local a = math.rad(deg)
+		return math.cos(a) * r, C + math.sin(a) * r
+	end
+	block(Vector3.new(2 * S + 6, 6, D + 6), L(0, 3), rgb(122, 31, 61), { Name = "SpinBase" })
+	block(Vector3.new(2 * S, 2 * S, 1), L(0, C, -0.5), NIGHT, { Name = "SpinBack" })
+	block(Vector3.new(2 * S, 2 * S, 1), L(0, C, D + 0.5), CREAM, { Transparency = 1, Name = "SpinGlass" })
+	rod(2 * RO, 0.5, L(0, C, 0.25), b.colour, { Name = "SpinField", CanCollide = false })
+	for _, sg in { -1, 1 } do
+		striped(Vector3.new(3.4, 2 * S + 4, D + 3), L(sg * (S + 1.5), C), "Y", 13)
+		striped(Vector3.new(2 * S + 6, 3.4, D + 3), L(0, C + sg * (S + 1.5)), "X", 13)
+		for k = 0, 16 do
+			bulb(L(sg * (S + 1.5), C - S + k * 2 * S / 16, D + 2), k + 1)
+			bulb(L(-S + k * 2 * S / 16, C + sg * (S + 1.5), D + 2), k + 2)
+		end
+	end
+	-- the candy ring is the wall of the field; the white rail inside it on the left is the launch lane
+	for k = 0, 71 do
+		local u, y = pol(k * 5, RO + 1.5)
+		block(Vector3.new(5.6, 3, D + 2), L(u, y) * CFrame.Angles(0, 0, math.rad(k * 5 - 90)), k % 2 == 0 and RED or CREAM, { Name = "Ring" })
+	end
+	for a = 252, 96, -4 do
+		local u, y = pol(a, RI)
+		block(Vector3.new(3.8, 1.3, D), L(u, y) * CFrame.Angles(0, 0, math.rad(a - 90)), CREAM, { Name = "Rail" })
+	end
+	local name = block(Vector3.new(50, 13, 2), L(0, C + S + 10, D / 2), PURPLE, { Name = "SpinSign" })
+	sign(name, "CAPSULE SPIN", rgb(255, 224, 102))
+	for k = 0, 9 do
+		bulb(L(-25 + k * 50 / 9, C + S + 17.2, D / 2), k + 1, 1.8)
+	end
+	-- squishy faces in the corners (the machine in Mac's photo had playing cards there; cards and other
+	-- casino pictures stay out of the game)
+	for i, c in { { -1, 1, rgb(255, 216, 74) }, { 1, 1, rgb(255, 127, 191) }, { 1, -1, rgb(157, 255, 122) }, { -1, -1, rgb(143, 208, 255) } } do
+		local u, y = c[1] * (S - 10), C + c[2] * (S - 10)
+		ball(13, L(u, y, 1), c[3], QUIET)
+		for _, e in { -1, 1 } do
+			ball(1.5, L(u + e * 2.2, y + 1, 7), rgb(26, 26, 26), QUIET)
+			ball(1.9, L(u + e * 3.9, y - 1, 5.8), rgb(255, 143, 181), QUIET)
+		end
+	end
+	-- pegs in arcs and fans. Arcs are domes or side walls, never bowls, so nothing can cradle a capsule.
+	local function peg(u, y, i)
+		rod(1.6, D, L(u, y), CANDY[i % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
+	end
+	local function arc(cu, cy, r, a0, a1, n, i)
+		for k = 0, n - 1 do
+			local a = math.rad(a0 + (a1 - a0) * k / (n - 1))
+			peg(cu + math.cos(a) * r, C + cy + math.sin(a) * r, i)
+		end
+	end
+	for _, m in { -1, 1 } do
+		arc(m * 15, 30, 13, m > 0 and 10 or 170, m > 0 and 120 or 60, 6, 0)
+		arc(m * 34, 34, 9, m > 0 and 0 or 180, m > 0 and 80 or 100, 4, 2)
+		arc(0, 0, 44, m > 0 and 6 or 174, m > 0 and -20 or 200, 5, 3)
+		arc(m * 33, -26, 12, m > 0 and 70 or 110, m > 0 and -30 or 210, 5, 1)
+		for i, p in { { 40, 22 }, { 42, -6 }, { 12, -2 }, { 26, -22 }, { 9, -34 }, { 30, -38 }, { 6, -44 }, { 20, -46 } } do
+			peg(m * p[1], C + p[2], i)
+		end
+	end
+	arc(0, 22, 11, 35, 145, 5, 1) -- a dome over the bunny
+	bumper(b, 0, C + 40)
+	bumper(b, -39, C + 8)
+	bumper(b, 39, C + 8)
+	-- two spinner wheels: real spinning paddles on a motor, which bat capsules about
+	b.wheels = {}
+	for _, m in { -1, 1 } do
+		local at = L(m * 24, C + 17)
+		local hub = rod(2, D, at, CREAM, QUIET)
+		local wheel = rod(7, D - 2, at, rgb(255, 255, 255), { Anchored = false, Name = "Spinner" })
+		for k = 0, 2 do
+			local paddle = block(Vector3.new(11, 1.6, D - 2), at * CFrame.Angles(0, 0, k * math.pi / 3), CAPS[k * 2 + 1], { Anchored = false, Name = "Paddle" })
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = wheel
+			w.Part1 = paddle
+			w.Parent = wheel
+		end
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		-- the hinge turns about the board's own Z
+		a0.Parent = hub
+		a1.Parent = wheel
+		a0.WorldCFrame = at * CFrame.Angles(0, -math.pi / 2, 0)
+		a1.WorldCFrame = at * CFrame.Angles(0, -math.pi / 2, 0)
+		local hinge = Instance.new("HingeConstraint")
+		hinge.Attachment0 = a0
+		hinge.Attachment1 = a1
+		hinge.ActuatorType = Enum.ActuatorType.Motor
+		hinge.AngularVelocity = m * 3 -- tune
+		hinge.MotorMaxTorque = 1e8
+		hinge.Parent = hub
+		table.insert(b.wheels, wheel)
+	end
+	-- the big bunny in the middle is solid; a capsule rolls off it
+	do
+		local PINK, DEEP = rgb(255, 179, 209), rgb(255, 127, 168)
+		local y = C + 8
+		ball(17, L(0, y), PINK, { Name = "Bunny" })
+		for _, e in { -1, 1 } do
+			for j, s in { Vector3.new(4.6, 12, 4), Vector3.new(2.2, 7, 2) } do
+				local ear = block(s, L(e * 5, y + 12.5, D / 2 + (j - 1) * 1.6) * CFrame.Angles(0, 0, -e * 0.25), j == 1 and PINK or DEEP, QUIET)
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = ear
+			end
+			ball(1.9, L(e * 3.6, y + 1.5, D / 2 + 7.5), rgb(26, 26, 26), QUIET)
+			ball(2.8, L(e * 6, y - 2, D / 2 + 5.6), DEEP, QUIET)
+		end
+		ball(1.2, L(0, y - 0.6, D / 2 + 8.4), rgb(255, 93, 138), QUIET)
+	end
+	-- nine catcher cups, for show; the server catches a capsule that drops into one
+	local cupCols = { rgb(74, 184, 255), rgb(255, 177, 61), GOLD }
+	for _, c in b.cups do
+		local u, y = c[1], C + c[2]
+		block(Vector3.new(9, 1.6, D - 1), L(u, y - 3), cupCols[c[3]], { CanCollide = false, CanQuery = false, CanTouch = false, Material = c[3] == 3 and Enum.Material.Neon or Enum.Material.SmoothPlastic, Name = "Cup" })
+		for _, e in { -1, 1 } do
+			block(Vector3.new(1.6, 8, D - 1), L(u + e * 5.4, y) * CFrame.Angles(0, 0, -e * 0.35), CREAM, QUIET)
+		end
+		if c[3] == 3 then
+			local tag = block(Vector3.new(6, 4, 0.3), L(u, y - 3, D - 0.2), GOLD, QUIET)
+			sign(tag, "⭐", rgb(255, 255, 255))
+		end
+	end
+	-- the tray at the very bottom, where a capsule that misses every cup ends up
+	block(Vector3.new(24, 2, D), L(0, C - RO + 5), GOLD, { CanCollide = false, CanQuery = false, CanTouch = false, Name = "Tray" })
+	for _, y in { C + 30, C - 30 } do
+		glow(block(Vector3.new(1, 1, 1), L(0, y, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(190, 255, 240))
+	end
+	-- the launch: round the lane from the bottom left, up and over the top
+	local lane = (RI + RO) / 2
+	local su, sy = pol(250, lane)
+	spring(b, su, sy)
+	function b.path(s)
+		local u, y = pol(250 - s * 165, lane)
+		return L(u, y)
+	end
+	b.start = L(su, sy)
+	b.pull = 0
+	b.launchSeconds = 1.9
+	b.launchVelocity = Vector3.new(22, -2, 0)
+	gate(b, Vector3.new(44, 0, 0), "CAPSULE SPIN")
+end
+
+function spin.check(lp)
+	for i, c in spin.cups do
+		local du, dy = lp.X - c[1], lp.Y - (spin.C + c[2] + 1)
+		if du * du + dy * dy < 4.5 * 4.5 then
+			return { cup = i }
+		end
+	end
+	if lp.Y < spin.C - spin.RO + 13 and math.abs(lp.X) < 18 then
+		return { drain = true }
+	end
+	return nil
+end
+function spin.giveUp()
+	return { drain = true }
+end
+
+---------------------------------------------------------------- riding
+
+local function alive(player, char)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return player.Parent ~= nil and char.Parent ~= nil and hum ~= nil and hum.Health > 0
+end
+
+-- seal the player in a capsule at cf. The capsule is the root of the pair, so the server moves both.
+local function seat(player, char, cf)
+	local n = 0
+	for _ in riders do
+		n += 1
+	end
+	local capsule = Instance.new("Part")
+	capsule.Name = "RideCapsule"
+	capsule.Shape = Enum.PartType.Ball
+	capsule.Size = Vector3.new(2 * R, 2 * R, 2 * R)
+	capsule.Material = Enum.Material.SmoothPlastic -- (Glass was invisible on a phone)
+	capsule.Color = CAPS[(player.UserId + n) % #CAPS + 1]
+	capsule.Transparency = 0.6
+	capsule.TopSurface = Enum.SurfaceType.Smooth
+	capsule.BottomSurface = Enum.SurfaceType.Smooth
+	capsule.CastShadow = false
+	capsule.Anchored = true
+	capsule.RootPriority = 127
+	capsule.CFrame = cf
+	capsule.Parent = root
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	hum.PlatformStand = true
+	for _, d in char:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Massless = true
+			d.CollisionGroup = "Rider"
+		end
+	end
+	char:PivotTo(cf)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = capsule
+	weld.Part1 = char:FindFirstChild("HumanoidRootPart")
+	weld.Parent = capsule
+	local st = { ball = capsule, lean = 0, char = char }
+	riders[player] = st
+	RideRemote:FireClient(player, true)
+	return st
+end
+
+-- let the player out, standing at cf (nil when they left or died: just tidy up)
+local function finish(player, st, cf)
+	riders[player] = nil
+	st.ball:Destroy() -- takes the weld with it
+	local char = st.char
+	if char.Parent then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.PlatformStand = false
+		end
+		for _, d in char:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Massless = false
+				d.CollisionGroup = "Default"
+				d.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+				d.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+			end
+		end
+		if cf then
+			char:PivotTo(cf)
+		end
+	end
+	if player.Parent then
+		RideRemote:FireClient(player, false)
+	end
+end
+
+-- move an anchored capsule: at(t) gives its CFrame for t from 0 to 1. False if the rider is gone.
+local function glide(player, st, seconds, at)
+	local t = 0
+	while t < seconds do
+		t += task.wait()
+		if not alive(player, st.char) then
+			return false
+		end
+		st.ball.CFrame = at(math.min(t / seconds, 1))
+	end
+	return true
+end
+
+local function pop(st)
+	play(st.char:FindFirstChild("HumanoidRootPart") or st.ball, "pop", 0.7)
+	confetti(st.ball.CFrame)
+end
+
+-- the free fall through the pegs. Returns what the board's check found, or nil if the rider is gone.
+local function fall(player, st, b)
+	local capsule = st.ball
+	local inverse = b.cf:Inverse()
+	local right = (b.cf * CFrame.new(1, 0, 0)).Position - b.cf.Position
+	local up = Vector3.new(0, 1, 0)
+	capsule.Anchored = false
+	pcall(function()
+		capsule:SetNetworkOwner(nil) -- the server runs every capsule, so they bump each other the same for everyone
+	end)
+	local v = b.launchVelocity
+	capsule.AssemblyLinearVelocity = right * v.X + up * v.Y
+	local att = Instance.new("Attachment")
+	att.Parent = capsule
+	local force = Instance.new("VectorForce")
+	force.Attachment0 = att
+	force.RelativeTo = Enum.ActuatorRelativeTo.World
+	force.ApplyAtCenterOfMass = true
+	force.Parent = capsule
+	local started, still, nudges = os.clock(), 0, 0
+	local found
+	while not found do
+		local dt = task.wait()
+		if not alive(player, st.char) then
+			return nil
+		end
+		local lp = inverse * capsule.Position
+		local m = capsule.AssemblyMass
+		force.Force = up * (m * workspace.Gravity * (1 - GRAVITY)) + right * (st.lean * m * LEAN)
+		for _, bump in b.bumpers do
+			local du, dy = lp.X - bump.u, lp.Y - bump.y
+			local dist = math.sqrt(du * du + dy * dy)
+			if dist < 2.5 + R + 0.6 and os.clock() - bump.last > 0.3 then
+				bump.last = os.clock()
+				if dist < 0.01 then
+					du, dy, dist = 0, 1, 1
+				end
+				capsule.AssemblyLinearVelocity = (right * du + up * dy) * (KICK / dist) -- thrown straight back off the bumper, like pinball
+				play(capsule, "bumper", 0.5)
+				bump.cap.Color = rgb(255, 255, 255)
+				task.delay(0.15, function()
+					bump.cap.Color = rgb(255, 59, 87)
+				end)
+			end
+		end
+		found = b.check(lp)
+		if not found then
+			-- a capsule that has come to rest somewhere it should not gets a shove; after three, or too long, the ride ends
+			if capsule.AssemblyLinearVelocity.Magnitude < 1.5 then
+				still += dt
+			else
+				still = 0
+			end
+			if still > 2.5 then
+				still = 0
+				nudges += 1
+				capsule.AssemblyLinearVelocity = right * ((math.random() - 0.5) * 40) + up * 25
+			end
+			if nudges >= 3 or os.clock() - started > MAX_SECONDS then
+				found = b.giveUp(lp)
+			end
+		end
+	end
+	force:Destroy()
+	capsule.Anchored = true
+	return found
+end
+
+-- pull back on the spring, shoot round the launch path, then fall. Repeats if the capsule comes back down the lane.
+local function launchAndFall(player, st, b)
+	while true do
+		local from = b.start
+		if b.pull > 0 and not glide(player, st, 0.5, function(t)
+			return from * CFrame.new(0, -b.pull * t, 0)
+		end) then
+			return nil
+		end
+		play(st.ball, "whoosh", 0.7)
+		play(st.ball, "bumper", 0.5, 0.7)
+		if not glide(player, st, b.launchSeconds, function(t)
+			local e = 1 - (1 - t) * (1 - t) -- fast off the spring, slowing toward the top
+			return b.path(e) * CFrame.Angles(0, 0, -e * 14)
+		end) then
+			return nil
+		end
+		local found = fall(player, st, b)
+		if not found or not found.relaunch then
+			return found
+		end
+		st.ball.CFrame = b.start
+	end
+end
+
+local function celebrate(player, st, at)
+	play(st.ball, "fanfare", 0.7)
+	confetti(at)
+	return glide(player, st, 1.6, function(t)
+		return at * CFrame.new(0, math.abs(math.sin(t * math.pi * 3)) * 3, 0) * CFrame.Angles(0, t * math.pi * 4, 0)
+	end)
+end
+
+-- out of the cannon, across the map, splat on the board, slide down, and back to the capsule machine
+local function cannonShot(player, st, cannon)
+	local b = drop
+	local from = st.ball.CFrame
+	if not glide(player, st, 0.5, function(t)
+		return from:Lerp(cannon.breech, t)
+	end) then
+		return false
+	end
+	st.ball.Transparency = 1 -- the capsule is gone; from here the unseen ball only carries the player
+	st.ball.CanCollide = false
+	task.wait(0.6)
+	if not alive(player, st.char) then
+		return false
+	end
+	play(st.ball, "boom", 0.8)
+	confetti(CFrame.new(cannon.mouth))
+	local hit = (b.target * CFrame.new((math.random() - 0.5) * 24, 40 + (math.random() - 0.5) * 20, 1.9)).Position
+	local a = cannon.mouth
+	local function arc(t)
+		return a:Lerp(hit, t) + Vector3.new(0, 180 * t * (1 - t), 0) -- tune: how high the shot goes
+	end
+	if not glide(player, st, 2.8, function(t)
+		local p = arc(t)
+		return CFrame.lookAt(p, arc(t + 0.02)) * CFrame.Angles(-math.pi / 2, 0, t * 6) -- head first, spinning
+	end) then
+		return false
+	end
+	local into = (b.target * CFrame.new(0, 0, -1)).Position - b.target.Position
+	local flat = CFrame.lookAt(hit, hit + into) -- face and belly against the board
+	st.ball.CFrame = flat
+	play(st.ball, "splat", 0.9)
+	play(st.ball, "oof", 0.9)
+	task.wait(0.9)
+	if not alive(player, st.char) then
+		return false
+	end
+	play(st.ball, "slide", 0.6)
+	return glide(player, st, 2.2, function(t)
+		return CFrame.new(0, -(hit.Y - 4) * t * t, 0) * flat
+	end)
+end
+
+local function ride(player, b)
+	local char = player.Character
+	if riders[player] or not char or not char:FindFirstChild("HumanoidRootPart") or not alive(player, char) then
+		return
+	end
+	local st = seat(player, char, b.start)
+	play(st.ball, "pop", 0.5, 1.3)
+	local found = launchAndFall(player, st, b)
+	if not found then
+		return finish(player, st, nil)
+	end
+	local out = b.exit
+	local ok = true
+	if b == drop then
+		local i = found.slot
+		local at = b.cf * CFrame.new(-b.HW + (i - 0.5) * b.SW, 11, D / 2)
+		local from = st.ball.CFrame
+		ok = glide(player, st, 0.3, function(t)
+			return from:Lerp(at, t)
+		end)
+		if ok and i == b.GRAND then
+			ok = celebrate(player, st, at)
+		elseif ok and b.CANNONS[i] then
+			ok = cannonShot(player, st, b.cannons[i])
+			out = Rides.machineSpot -- (Mac: "then transport to the gumball machine like the start of the game")
+		elseif ok then
+			task.wait(0.4)
+		end
+	else
+		if found.cup then
+			local c = b.cups[found.cup]
+			local at = b.cf * CFrame.new(c[1], b.C + c[2] + 2, D / 2)
+			local from = st.ball.CFrame
+			ok = glide(player, st, 0.25, function(t)
+				return from:Lerp(at, t)
+			end)
+			if ok and c[3] == 3 then
+				ok = celebrate(player, st, at)
+			elseif ok then
+				task.wait(0.6)
+			end
+		else
+			task.wait(0.3)
+		end
+	end
+	if not ok or not alive(player, char) then
+		return finish(player, st, nil)
+	end
+	if st.ball.Transparency < 1 then
+		pop(st)
+	end
+	finish(player, st, out)
+end
+
+-- world: the table World.build returned. remote(class, name) makes a remote in the game's Remotes folder.
+function Rides.start(world, remote)
+	root = Instance.new("Folder")
+	root.Name = "Rides"
+	root.Parent = world.root
+	Rides.machineSpot = world.spawn.CFrame * CFrame.new(0, 3, 0) -- where a new player first stands, facing the capsule machine
+	RideRemote = remote("RemoteEvent", "Ride") -- server: you are on a ride (true) or off it (false)
+	local RideLean = remote("RemoteEvent", "RideLean") -- client: lean left (-1), right (1) or neither (0)
+	pcall(function()
+		-- a rider's own body touches nothing; only the capsule round them bumps things
+		PhysicsService:RegisterCollisionGroup("Rider")
+		PhysicsService:CollisionGroupSetCollidable("Rider", "Default", false)
+		PhysicsService:CollisionGroupSetCollidable("Rider", "Rider", false)
+	end)
+	buildDrop()
+	buildSpin()
+	for _, wheel in spin.wheels do
+		pcall(function()
+			wheel:SetNetworkOwner(nil)
+		end)
+	end
+	for _, b in { drop, spin } do
+		b.prompt.Triggered:Connect(function(player)
+			task.spawn(ride, player, b)
+		end)
+	end
+	RideLean.OnServerEvent:Connect(function(player, dir)
+		local st = riders[player]
+		if st and type(dir) == "number" then
+			st.lean = math.clamp(dir, -1, 1)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local st = riders[player]
+		if st then
+			riders[player] = nil
+			st.ball:Destroy()
+		end
+	end)
+	Rides.boards = { Drop = drop, Spin = spin }
+end
+
+return Rides

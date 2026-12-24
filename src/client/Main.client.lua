@@ -1267,6 +1267,61 @@ Remotes:WaitForChild("ShowDex").OnClientEvent:Connect(function()
 	refresh()
 end)
 
+---------------------------------------------------------------- capsule rides: lean buttons
+-- While you are the ball on Capsule Drop or Capsule Spin, two arrow buttons (or A/D and the arrow keys)
+-- lean your capsule left or right. The server does the pushing.
+do
+	local UserInputService = game:GetService("UserInputService")
+	local Ride = Remotes:WaitForChild("Ride")
+	local RideLean = Remotes:WaitForChild("RideLean")
+	local held = { left = false, right = false }
+	local riding = false
+	local buttons = {}
+	local function send()
+		RideLean:FireServer((held.right and 1 or 0) - (held.left and 1 or 0))
+	end
+	for side, x in { left = 0.39, right = 0.61 } do
+		local b = Ui.button(side == "left" and "◀" or "▶", Ui.Gold, hud, { Name = "Lean" .. side, Size = UDim2.fromScale(0.17, 0.17), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.8), Visible = false })
+		buttons[side] = b
+		local function set(on)
+			if held[side] ~= on then
+				held[side] = on
+				send()
+			end
+		end
+		b.MouseButton1Down:Connect(function()
+			set(true)
+		end)
+		b.MouseButton1Up:Connect(function()
+			set(false)
+		end)
+		b.MouseLeave:Connect(function()
+			set(false)
+		end)
+	end
+	local KEYS = { [Enum.KeyCode.A] = "left", [Enum.KeyCode.Left] = "left", [Enum.KeyCode.D] = "right", [Enum.KeyCode.Right] = "right" }
+	local function key(input, on)
+		local side = KEYS[input.KeyCode]
+		if side and riding and held[side] ~= on then
+			held[side] = on
+			send()
+		end
+	end
+	UserInputService.InputBegan:Connect(function(input)
+		key(input, true)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		key(input, false)
+	end)
+	Ride.OnClientEvent:Connect(function(on)
+		riding = on == true
+		held.left, held.right = false, false
+		for _, b in buttons do
+			b.Visible = riding
+		end
+	end)
+end
+
 ---------------------------------------------------------------- start
 
 Audio.preload()

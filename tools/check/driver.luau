@@ -835,6 +835,74 @@ print("== the Gold machine (Robux)")
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 	pump(1)
 end)()
+print("== the two capsule rides")
+do
+	local rides = carnival:FindFirstChild("Rides")
+	check(rides ~= nil, "the rides are built")
+	local prompts = {}
+	for _, d in rides:GetDescendants() do
+		if d.ClassName == "ProximityPrompt" then prompts[d.ObjectText] = d end
+	end
+	check(prompts["CAPSULE DROP"] ~= nil and prompts["CAPSULE SPIN"] ~= nil, "each ride has a gate with a prompt in the plaza")
+	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
+	local hum = me.Character:FindFirstChildOfClass("Humanoid")
+	local function capsule() return rides:FindFirstChild("RideCapsule") end
+	local function lean() return find(hud, function(d) return d._props.Name == "Leanleft" end) end
+	local function near(v, d) return (me.Character:GetPivot().Position - v).Magnitude < (d or 1) end
+	-- Capsule Drop, into a plain slot: the stand-in world has no physics, so the test puts the capsule there
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(0.2)
+	check(capsule() ~= nil and hum.PlatformStand == true and lean().Visible == true, "using the gate seals you in a capsule and shows the lean buttons")
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(0.1)
+	local n = 0
+	for _, d in rides:GetChildren() do if d._props.Name == "RideCapsule" then n += 1 end end
+	check(n == 1, "you cannot get on twice")
+	pump(3)
+	check(capsule().Anchored == false and capsule().Position.Y > 140, "the spring shoots the capsule up the lane and over the top (" .. tostring(capsule().Position) .. ")")
+	lean().MouseButton1Down:Fire()
+	pump(0.1)
+	local force = find(capsule(), function(d) return d.ClassName == "VectorForce" end)
+	check(force ~= nil, "leaning pushes the capsule")
+	lean().MouseButton1Up:Fire()
+	capsule().CFrame = CFrame.new(-111.5, 10, 25.7) -- slot 1
+	pump(2)
+	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-35, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	-- a cannon slot
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(3)
+	capsule().CFrame = CFrame.new(-111.5, 10, 8.57) -- slot 3, a cannon
+	pump(1.6)
+	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
+	pump(3)
+	check(capsule() ~= nil and math.abs(capsule().Position.Z - 117.1) < 0.2 and capsule().Position.Y > 25, "the cannon fires you across the map onto the splat board (" .. tostring(capsule() and capsule().Position) .. ")")
+	check((PLAYED.Sound or 0) > 0, "with sounds")
+	pump(4.5)
+	check(capsule() == nil and near(Vector3.new(0, 3.6, 15), 1) and hum.PlatformStand == false, "you slide down and land back at the capsule machine (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	-- the grand prize slot
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(3)
+	capsule().CFrame = CFrame.new(-111.5, 10, 0)
+	pump(3.5)
+	check(capsule() == nil and near(Vector3.new(-35, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
+	-- a capsule that never lands is ended for you
+	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(50)
+	check(capsule() == nil and hum.PlatformStand == false, "a ride that goes on too long ends by itself")
+	-- Capsule Spin
+	prompts["CAPSULE SPIN"].Triggered:Fire(me)
+	pump(3)
+	check(capsule() ~= nil and capsule().Anchored == false and capsule().Position.Y > 110, "Capsule Spin launches you round the rail and over the top (" .. tostring(capsule() and capsule().Position) .. ")")
+	capsule().CFrame = CFrame.new(111.5, 53, 6) -- over the middle cup
+	pump(3.5)
+	check(capsule() == nil and near(Vector3.new(35, 3.6, 0), 1), "a cup catches you, and you are set down by that ride's gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	prompts["CAPSULE SPIN"].Triggered:Fire(me)
+	pump(3)
+	capsule().CFrame = CFrame.new(111.5, 18, 6) -- the tray at the bottom
+	pump(1.5)
+	check(capsule() == nil, "missing every cup ends the ride at the tray")
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+end
 print("== scene for the preview picture")
 DUMP(workspace)
 

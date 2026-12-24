@@ -31,6 +31,14 @@ Design plan: https://claude.ai/artifact/Q1vkFMXrFyuQcEtehMRvQW
 - **Squishy-dex.** Squishies you have not found show as dark shadows.
 - **Saving** with DataStores: autosave every 60 seconds, and a failed load never overwrites a save.
 
+- **Two free capsule rides** (`src/server/Rides.lua`), where you are the ball. Get on at a gate in the
+  plaza. **Capsule Drop** (west): a spring shoots you up the side of a tall peg board; you fall through
+  pegs and pinball bumpers, bumping other players, into seven slots. The middle slot is a celebration;
+  the slot each side of it is a cannon that fires you across the map onto a splat board, and you land
+  back at the capsule machine. **Capsule Spin** (east): a round board with a launch rail, spinner
+  wheels and catcher cups. No Coins or Robux in or out. Not yet seen in Roblox: bounce, speeds and
+  timings are first guesses, marked "tune" in the file.
+
 Not built yet (later steps of the plan): the store and Robux capsules, the claw machine, the other 22
 squishies, selling, fusing, trading, watching a friend open, the emoji bar, the squishy pit.
 

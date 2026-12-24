@@ -15,6 +15,7 @@ local Builder = require(Shared.SquishyBuilder)
 local World = require(script.Parent.World)
 local Data = require(script.Parent.Data)
 local TentDecor = require(script.Parent.TentDecor)
+local Rides = require(script.Parent.Rides)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -43,6 +44,7 @@ local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squi
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
+Rides.start(world, remote) -- the two free capsule rides (Capsule Drop and Capsule Spin)
 remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
