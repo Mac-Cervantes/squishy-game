@@ -149,23 +149,22 @@ function build.Trophy(f, cf, ctx)
 end
 
 function build.Starter(f, cf, ctx)
-	-- a balloon arch over the way in, and a welcome mat
+	-- a balloon arch over the way in (the welcome mat is gone: Mac "Do we need the mat? Let's just remove it")
 	for i = 0, 20 do
 		local t = i / 20 * math.pi
 		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * 8.6, -8.7), BRIGHT[i % #BRIGHT + 1])
 	end
-	local mat = block(f, Vector3.new(5, 0.1, 2.4), cf * CFrame.new(0, 0.45, -5.9), rgb(120, 80, 60))
-	words(mat, Enum.NormalId.Top, "WELCOME", rgb(255, 232, 150))
 end
 
 function build.VIP(f, cf, ctx)
-	block(f, Vector3.new(4.4, 0.1, 9), cf * CFrame.new(0, 0.08, -11.6), RED) -- red carpet out the front
+	-- a wide lane (Mac: "The rope should be wider"): posts 7.8 apart, were 5.4; the rope itself is thicker too
+	block(f, Vector3.new(6.6, 0.1, 9), cf * CFrame.new(0, 0.08, -11.6), RED) -- red carpet out the front
 	for _, sx in { -1, 1 } do
 		for _, z in { -8.6, -15 } do
-			column(f, 0.35, 2.6, cf * CFrame.new(sx * 2.7, 1.3, z), GOLD, Enum.Material.Metal)
-			ball(f, 0.6, cf * CFrame.new(sx * 2.7, 2.75, z), GOLD, Enum.Material.Metal)
+			column(f, 0.35, 2.6, cf * CFrame.new(sx * 3.9, 1.3, z), GOLD, Enum.Material.Metal)
+			ball(f, 0.6, cf * CFrame.new(sx * 3.9, 2.75, z), GOLD, Enum.Material.Metal)
 		end
-		block(f, Vector3.new(0.18, 0.18, 6.4), cf * CFrame.new(sx * 2.7, 2.2, -11.8), RED)
+		block(f, Vector3.new(0.3, 0.3, 6.4), cf * CFrame.new(sx * 3.9, 2.2, -11.8), RED)
 		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6, -6.9), GOLD, Enum.Material.Metal)
 	end
 	-- crown on the roof
@@ -190,7 +189,7 @@ function build.Ribbon(f, cf, ctx)
 end
 
 function build.Case(f, cf, ctx)
-	local at = cf * CFrame.new(6.4, 0, -10.8) -- out front, right of the door (Mac asked for it outside the tent)
+	local at = cf * CFrame.new(7.3, 0, -10.8) -- out front, right of the door (Mac asked for it outside the tent)
 	block(f, Vector3.new(2.2, 1.6, 2.2), at * CFrame.new(0, 0.8, 0), rgb(120, 85, 55), Enum.Material.Wood)
 	local glass = block(f, Vector3.new(2, 2.4, 2), at * CFrame.new(0, 2.8, 0), rgb(200, 235, 255))
 	glass.Transparency = 0.65
@@ -231,7 +230,7 @@ end
 
 -- The Grand Trophy Case: out front, left of the door, with the owner's three rarest squishies.
 function build.BigCase(f, cf, ctx)
-	local at = cf * CFrame.new(-6.2, 0, -10.8)
+	local at = cf * CFrame.new(-7.3, 0, -10.8)
 	local WOOD = rgb(120, 85, 55)
 	solid(block(f, Vector3.new(5.6, 1.2, 2.4), at * CFrame.new(0, 0.6, 0), WOOD, Enum.Material.Wood))
 	block(f, Vector3.new(5.8, 0.2, 2.6), at * CFrame.new(0, 1.3, 0), GOLD, Enum.Material.Metal)

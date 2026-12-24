@@ -28,7 +28,7 @@ Decor.List = {
 	{ id = "Floor2", name = "Second Floor", about = "Stairs up to 8 more display spots.", coins = 50000, upgrade = true, icon = "🏠" },
 	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
 	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
-	{ id = "Starter", name = "Starter Decor Pack", about = "A balloon arch over the door and a welcome mat.", robux = 99, pass = 2129995380 },
+	{ id = "Starter", name = "Starter Decor Pack", about = "A big balloon arch over your tent door.", robux = 99, pass = 2129995380 },
 	{ id = "VIP", name = "VIP Tent", about = "Red carpet, golden ropes, a crown on the roof and a VIP sign.", robux = 149, pass = 2128716882 },
 }
 
