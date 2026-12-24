@@ -91,7 +91,10 @@ label('CAPSULE DROP',44,11,[BX+D+1.3,Y1+21,0],{cw:1024,ch:256,fs:128,lw:22});
 for(let k=0;k<=14;k++){const a=Math.PI*k/14; ball(1.6,[BX+D+1.4,Y1+11+Math.sin(a)*26.5,Math.cos(a)*26.5],bc[k%4],{neon:true});}
 // pegs
 const pc=['#ff7fbf','#ffe066','#6fe3ff','#b48cff'];
+const BUMP=new Set(['2:12','4:-12','5:6','7:-18','9:18','10:0','12:-12','12:12']);
 let row=0; for(let y=Y0+8;y<=Y1-10;y+=9,row++){ const off=row%2?6:0; for(let u=-HW+6+off;u<=HW-6+.1-(row%2?0:0);u+=12){ if(Math.abs(u)>HW-3) continue;
+  if(BUMP.has(row+':'+u)){ P(geoCyl,[D,3,3],[BX+D/2,y,u],'#f3ecf7'); P(geoCyl,[1.6,7.4,7.4],[BX+D-1.6,y,u],'#ffffff',{em:'#ffffff',ei:.7}); P(geoCyl,[1.8,6,6],[BX+D-.9,y,u],'#ff3b57',{em:'#ff3b57',ei:.8}); P(geoCyl,[.4,2.6,2.6],[BX+D+.1,y,u],'#ffe066',{neon:true});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4; ball(.8,[BX+D-.7,y+Math.sin(a)*3.35,u+Math.cos(a)*3.35],'#ffe066',{neon:true});} continue; }
   P(geoCyl,[D,2.6,2.6],[BX+D/2,y,u],pc[row%4],{em:pc[row%4],ei:.35}); ball(2.7,[BX+D,y,u],'#ffffff',{em:'#ffffff',ei:.5}); } if(row%2){ for(const s of[-1,1]) P(geoCyl,[D,2.6,2.6],[BX+D/2,y,s*HW],pc[row%4],{em:pc[row%4],ei:.35}); } }
 // slots
 const pay=['+1','+2','+5','+10','+5','+2','+1'], sc=['#4aa3ff','#49d17d','#ffb13d','#ff4f8b','#ffb13d','#49d17d','#4aa3ff'], SW=2*HW/7;
@@ -119,11 +122,12 @@ function capsule(i,pos,tilt,col){ const g=new THREE.Group(); g.position.set(...p
   P(new THREE.TorusGeometry(.5,.03,10,48),[R,R,R],[0,0,0],'#ffffff',{parent:g,rot:[Math.PI/2,0,0],em:'#ffffff',ei:.4});
   ball(1.2,[1.2,R*.33,-R*.22],'#ffffff',{parent:g,op:.5,neon:true}); scene.add(g); return g; }
 const cx=BX+D/2, cc=['#ff5d9e','#4ab8ff','#ffc93d','#7be36a','#b48cff','#ff7a45'];
-window.caps=[[0,[cx,137,-3],.3],[7,[cx,121,-16],1.9],[8,[cx,108,14],-2.4],[9,[cx,93,-6],.5],[10,[cx,80,-20],-1.2],[1,[cx,60,11.5],-.9],[2,[cx,56.5,4.2],1.4],[3,[cx,44,-15],2.6],[4,[cx,33,-1],-2.1],[5,[cx,21.5,17],.7],[6,[cx,10.6,-HW+SW*1.5],0]];
+window.caps=[[0,[cx,137,-3],.3],[7,[cx,121,-16],1.9],[8,[cx,108,14],-2.4],[9,[cx,95.5,-11.5],.5],[10,[cx,80,-20],-1.2],[1,[cx,60,11.5],-.9],[2,[cx,56.5,4.2],1.4],[3,[cx,44,-15],2.6],[4,[cx,33,-1],-2.1],[5,[cx,21.5,17],.7],[6,[cx,10.6,-HW+SW*1.5],0]];
 for(const [i,p,t] of caps) capsule(i,p,t,cc[i%6]);
 // bump star between the two touching capsules
-{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.beginPath();for(let k=0;k<16;k++){const r=k%2?22:60,a=k*Math.PI/8;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);}g.closePath();g.fillStyle='#fff7b0';g.strokeStyle='#ff9d2e';g.lineWidth=6;g.fill();g.stroke();
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(7,7),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.position.set(BX+D+.6,58.3,7.8);m.rotation.y=Math.PI/2;m.renderOrder=9;scene.add(m);}
+function star(y,u,sz){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.beginPath();for(let k=0;k<16;k++){const r=k%2?22:60,a=k*Math.PI/8;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);}g.closePath();g.fillStyle='#fff7b0';g.strokeStyle='#ff9d2e';g.lineWidth=6;g.fill();g.stroke();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.position.set(BX+D+.9,y,u);m.rotation.y=Math.PI/2;m.renderOrder=9;scene.add(m);}
+star(58.3,7.8,7); star(90.3,-15.6,8); for(const [y,u,d] of [[91.6,-14.6,1],[92.6,-13.9,.8]]) ball(d,[BX+D+.5,y,u],'#fff7b0',{neon:true});
 // waiting on the deck, in the lift, watching below
 capsule(7,[cx,Y1+9.3,12],0,cc[1]); const w1=person(8); w1.position.set(cx,Y1+8.2,22); w1.rotation.y=Math.PI/2; scene.add(w1);
 const w2=person(9); w2.position.set(BX+D+8,55.4,LZ); w2.rotation.y=Math.PI/2; scene.add(w2);
