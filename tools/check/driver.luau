@@ -350,7 +350,7 @@ local OpenCapsule = ReplicatedStorage.Remotes.OpenCapsule
 local Data = modules[Server:FindFirstChild("Data")].value
 local data = Data.get(me)
 local counts, worst, streak = { 0, 0, 0, 0, 0 }, 0, 0
-local golds, rainbows, badLook = 0, 0, nil
+local golds, rainbows, glows, badLook = 0, 0, 0, nil
 local SBuilder = modules[Shared:FindFirstChild("SquishyBuilder")].value
 for _ = 1, 3000 do
 	data.coins = 1000
@@ -362,7 +362,7 @@ for _ = 1, 3000 do
 	do
 		local lk = SBuilder.looks(r.id) or { names = { "Classic" } }
 		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] or (string.find(r.id, "Dragon") and r.look ~= 1) then badLook = r.id end
-		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 end
+		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 elseif r.look == lk.glow then glows += 1 end
 	end
 	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
@@ -375,7 +375,28 @@ do
 	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 31 and S.Total == 130 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
 end
 print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
-check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 20, "every capsule rolls a colour; Gold is about 1 in 100 and Rainbow rarer")
+print("      Glow " .. tostring(glows))
+check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 30 and glows <= 20, "every capsule rolls a colour; Gold is about 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
+;(function()
+	local C = modules[Shared:FindFirstChild("Config")].value
+	check(C.GoldChance == 1 and C.RainbowChance == 0.4 and C.GlowChance == 0.2, "colour chances are Gold 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
+	local bad
+	for _, sq in modules[Shared:FindFirstChild("Squishies")].value.List do
+		local lk = SBuilder.looks(sq.id)
+		if lk and not sq.oneColour then
+			if lk.names[lk.glow] ~= "Glow" or lk.glow ~= #lk.names or lk.rainbow ~= lk.glow - 1 or lk.gold ~= lk.glow - 2 then bad = sq.id end
+			local o = SBuilder.build(sq.id, 1, { look = lk.glow })
+			local neon = 0
+			for _, rec in o.parts do if rec.part.Material == Enum.Material.Neon then neon += 1 end end
+			if neon < 3 or not o.root:FindFirstChild("GlowLight") then bad = sq.id end
+			o.model:Destroy()
+			local plain = SBuilder.build(sq.id, 1, { look = 1 })
+			if plain.root:FindFirstChild("GlowLight") then bad = sq.id end
+			plain.model:Destroy()
+		end
+	end
+	check(bad == nil, "every squishy has a Glow look that lights up (" .. tostring(bad) .. ")")
+end)()
 do
 	local total, shownOk = 0, true
 	for id, cols in data.colours do

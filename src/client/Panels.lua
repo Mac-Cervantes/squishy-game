@@ -135,7 +135,7 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 				local dot = Ui.new("TextButton", {
 					Name = "Look_" .. tostring(i), Size = UDim2.fromScale(0.11, 0.088), Position = UDim2.fromScale(0.87, 0.24 + (i - 1) * 0.1), ZIndex = 4,
 					BackgroundColor3 = got and Builder.hex(looks.swatch[i]) or Color3.fromRGB(225, 220, 235),
-					BackgroundTransparency = got and 0 or 0.4, Text = (got and i == looks.rainbow) and "🌈" or "", TextColor3 = Color3.new(1, 1, 1),
+					BackgroundTransparency = got and 0 or 0.4, Text = got and (i == looks.rainbow and "🌈" or i == looks.glow and "✨") or "", TextColor3 = Color3.new(1, 1, 1),
 				}, cell)
 				Ui.corner(dot, 0.5)
 				Ui.stroke(dot, i == shown and Ui.Ink or Color3.fromRGB(170, 160, 190), i == shown and 3 or 1)
@@ -198,8 +198,9 @@ function Panels.showOdds(playerGui, state)
 	oddsRows(nil)
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	-- colour is a second roll, separate from the stars
-	row(string.format("Colour: every squishy but the dragons also rolls a colour. Rainbow %s%%. Gold %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one (most squishies), %.4f%% each if it has three (Bunny, Dragon, Octopus, Whale).",
-		tostring(Config.RainbowChance), tostring(Config.GoldChance), tostring(100 - Config.RainbowChance - Config.GoldChance), (100 - Config.RainbowChance - Config.GoldChance) / 3), nil, 4.2)
+	local everyday = 100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance
+	row(string.format("Colour: every squishy but the dragons also rolls a colour. Gold %s%%. Rainbow %s%%. Glow %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one, %.4f%% each if it has three (Bunny, Octopus, Whale and six of the Christmas set).",
+		tostring(Config.GoldChance), tostring(Config.RainbowChance), tostring(Config.GlowChance), tostring(everyday), everyday / 3), nil, 4.6)
 	local pityName = Config.Rarities[Config.PityRarity].name
 	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
 	if state and state.pityLeft then

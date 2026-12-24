@@ -62,7 +62,8 @@ Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per pla
 -- squishy's everyday colours with equal chances. Percent. Mac wants Gold and Rainbow at different rarities
 -- (2026-12-23); which is rarer and these numbers are first picks.
 Config.GoldChance = 1 -- 1 in 100
-Config.RainbowChance = 0.2 -- 1 in 500
+Config.RainbowChance = 0.4 -- 1 in 250 (Mac, 2026-12-24: "Rainbow will be 1 in 250")
+Config.GlowChance = 0.2 -- 1 in 500 (Mac: "I think the glow should take place of the rainbow odds")
 
 -- Colours a tent's owner can paint it, free (0 = the colour the tent came in).
 Config.TentColours = {

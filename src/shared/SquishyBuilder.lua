@@ -80,6 +80,7 @@ function Builder.build(id, rarity, opts)
 	local look = forced or (looks and opts.look and looks.parts[opts.look] and opts.look) or 1
 	local recolour = looks and looks.parts[look] or {}
 	local shiny = looks ~= nil and look == looks.gold
+	local glowing = looks ~= nil and look == looks.glow and not opts.shadow
 
 	local model = Instance.new("Model")
 	model.Name = name
@@ -127,10 +128,18 @@ function Builder.build(id, rarity, opts)
 			cf = cf * CFrame.Angles(0, 0, math.pi / 2)
 			size = Vector3.new(p[4], p[3], p[5])
 		end
-		local rec = add(kind, colour, size, cf, p[12] == true and not opts.shadow, isMain and not opts.shadow)
+		local rec = add(kind, colour, size, cf, (p[12] == true or (glowing and recolour[n] ~= nil)) and not opts.shadow, isMain and not opts.shadow)
 		if shiny and recolour[n] and not opts.shadow then
 			rec.part.Reflectance = 0.25 -- Gold is shiny
 		end
+	end
+
+	if glowing then
+		-- Glow: lit stars and dots on the head or body (Mac approved the sample 2026-12-24)
+		for _, p in looks.stars or {} do
+			add(1, hex(p[2]), Vector3.new(p[3], p[4], p[5]), CFrame.new(p[6], p[7], p[8]) * CFrame.Angles(p[9] * RAD, p[10] * RAD, p[11] * RAD), true, false)
+		end
+		obj.glow = hex(looks.swatch[look])
 	end
 
 	if not opts.shadow and ORBIT[rarity] then
@@ -167,6 +176,15 @@ function Builder.build(id, rarity, opts)
 	root.Transparency = 1
 	root.Size = Vector3.new(wide, top, wide)
 	root.Parent = model
+	if obj.glow then
+		-- a Glow squishy lights the shelf around it
+		local light = Instance.new("PointLight")
+		light.Name = "GlowLight"
+		light.Color = obj.glow
+		light.Range = 9
+		light.Brightness = 1.6
+		light.Parent = root
+	end
 	model.PrimaryPart = root
 	obj.root = root
 

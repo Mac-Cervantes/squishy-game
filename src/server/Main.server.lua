@@ -240,16 +240,18 @@ local function roll(data)
 	return id, rarity
 end
 
--- The colour roll, separate from rarity: Rainbow, else Gold, else an everyday colour.
+-- The colour roll, separate from rarity: Glow, else Rainbow, else Gold, else an everyday colour.
 local function pickLook(id)
 	local looks = Builder.looks(id)
 	if not looks or Squishies.ById[id].oneColour then
 		return 1
 	end
 	local roll = rng:NextNumber() * 100
-	if roll < Config.RainbowChance then
+	if roll < Config.GlowChance then
+		return looks.glow
+	elseif roll < Config.GlowChance + Config.RainbowChance then
 		return looks.rainbow
-	elseif roll < Config.RainbowChance + Config.GoldChance then
+	elseif roll < Config.GlowChance + Config.RainbowChance + Config.GoldChance then
 		return looks.gold
 	end
 	return rng:NextInteger(1, looks.gold - 1)

@@ -232,7 +232,11 @@ const builders={
   face(g,{p:[0,0,0],s:[1e6,1e6,1.7]},{x:.15,y:1.25,sp:.5,es:.3,cheek:0xffc2cc});}
 };
 const SETS={xmas:[['Snowman','Christmas',0xe3f3ff,'#4f9ef0'],['Gingerbread','Christmas',0xfff0d9,'#c98a4b'],['Reindeer','Christmas',0xe0f7ea,'#3fa878'],['Gift Box','Christmas',0xfff6d6,'#d9a020'],['Cocoa Mug','Christmas',0xffe3e3,'#ee5d6c'],['Candy Cane','Christmas',0xe4f6dc,'#4fae5a']],xmas2:[['Santa','Christmas',0xffe3e3,'#ee5d6c'],['Elf','Christmas',0xe0f7ea,'#3fa878'],['Sleigh','Christmas',0xfff6d6,'#d9a020']],base:[['Carrot','Veggie Patch',0xffe9d1,'#f39a3d'],['Strawberry','Fruit Bowl',0xffdfe6,'#f0597a'],['Bunny','Animal Pals',0xe3f3ff,'#6aa9e8'],['Dragon','Mythical Beasts',0xe0f7ea,'#49b98a'],['Octopus','Sea Creatures',0xefe4ff,'#9a72e0'],['Whale','Sea Creatures',0xdff0ff,'#4f9ef0']],nature:[['Oak Tree','Nature',0xe4f6dc,'#4fae5a'],['Pine Tree','Nature',0xdff5ec,'#3fa878'],['Cactus','Nature',0xfff0d9,'#e0884f'],['Leafy Pot','Nature',0xffe6ee,'#ee7fa0'],['Sunflower','Nature',0xe2f4fd,'#4aa8d8'],['Mushroom','Nature',0xffe3e3,'#ee5d6c']],dessert:[['Donut','Sweet Treats',0xffe6f1,'#ee6fa5'],['Cupcake','Sweet Treats',0xe2f4fd,'#4aa8d8'],['Ice Cream','Sweet Treats',0xfff0d9,'#d99247'],['Macaron','Sweet Treats',0xefe4ff,'#9a72e0'],['Pudding','Sweet Treats',0xfff6d6,'#d9a020'],['Lollipop','Sweet Treats',0xffe3ec,'#ee5d8f']]};
-const tiles=SETS[new URLSearchParams(location.search).get('set')||'base'];
+const QS=new URLSearchParams(location.search);
+// ?glow=Name,Name,... draws the game's Glow look from tools/out/glow.json (written by gen-parts.js) on dark tiles
+let GJ=null;if(QS.get('glow')){GJ=await (await fetch('glow.json')).json();SETS.glow=QS.get('glow').split(',').map(n=>[n,'GLOW',0x1c1638,'#a45cff']);
+  for(const n of Object.keys(GJ))builders[n]=g=>{for(const p of GJ[n]){const o=p[11]===2?{e:1,r:.4,ns:1}:p[11]===1?{e:.62,r:.45}:undefined;(p[0]===1?E:p[0]===2?C:B)(g,p[1],[p[2],p[3],p[4]],[p[5],p[6],p[7]],[p[8],p[9],p[10]],o)}};}
+const tiles=SETS[QS.get('glow')?'glow':(QS.get('set')||'base')];
 const only=new URLSearchParams(location.search).get('only');
 const cam=new THREE.PerspectiveCamera(26,TW/TH,.1,100);
 tiles.forEach(([name,set,bg,chip],i)=>{const col=i%2,row=Math.floor(i/2);
