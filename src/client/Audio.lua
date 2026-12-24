@@ -48,6 +48,7 @@ local IDS = {
 	fireworks = 9114447104,
 	jingle = 9113849492, -- Coins Or Keys Jingle 6 (ProSoundEffects, 1 s): Coins from your shelf (Mac asked for a coin jingle)
 	spray = 9119522956, -- Spray Paint 4 (ProSoundEffects, 1 s): painting your tent (it played the capsule's balloon pop; Mac: "sounds wrong")
+	sparkle = 9126073001, -- Synth Sparkle Tone High Pitch Bell Tone Ding (ProSoundEffects, 1 s): picking a squishy's colour in the Dex
 	fire = 9114446277, -- Fire Whoosh 6 (ProSoundEffects, 2 s): squeezing a dragon
 	-- the crowd that reacts when someone shows off a new squishy (Mac: "a audible golf clap and ooh/haha and
 	-- groupies screaming when you get the legendary chase"); all ProSoundEffects, picked by name, unheard
@@ -71,7 +72,7 @@ local IDS = {
 	squeak5 = 9119536579,
 }
 -- squeaks were at the default 0.7 (Mac: "The intro squish noise is loud turn it down")
-local VOLUME = { squeak1 = 0.3, squeak2 = 0.3, squeak3 = 0.3, squeak4 = 0.3, squeak5 = 0.3, music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, fire = 0.5, spray = 0.5, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
+local VOLUME = { squeak1 = 0.3, squeak2 = 0.3, squeak3 = 0.3, squeak4 = 0.3, squeak5 = 0.3, music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, sparkle = 0.45, fire = 0.5, spray = 0.5, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
 
 local folder = Instance.new("Folder")
 folder.Name = "SquishyAudio"

@@ -650,7 +650,7 @@ local function pickBuddy(id)
 end
 function showDex()
 	Panels.showDex(playerGui, state, pickBuddy, function(id, look)
-		Audio.play("pop")
+		Audio.play("sparkle") -- was the capsule's balloon pop (Mac: "sounds wrong")
 		state.look = state.look or {}
 		state.look[id] = look
 		SetLook:FireServer(id, look)
