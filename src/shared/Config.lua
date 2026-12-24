@@ -76,4 +76,7 @@ Config.TentColours = {
 -- (30 is the coordinator's number, told to Mac).
 Config.RideGrandMinutes = 30
 
+-- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
+Config.RideSpin = false
+
 return Config

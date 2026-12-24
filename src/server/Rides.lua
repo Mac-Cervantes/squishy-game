@@ -12,6 +12,8 @@
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
 local Rides = {}
 
 local rgb = Color3.fromRGB
@@ -24,7 +26,7 @@ local R = 4 -- capsule radius
 local D = 9 -- depth of the channel a capsule falls in, between the back wall and the unseen front glass
 local GRAVITY = 0.4 -- tune: the share of real gravity a falling capsule feels, so a drop lasts long enough to enjoy
 local LEAN = 45 -- tune: sideways push of the lean buttons, studs per second squared
-local KICK = 60 -- tune: speed a bumper throws a capsule away at
+local KICK = 45 -- tune: speed a bumper throws a capsule away at
 local MAX_SECONDS = 45 -- a ride that has not ended by now is ended for you
 local SOUNDS = { -- from Roblox's free sound library, picked by name; not heard by Claude
 	pop = 9113263649, -- the game's own capsule pop
@@ -94,8 +96,8 @@ end
 local function glow(parent, colour)
 	local l = Instance.new("PointLight")
 	l.Color = colour
-	l.Range = 40
-	l.Brightness = 0.4 -- kept weak: bright lights glared white on a phone
+	l.Range = 50
+	l.Brightness = 0.9 -- (0.4 left the board too dark for Mac; the plaza's own glare came from bloom, which is off)
 	l.Shadows = false
 	l.Parent = parent
 end
@@ -206,13 +208,15 @@ local function buildDrop()
 	end
 	local wide, mid = 2 * HW + 22, -7 -- the whole cabinet, lane included
 	block(Vector3.new(wide, 6, D + 6), L(mid, 3), rgb(122, 31, 61), { Name = "DropBase" })
-	block(Vector3.new(wide - 3, Y1 + 6, 1), L(mid, (Y1 + 6) / 2, -0.5), NIGHT, { Name = "DropBack" })
+	-- the back wall glows a little by itself (Neon), because Mac's first look at it was a near-black slab
+	block(Vector3.new(wide - 3, Y1 + 6, 1), L(mid, (Y1 + 6) / 2, -0.5), rgb(74, 58, 168), { Name = "DropBack", Material = Enum.Material.Neon })
 	block(Vector3.new(wide - 3, Y1 + 10, 1), L(mid, (Y1 + 10) / 2, D + 0.5), CREAM, { Transparency = 1, Name = "DropGlass" })
 	striped(Vector3.new(3, Y1 + 8, D + 3), L(HW + 1.5, (Y1 + 8) / 2), "Y", 16)
-	striped(Vector3.new(3, Y1 - 22, D + 3), L(-(HW + 1.5), (Y1 - 22) / 2), "Y", 13) -- stops short of the top, where the lane opens into the field
+	-- the wall between the lane and the pegs goes all the way up, so nothing can fall back into the lane.
+	-- A launched capsule is carried through it by the server before it is let go.
+	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 1.5), (Y1 + 8) / 2), "Y", 16)
 	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 15.5), (Y1 + 8) / 2), "Y", 16)
 	striped(Vector3.new(wide, 3, D + 3), L(mid, Y1 + 9.5), "X", 16)
-	block(Vector3.new(14, 3, D), L(-(HW + 13), Y1 + 4) * CFrame.Angles(0, 0, math.pi / 4), CREAM) -- the top corner that turns a launched capsule into the field
 	for k = 0, 25 do
 		for _, u in { HW + 1.5, -(HW + 15.5) } do
 			bulb(L(u, 5 + k * (Y1 + 2) / 25, D + 2), k + 1)
@@ -230,13 +234,15 @@ local function buildDrop()
 		end
 	end
 	spring(b, b.laneU, 19.9)
-	-- pegs: rows 10 apart, every other row shifted half a step, so a capsule 8 wide always has a way down
+	-- pegs: wide apart (Mac: "The space between the pegs need to be wider"). Rows are 14 apart and pegs 19
+	-- apart, every other row shifted half a step; a capsule is 8 wide. Four of them are bumpers, none in the
+	-- top two rows (a bumper up there threw Mac back into the launch lane again and again).
+	local BUMPERS = { [1] = 2, [3] = 1, [4] = 3, [5] = 2 } -- row (0 is the lowest) = which peg of that row
 	local row = 0
-	for y = Y0 + 14, Y1 - 10, 10 do
-		local us = row % 2 == 0 and { -27, -13.5, 0, 13.5, 27 } or { -20.25, -6.75, 6.75, 20.25 }
+	for y = Y0 + 14, Y1 - 10, 14 do
+		local us = row % 2 == 0 and { -19, 0, 19 } or { -9.5, 9.5 }
 		for i, u in us do
-			local isBumper = (row % 3 == 1 and i == (row % 2 == 0 and 2 or 1) + math.floor(row / 3) % 3) or (row % 4 == 2 and i == 4)
-			if isBumper then
+			if BUMPERS[row] == i then
 				bumper(b, u, y)
 			else
 				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
@@ -257,7 +263,9 @@ local function buildDrop()
 		end
 	end
 	glow(block(Vector3.new(1, 1, 1), L(0, 12, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(255, 220, 150))
-	glow(block(Vector3.new(1, 1, 1), L(0, 80, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(200, 170, 255))
+	for y = 40, 130, 30 do
+		glow(block(Vector3.new(1, 1, 1), L(0, y, D + 4), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(255, 235, 210))
+	end
 	-- the two cannons, under their slots, aimed at the splat board
 	local aim = (b.target * CFrame.new(0, 40, 0)).Position
 	b.cannons = {}
@@ -309,9 +317,6 @@ local function buildDrop()
 end
 
 function drop.check(lp)
-	if lp.X < -drop.HW - 3 and lp.Y < 30 then
-		return { relaunch = true } -- it bounced back down the launch lane: shoot it up again
-	end
 	if lp.Y < drop.Y0 - 2 then
 		return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
 	end
@@ -505,7 +510,8 @@ local function alive(player, char)
 end
 
 -- seal the player in a capsule at cf. The capsule is the root of the pair, so the server moves both.
-local function seat(player, char, cf)
+local function seat(player, char, b)
+	local cf = b.start
 	local n = 0
 	for _ in riders do
 		n += 1
@@ -516,7 +522,7 @@ local function seat(player, char, cf)
 	capsule.Size = Vector3.new(2 * R, 2 * R, 2 * R)
 	capsule.Material = Enum.Material.SmoothPlastic -- (Glass was invisible on a phone)
 	capsule.Color = CAPS[(player.UserId + n) % #CAPS + 1]
-	capsule.Transparency = 0.6
+	capsule.Transparency = 0.78 -- (0.6 looked like a murky grey ball at night)
 	capsule.TopSurface = Enum.SurfaceType.Smooth
 	capsule.BottomSurface = Enum.SurfaceType.Smooth
 	capsule.CastShadow = false
@@ -524,6 +530,11 @@ local function seat(player, char, cf)
 	capsule.RootPriority = 127
 	capsule.CFrame = cf
 	capsule.Parent = root
+	local lamp = Instance.new("PointLight") -- lights the rider, who was a dark shape in a dark ball
+	lamp.Range = 14
+	lamp.Brightness = 1.2
+	lamp.Shadows = false
+	lamp.Parent = capsule
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	hum.PlatformStand = true
 	for _, d in char:GetDescendants() do
@@ -539,12 +550,16 @@ local function seat(player, char, cf)
 	weld.Parent = capsule
 	local st = { ball = capsule, lean = 0, char = char }
 	riders[player] = st
-	RideRemote:FireClient(player, true)
+	-- the client holds its camera out in front of the board, looking at the capsule
+	RideRemote:FireClient(player, true, capsule, (b.cf * CFrame.new(0, 0, 1)).Position - b.cf.Position)
 	return st
 end
 
 -- let the player out, standing at cf (nil when they left or died: just tidy up)
 local function finish(player, st, cf)
+	if riders[player] ~= st then
+		return
+	end
 	riders[player] = nil
 	st.ball:Destroy() -- takes the weld with it
 	local char = st.char
@@ -561,12 +576,28 @@ local function finish(player, st, cf)
 				d.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
 			end
 		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and player.Parent then
+			pcall(function()
+				hrp:SetNetworkOwner(player) -- hand the body back to its player
+			end)
+		end
 		if cf then
+			-- On Mac's first play the ride ended and left them standing inside the board: the server moved
+			-- the body while the phone was taking it back, and the phone's own idea of where it stood won.
+			-- So the phone is told to move itself too (below), and the server checks again a moment later.
 			char:PivotTo(cf)
+			for _, after in { 0.3, 1 } do
+				task.delay(after, function()
+					if char.Parent and not riders[player] and (char:GetPivot().Position - cf.Position).Magnitude > 25 then
+						char:PivotTo(cf)
+					end
+				end)
+			end
 		end
 	end
 	if player.Parent then
-		RideRemote:FireClient(player, false)
+		RideRemote:FireClient(player, false, cf)
 	end
 end
 
@@ -699,6 +730,7 @@ local function cannonShot(player, st, cannon)
 		return false
 	end
 	st.ball.Transparency = 1 -- the capsule is gone; from here the unseen ball only carries the player
+	RideRemote:FireClient(player, true, nil, nil) -- the camera goes back to following the player for the flight
 	st.ball.CanCollide = false
 	task.wait(0.6)
 	if not alive(player, st.char) then
@@ -732,12 +764,8 @@ local function cannonShot(player, st, cannon)
 	end)
 end
 
-local function ride(player, b)
-	local char = player.Character
-	if riders[player] or not char or not char:FindFirstChild("HumanoidRootPart") or not alive(player, char) then
-		return
-	end
-	local st = seat(player, char, b.start)
+local function rideSteps(player, b, st)
+	local char = st.char
 	play(st.ball, "pop", 0.5, 1.3)
 	local found = launchAndFall(player, st, b)
 	if not found then
@@ -790,6 +818,22 @@ local function ride(player, b)
 	finish(player, st, out)
 end
 
+local function ride(player, b)
+	local char = player.Character
+	if riders[player] or not char or not char:FindFirstChild("HumanoidRootPart") or not alive(player, char) then
+		return
+	end
+	local st = seat(player, char, b)
+	-- whatever goes wrong inside, the rider is always let out by the gate
+	local ok, err = pcall(rideSteps, player, b, st)
+	if not ok then
+		warn("ride failed:", err)
+	end
+	if riders[player] == st then
+		finish(player, st, alive(player, char) and b.exit or nil)
+	end
+end
+
 -- world: the table World.build returned. remote(class, name) makes a remote in the game's Remotes folder.
 function Rides.start(world, remote)
 	root = Instance.new("Folder")
@@ -804,14 +848,18 @@ function Rides.start(world, remote)
 		PhysicsService:CollisionGroupSetCollidable("Rider", "Default", false)
 		PhysicsService:CollisionGroupSetCollidable("Rider", "Rider", false)
 	end)
+	local boards = { drop }
 	buildDrop()
-	buildSpin()
-	for _, wheel in spin.wheels do
-		pcall(function()
-			wheel:SetNetworkOwner(nil)
-		end)
+	if Config.RideSpin then -- switched off for now (Mac: "I need the other board removed because this one isn't functioning properly")
+		buildSpin()
+		for _, wheel in spin.wheels do
+			pcall(function()
+				wheel:SetNetworkOwner(nil)
+			end)
+		end
+		table.insert(boards, spin)
 	end
-	for _, b in { drop, spin } do
+	for _, b in boards do
 		b.prompt.Triggered:Connect(function(player)
 			task.spawn(ride, player, b)
 		end)

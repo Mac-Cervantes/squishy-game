@@ -843,7 +843,7 @@ do
 	for _, d in rides:GetDescendants() do
 		if d.ClassName == "ProximityPrompt" then prompts[d.ObjectText] = d end
 	end
-	check(prompts["CAPSULE DROP"] ~= nil and prompts["CAPSULE SPIN"] ~= nil, "each ride has a gate with a prompt in the plaza")
+	check(prompts["CAPSULE DROP"] ~= nil, "Capsule Drop has a gate with a prompt in the plaza")
 	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
 	local hum = me.Character:FindFirstChildOfClass("Humanoid")
 	local function capsule() return rides:FindFirstChild("RideCapsule") end
@@ -897,6 +897,7 @@ do
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(50)
 	check(capsule() == nil and hum.PlatformStand == false, "a ride that goes on too long ends by itself")
+	if prompts["CAPSULE SPIN"] then
 	-- Capsule Spin
 	prompts["CAPSULE SPIN"].Triggered:Fire(me)
 	pump(3)
@@ -909,6 +910,9 @@ do
 	capsule().CFrame = CFrame.new(111.5, 18, 6) -- the tray at the bottom
 	pump(1.5)
 	check(capsule() == nil, "missing every cup ends the ride at the tray")
+	else
+		check(rides:FindFirstChild("SpinBack") == nil, "Capsule Spin is switched off and not built")
+	end
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end
 print("== scene for the preview picture")

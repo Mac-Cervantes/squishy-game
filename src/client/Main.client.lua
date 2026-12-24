@@ -1313,11 +1313,39 @@ do
 	UserInputService.InputEnded:Connect(function(input)
 		key(input, false)
 	end)
-	Ride.OnClientEvent:Connect(function(on)
+	-- While you fall through the pegs the camera stands out in front of the board and looks at your capsule,
+	-- so you can see the pegs and the other players. (Left alone, Roblox's camera sat close and tilted.)
+	local RunService = game:GetService("RunService")
+	local watch, normal
+	RunService.RenderStepped:Connect(function()
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		if riding and watch and watch.Parent and normal then
+			local p = watch.Position
+			cam.CameraType = Enum.CameraType.Scriptable
+			cam.CFrame = CFrame.lookAt(p + normal * 24 + Vector3.new(0, 3, 0), p) -- 24 keeps it behind the tents
+		elseif cam.CameraType == Enum.CameraType.Scriptable then
+			cam.CameraType = Enum.CameraType.Custom
+		end
+	end)
+	Ride.OnClientEvent:Connect(function(on, capsule, out)
 		riding = on == true
+		watch, normal = nil, nil
+		if riding and typeof(capsule) == "Instance" and typeof(out) == "Vector3" then
+			watch, normal = capsule, out
+		end
 		held.left, held.right = false, false
 		for _, b in buttons do
 			b.Visible = riding
+		end
+		-- the ride is over: stand where the server says (the phone moves its own player most reliably)
+		if not riding and typeof(capsule) == "CFrame" then
+			local char = Players.LocalPlayer.Character
+			if char then
+				char:PivotTo(capsule)
+			end
 		end
 	end)
 end
