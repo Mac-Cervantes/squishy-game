@@ -40,7 +40,7 @@ Config.GoldRange = 14
 -- The Coin machine also takes Robux, but only from a player who is short of Coins (Mac: "The regular gumball
 -- machine should take Robux too", "But only when they don't have coins"). Same capsule, same odds as for Coins.
 -- A second Developer Product; 0 = not offered.
-Config.BasicProductId = 0
+Config.BasicProductId = 3751188436 -- sent by Mac 2026-12-24 with no name; taken to be "Basic Capsule" (the key cannot look products up)
 Config.BasicRobux = 10 -- Robux; only what the button says, the real price is the product's -- studs from the Gold machine at which its button replaces the Coin one
 Config.FreeCapsules = 3 -- free openings for a new player
 Config.StarterChoices = { "Bunny", "Octopus", "Whale" } -- (the Dragon is a chase squishy now, so it is not handed out)

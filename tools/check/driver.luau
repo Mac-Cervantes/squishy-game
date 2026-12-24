@@ -769,8 +769,8 @@ print("== the Gold machine (Robux)")
 	-- the Coin machine takes Robux too, but only from a player short of Coins
 	hrp._props.CFrame = CFrame.new(0, 3.6, 12)
 	pump(1)
-	check(string.find(textOf(pay), "Robux") == nil, "with no product set the Coin machine never mentions Robux (" .. textOf(pay) .. ")")
-	Cfg.BasicProductId = 778
+	check(Cfg.BasicProductId == 3751188436, "the Coin machine's Robux option is set to Mac's second product")
+	Cfg.BasicProductId = 778 -- (a stand-in id for the rest of this test)
 	local st = state()
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, st)
 	pump(0.5)
@@ -780,7 +780,7 @@ print("== the Gold machine (Robux)")
 	Data.get(me).coins = 40
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
 	pump(0.5)
-	check(string.find(textOf(pay), " / 100") ~= nil and string.find(textOf(pay), "10 Robux") ~= nil and button(hud, "^Odds$").Visible, "short of Coins, the button offers Robux with the Odds button beside it (" .. textOf(pay) .. ")")
+	check(string.find(textOf(pay), " / 100") ~= nil and string.find(textOf(pay), "or %d+ Robux") ~= nil and button(hud, "^Odds$").Visible, "short of Coins, the button offers Robux with the Odds button beside it (" .. textOf(pay) .. ")")
 	PROMPTED = nil
 	pay.MouseButton1Click:Fire()
 	check(PROMPTED == 778, "tapping it asks Roblox to sell the Basic capsule")
@@ -790,7 +790,7 @@ print("== the Gold machine (Robux)")
 	local r = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke(me)
 	local st2 = state()
 	check(r.id ~= nil and st2.paid == 0 and st2.coins >= 40, "it opens a normal capsule and leaves the Coins alone")
-	Cfg.BasicProductId = 0
+	Cfg.BasicProductId = 3751188436
 	-- the server's Gold rolls: never a Common
 	local Server = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke
 	POLICY_RESTRICTED = true
