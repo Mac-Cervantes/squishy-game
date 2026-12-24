@@ -210,7 +210,7 @@ do
 end
 local views = 0
 for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
-check(views == 31, "the Dex shows all 31 squishies (" .. views .. ")")
+check(views == 32, "the Dex shows all 32 squishies (" .. views .. ")")
 GUISHOT("5-dex", gui)
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
@@ -372,7 +372,7 @@ do
 	local S = modules[Shared:FindFirstChild("Squishies")].value
 	local sum = 0
 	for _, o in S.basicOdds() do sum += o.each * o.count end
-	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 31 and S.Total == 130 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 32 and S.Total == 131 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
 end
 print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
 print("      Glow " .. tostring(glows))
@@ -730,7 +730,7 @@ do -- dragons spit fire when squeezed
 	check(m ~= nil and m:FindFirstChild("Fire") ~= nil and m.Position.Z > 0, "a squeezed dragon breathes fire forward out of its mouth")
 	local n = 0
 	for _, sq in Squishies.List do if sq.fire then n += 1 end end
-	check(n == 5, "all five dragons breathe fire, nothing else does")
+	check(n == 6, "all six dragons breathe fire, nothing else does")
 	SBuilder.destroy(d)
 end
 print("== the Gold machine (Robux)")

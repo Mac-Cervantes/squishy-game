@@ -104,7 +104,7 @@ for (const name of Object.keys(builders)) {
   for (const p of cur) if (!FACE.has(p.c)) { const v = p.s[0] * p.s[1] * p.s[2]; vol[p.c] = (vol[p.c] || 0) + v; total += v; }
   const main = +Object.keys(vol).sort((a, b) => vol[b] - vol[a])[0];
   const body = new Set(Object.keys(vol).filter(c => vol[c] >= total * 0.08).map(Number)); // the big colours; small accents keep theirs
-  const generalGold = c => !body.has(c) ? null : c === main ? GOLD : lum(c) > lum(main) ? GOLD2 : GOLD3;
+  const generalGold = c => (name === 'Dragon' && c === 0xa8f0cc) ? GOLD2 /* Mac: "The gold dragon needs a gold nose not green" */ : !body.has(c) ? null : c === main ? GOLD : lum(c) > lum(main) ? GOLD2 : GOLD3;
   const generalRainbow = (c, p) => { if (!body.has(c)) return null; const rad = Math.hypot(p[0], p[2]); let a = Math.atan2(p[2], p[0]) / D; if (a < 0) a += 360;
     return RB[((rad < .4 ? 0 : Math.floor(a / 45)) + Math.floor(p[1] / 0.9)) % 8]; };
   const sm = SAMPLE[name] || {};

@@ -46,7 +46,7 @@ Builder.hex = hex -- 0xrrggbb to a Color3
 
 -- Squishies that are another squishy's model in one fixed colour: id = { model, look }.
 local ALIAS = {
-	["Sky Dragon"] = { "Dragon", 2 }, ["Rose Dragon"] = { "Dragon", 3 }, ["Gold Dragon"] = { "Dragon", 4 }, ["Rainbow Dragon"] = { "Dragon", 5 },
+	["Sky Dragon"] = { "Dragon", 2 }, ["Rose Dragon"] = { "Dragon", 3 }, ["Gold Dragon"] = { "Dragon", 4 }, ["Rainbow Dragon"] = { "Dragon", 5 }, ["Glow Dragon"] = { "Dragon", 6 },
 }
 
 function Builder.has(id)

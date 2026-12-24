@@ -20,6 +20,8 @@ Squishies.List = {
 	{ id = "Rose Dragon", set = "Mythical Beasts", squeak = 4, pitch = 1.05, min = 5, oneColour = true, fire = true },
 	{ id = "Gold Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.75, min = 5, oneColour = true, fire = true },
 	{ id = "Rainbow Dragon", set = "Mythical Beasts", squeak = 4, pitch = 1.15, min = 5, oneColour = true, fire = true },
+	-- Mac, 2026-12-24: "add the glow dragon" (a sixth dragon, none dropped)
+	{ id = "Glow Dragon", set = "Mythical Beasts", squeak = 4, pitch = 0.9, min = 5, oneColour = true, fire = true },
 	{ id = "Octopus", set = "Sea Creatures", squeak = 5, pitch = 1.0 },
 	{ id = "Whale", set = "Sea Creatures", squeak = 4, pitch = 0.7 },
 	{ id = "Oak Tree", set = "Nature Nook", squeak = 1, pitch = 0.8 },
