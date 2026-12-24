@@ -76,13 +76,13 @@ box([D+6,6,2*HW+8],[BX+D/2,3,0],'#7a1f3d');
 for(let i=0;i<8;i++) box([.4,6.05,(2*HW+8)/16],[BX+D+3,3,-HW-4+(2*HW+8)/16*(2*i+.5)],'#f3ecf7');
 box([1,Y1+6,2*HW],[BX-.5,(Y1+6)/2,0],'#2b1a5e');
 for(let i=0;i<80;i++){const u=(Math.sin(i*91.7)*.5)*2*HW*.95,y=Y0+((i*37.37)%1)*(Y1-Y0); if(y<Y1) ball(.5,[BX+.1,y,u],'#fff6c0',{neon:true});}
-for(const s of[-1,1]){ box([D+3,Y1+8,3],[BX+D/2,(Y1+8)/2,s*(HW+1.5)],'#c8243f'); for(let k=0;k<16;k++) box([D+3.2,5,3.2],[BX+D/2,5+k*10,s*(HW+1.5)],'#f3ecf7'); }
+for(const s of[-1,1]){ const h=s>0?Y1-22:Y1+8; box([D+3,h,3],[BX+D/2,h/2,s*(HW+1.5)],'#c8243f'); for(let k=0;k<16;k++) if(5+k*10<h-3) box([D+3.2,5,3.2],[BX+D/2,5+k*10,s*(HW+1.5)],'#f3ecf7'); }
 box([D+3,3,2*HW+6],[BX+D/2,Y1+9.5,0],'#c8243f');
 // glass front (faint)
 box([.2,Y1-6,2*HW],[BX+D,(Y1+6)/2+3,0],'#bfe6ff',{op:.07});
 // marquee bulbs
 const bc=['#ffd84a','#ff6fae','#63e0ff','#9dff7a'];
-for(let k=0;k<=40;k++){ for(const s of[-1,1]) ball(1.5,[BX+D+2,4+k*(Y1+6)/40,s*(HW+1.5)],bc[k%4],{neon:true}); }
+for(let k=0;k<=40;k++){ for(const s of[-1,1]) if(s<0||4+k*(Y1+6)/40<Y1-23) ball(1.5,[BX+D+2,4+k*(Y1+6)/40,s*(HW+1.5)],bc[k%4],{neon:true}); }
 for(let k=1;k<16;k++) ball(1.5,[BX+D+2,Y1+9.5,-HW+k*(2*HW)/16],bc[k%4],{neon:true});
 // crown sign
 P(new THREE.CylinderGeometry(.5,.5,1,40,1,false,0,Math.PI),[52,D+2,52],[BX+D/2,Y1+11,0],'#5a2fb0',{rot:[0,0,Math.PI/2]});
@@ -101,13 +101,19 @@ const pay=['+1','+2','+5','+10','+5','+2','+1'], sc=['#4aa3ff','#49d17d','#ffb13
 for(let i=0;i<=7;i++) box([D,Y0-5,1.2],[BX+D/2,6+(Y0-5)/2,-HW+i*SW],'#f3ecf7');
 for(let i=0;i<7;i++){ const u=-HW+(i+.5)*SW; box([.6,Y0-6,SW-1.2],[BX+.4,6+(Y0-6)/2,u],sc[i],{em:sc[i],ei:.5}); box([D,.8,SW-1.2],[BX+D/2,6.4,u],sc[i],{em:sc[i],ei:.4});
   label(pay[i],SW-1.5,3.4,[BX+D+3.25,3.2,u],{cw:256,ch:128,fs:92,fill:'#ffe066',stroke:'#5a1030',lw:14}); }
-// top deck + lift tower (left side as seen from the plaza = +z... put on -z)
-const LZ=(HW+10);
-box([14,Y1+4,14],[BX+D/2,(Y1+4)/2,LZ],'#3b2a7a'); for(let k=0;k<16;k++) box([14.3,4,14.3],[BX+D/2,6+k*10,LZ],k%2?'#f3ecf7':'#ffb13d');
-box([16,1.2,2*HW+26],[BX+D/2-1,Y1+4.6,6],'#d9a441'); // deck
-P(cylY,[20,1.5,20],[BX+D/2,Y1+16,LZ],'#c8243f'); P(new THREE.ConeGeometry(.5,1,24),[22,9,22],[BX+D/2,Y1+21,LZ],'#f3ecf7'); for(const dz of[-6,6])for(const dx of[-6,6]) P(cylY,[.7,12,.7],[BX+D/2+dx,Y1+10,LZ+dz],'#f3ecf7');
-box([10,.8,10],[BX+D+8,52,LZ],'#ffd84a',{em:'#ffd84a',ei:.3}); for(const dz of[-4.6,4.6]) box([.5,Y1-52,.5],[BX+D+8,52+(Y1-52)/2,LZ+dz],'#f3ecf7'); // lift car on rails
-box([.5,Y1+4,.5],[BX+D+3.2,(Y1+4)/2,LZ-4.6],'#f3ecf7');box([.5,Y1+4,.5],[BX+D+3.2,(Y1+4)/2,LZ+4.6],'#f3ecf7');
+// plunger launch lane up the side (pinball style)
+const LZ=HW+8.5, OZ=HW+15.5, PH=Y1-6;
+box([1,Y1+6,11],[BX-.5,(Y1+6)/2,LZ],'#3a2472'); box([D+6,6,16],[BX+D/2,3,LZ+1],'#7a1f3d');
+box([D+3,PH,3],[BX+D/2,PH/2,OZ],'#c8243f'); for(let k=0;k<15;k++) box([D+3.2,5,3.2],[BX+D/2,5+k*10,OZ],'#f3ecf7');
+for(let k=0;k<=36;k++) ball(1.5,[BX+D+2,4+k*(PH-4)/36,OZ],bc[k%4],{neon:true});
+box([.2,Y1,11],[BX+D,Y1/2+6,LZ],'#bfe6ff',{op:.08});
+for(let y=30;y<Y1-14;y+=13) for(const sg of[-1,1]) box([.3,1.1,5],[BX+.2,y,LZ+sg*1.6],'#ffe066',{neon:true,rot:[sg*.7,0,0]}); // up chevrons
+{const cy=PH, cz=HW+1.5, R=14; for(let k=0;k<=10;k++){const an=k/10*Math.PI/2; box([D+3,2.2,2.6],[BX+D/2,cy+Math.sin(an)*R,cz+Math.cos(an)*R],k%2?'#f3ecf7':'#c8243f',{rot:[-an,0,0]}); ball(1.4,[BX+D+2,cy+Math.sin(an)*R,cz+Math.cos(an)*R],bc[k%4],{neon:true});}}
+// spring plunger + entrance
+for(let k=0;k<7;k++) P(cylY,[6.5,.7,6.5],[BX+D/2,6.6+k*1.15,LZ],k%2?'#c9ccd6':'#8d92a3',{metal:.4,rough:.3});
+P(cylY,[8.5,1.4,8.5],[BX+D/2,15.2,LZ],'#ff3b57',{em:'#ff3b57',ei:.5});
+box([10,5.6,9],[BX+D+8,2.8,LZ],'#d9a441'); for(let k=0;k<4;k++) box([2.5,1.4*(4-k),9],[BX+D+14.2+k*2.5,.7*(4-k),LZ],'#d9a441');
+for(const dz of[-4.8,4.8]) box([.8,11,.8],[BX+D+12,11,LZ+dz],'#f3ecf7'); box([.9,2.4,10.6],[BX+D+12,17.5,LZ],'#5a2fb0'); for(let k=0;k<5;k++) ball(1.2,[BX+D+12.6,17.5,LZ-4+k*2],bc[k%4],{neon:true});
 // people + capsules
 const skins=['#f2c58f','#c98a5a','#8d5a3a','#ffd9b0'], shirts=['#ff4f8b','#4aa3ff','#49d17d','#ffb13d','#b48cff','#ff6a3d','#3ad6c5'];
 function person(i){ const g=new THREE.Group(), sk=skins[i%4], sh=shirts[i%7], pa=['#2d3a66','#3a2d4f','#254a3a'][i%3];
@@ -122,18 +128,19 @@ function capsule(i,pos,tilt,col){ const g=new THREE.Group(); g.position.set(...p
   P(new THREE.TorusGeometry(.5,.03,10,48),[R,R,R],[0,0,0],'#ffffff',{parent:g,rot:[Math.PI/2,0,0],em:'#ffffff',ei:.4});
   ball(1.2,[1.2,R*.33,-R*.22],'#ffffff',{parent:g,op:.5,neon:true}); scene.add(g); return g; }
 const cx=BX+D/2, cc=['#ff5d9e','#4ab8ff','#ffc93d','#7be36a','#b48cff','#ff7a45'];
-window.caps=[[0,[cx,137,-3],.3],[7,[cx,121,-16],1.9],[8,[cx,108,14],-2.4],[9,[cx,95.5,-11.5],.5],[10,[cx,80,-20],-1.2],[1,[cx,60,11.5],-.9],[2,[cx,56.5,4.2],1.4],[3,[cx,44,-15],2.6],[4,[cx,33,-1],-2.1],[5,[cx,21.5,17],.7],[6,[cx,10.6,-HW+SW*1.5],0]];
+window.caps=[[0,[cx,146,21],.3],[7,[cx,121,-16],1.9],[8,[cx,108,14],-2.4],[9,[cx,95.5,-11.5],.5],[10,[cx,80,-20],-1.2],[1,[cx,60,11.5],-.9],[2,[cx,56.5,4.2],1.4],[3,[cx,44,-15],2.6],[4,[cx,33,-1],-2.1],[5,[cx,21.5,17],.7],[6,[cx,10.6,-HW+SW*1.5],0]];
 for(const [i,p,t] of caps) capsule(i,p,t,cc[i%6]);
 // bump star between the two touching capsules
 function star(y,u,sz){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.beginPath();for(let k=0;k<16;k++){const r=k%2?22:60,a=k*Math.PI/8;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);}g.closePath();g.fillStyle='#fff7b0';g.strokeStyle='#ff9d2e';g.lineWidth=6;g.fill();g.stroke();
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.position.set(BX+D+.9,y,u);m.rotation.y=Math.PI/2;m.renderOrder=9;scene.add(m);}
 star(58.3,7.8,7); star(90.3,-15.6,8); for(const [y,u,d] of [[91.6,-14.6,1],[92.6,-13.9,.8]]) ball(d,[BX+D+.5,y,u],'#fff7b0',{neon:true});
 // waiting on the deck, in the lift, watching below
-capsule(7,[cx,Y1+9.3,12],0,cc[1]); const w1=person(8); w1.position.set(cx,Y1+8.2,22); w1.rotation.y=Math.PI/2; scene.add(w1);
-const w2=person(9); w2.position.set(BX+D+8,55.4,LZ); w2.rotation.y=Math.PI/2; scene.add(w2);
+capsule(11,[cx,19.9,LZ],0,cc[1]); capsule(12,[cx,96,LZ],.25,cc[4]);
+for(const [dz,l] of [[-2.4,16],[0,22],[2.4,14]]) box([.3,l,.5],[cx,90-l/2,LZ+dz],'#ffffff',{op:.5,neon:true});
+const w1=person(8); w1.position.set(BX+D+8,8.6,LZ); w1.rotation.y=-Math.PI/2; scene.add(w1); const w2=person(9); w2.position.set(BX+D+24,3,LZ+1); w2.rotation.y=-Math.PI/2; scene.add(w2);
 [[-92,3],[-89,-4],[-95,-9],[-86,7]].forEach(([x,z],k)=>{const w=person(10+k); w.position.set(x,3,z); w.rotation.y=-Math.PI/2+(k-1.5)*.3; scene.add(w);});
 for(const [y,z,c] of [[110,0,'#ffd0a0'],[140,-10,'#c9b0ff'],[80,12,'#ffe0b0'],[50,0,'#ffd0a0'],[20,-20,'#ff9ad0'],[20,20,'#9ad8ff'],[75,10,'#fff0c0']]){const l=new THREE.PointLight(rgb(c),260,70,1.4); l.position.set(BX+D+10,y,z); scene.add(l);}
-views.ride={at:[10,46,-22],look:[-112,84,4],fov:80}; views.ride2={at:[-40,10,-10],look:[-112,84,2],fov:95}; views.inside={at:[BX+D+19,58,8.5],look:[cx,53.5,7],fov:74};
+views.ride={at:[10,46,-16],look:[-112,84,9],fov:80}; views.launch={at:[-72,16,22],look:[-112,34,38],fov:80}; views.ride2={at:[-40,10,-10],look:[-112,84,2],fov:95}; views.inside={at:[BX+D+19,58,8.5],look:[cx,53.5,7],fov:74};
 if(q.get('hud')){ P(new THREE.ConeGeometry(.5,1,4),[2.2,2.6,2.2],[cx,66.6,11.5],'#ffe066',{neon:true,rot:[Math.PI,0,0]});
  const d=document.createElement('div'); d.innerHTML=`<style>.b{position:absolute;bottom:26px;width:92px;height:92px;border-radius:50%;background:rgba(40,20,80,.55);border:4px solid #fff;box-sizing:border-box}
  .b i{position:absolute;top:50%;left:50%;border:22px solid transparent;transform:translate(-50%,-50%)}.l{left:28px}.l i{border-right:32px solid #ffe066;margin-left:-14px}.r{right:28px}.r i{border-left:32px solid #ffe066;margin-left:14px}

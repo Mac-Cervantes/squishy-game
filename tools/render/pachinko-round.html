@@ -1,0 +1,150 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<!-- Draws the scene the test dumped (scene.json) so the carnival can be looked at without Roblox.
+     It is a rough stand-in: no Roblox lighting, no text on signs, no particles. -->
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1560), H = +(q.get('h') || 720);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+  vertexShader: 'varying vec3 p; void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'varying vec3 p; float h(vec3 v){return fract(sin(dot(floor(v*90.),vec3(12.9,78.2,37.7)))*43758.5);} void main(){vec3 n=normalize(p); float t=clamp(n.y*1.4+.1,0.,1.); vec3 c=mix(vec3(.16,.13,.38),vec3(.02,.03,.12),t); float s=step(.9975,h(n))*step(0.,n.y); gl_FragColor=vec4(c+s,1.);}' }));
+scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xb8b6ff, 0x6a5a88, 1.5));
+const moon = new THREE.DirectionalLight(0xcfd6ff, 1.0); moon.position.set(-30, 60, 40); scene.add(moon);
+const geoBall = new THREE.SphereGeometry(0.5, 28, 18), geoBox = new THREE.BoxGeometry(1, 1, 1);
+const geoCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 32); geoCyl.rotateZ(Math.PI / 2);
+const mats = new Map();
+function mat(p) {
+  const k = p.c.join() + p.m + p.t; if (mats.has(k)) return mats.get(k);
+  const c = new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace); let m;
+  if (p.m === 'Neon') m = new THREE.MeshBasicMaterial({ color: c });
+  else m = new THREE.MeshStandardMaterial({ color: c, roughness: p.m === 'Metal' ? .35 : .7, metalness: p.m === 'Metal' ? .3 : 0 });
+  if (p.t > 0) { m.transparent = true; m.opacity = 1 - p.t; m.depthWrite = false; }
+  mats.set(k, m); return m;
+}
+const parts = await (await fetch('scene.json')).json();
+for (const p of parts) {
+  const geo = p.s === 'Ball' || p.s === 'Ellipsoid' ? geoBall : p.s === 'Cylinder' ? geoCyl : geoBox;
+  const m = new THREE.Mesh(geo, mat(p)); const r = p.r; let s = p.z;
+  if (p.s === 'Ball') { const d = Math.min(...s); s = [d, d, d]; }
+  m.matrixAutoUpdate = false;
+  m.matrix.set(r[0], r[1], r[2], p.p[0], r[3], r[4], r[5], p.p[1], r[6], r[7], r[8], p.p[2], 0, 0, 0, 1).multiply(new THREE.Matrix4().makeScale(s[0], s[1], s[2]));
+  if (p.m === 'Neon' && Math.max(...p.z) < 3) { // warm pool of light around small bulbs and lamps
+    const l = new THREE.PointLight(new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace), 6, 22, 1.6); l.position.set(...p.p); if (Math.random() < .12) scene.add(l);
+  }
+  scene.add(m);
+}
+let views = {
+  spawn: { at: [0, 8.5, 29], look: [0, 12, -4], fov: 70 },   // what a new player sees first
+  machine: { at: [8, 6, 16], look: [0, 12, -4], fov: 60 },
+  tent: { at: [8.6, 7, 43], look: [13.3, 5.5, 66.7], fov: 62 },
+  shop: { at: [9, 6.5, -27], look: [0, 6, -47], fov: 62 },
+  rug: { at: [30, 34, -12], look: [0, 0, -12], fov: 62 },   // both machines and their rug from above
+  gold: { at: [20, 8, -38], look: [0, 6, -22], fov: 62 },   // the Gold machine behind the Coin one, seen from the Gift Shop   // inside the first player's tent
+  tent2: { at: [6.7, 12, 33.4], look: [13.3, 10, 66.7], fov: 62 },   // a two-floor tent from the plaza
+  stairs: { at: [18, 6, 59.65], look: [5.46, 5, 68.26], fov: 75 },
+  shelf: { at: [11.9, 5.5, 60], look: [14.4, 5.2, 72.2], fov: 62 },
+  upstairs: { at: [13.9, 15.5, 61.5], look: [15.96, 14.5, 71.9], fov: 62 },
+  top: { at: [0, 190, 1], look: [0, 0, 0], fov: 50 },
+  wide: { at: [70, 46, 95], look: [0, 8, -20], fov: 60 },
+};
+
+// ---------- capsule drop ride (sketch only, not in the game) ----------
+const BX=-116, FACE=1; // board back wall at x=BX, faces +x (the plaza); u runs along z
+for (let i=scene.children.length-1;i>=0;i--){const m=scene.children[i]; if(m.isMesh&&m!==sky){const e=m.matrix.elements; const x=e[12],y=e[13],z=e[14]; const big=Math.max(m.matrix.elements[0],1); if(x<-90&&x>-104&&Math.abs(z)<9&&y<12&&y>0.5) scene.remove(m);}}
+const rgb=h=>new THREE.Color(h);
+function P(geo,size,pos,col,o={}){ let m;
+  if(o.neon) m=new THREE.MeshBasicMaterial({color:rgb(col)}); else m=new THREE.MeshStandardMaterial({color:rgb(col),roughness:o.rough??.7,metalness:o.metal??0,emissive:rgb(o.em||0),emissiveIntensity:o.ei??1});
+  if(o.op!=null){m.transparent=true;m.opacity=o.op;m.depthWrite=false;}
+  const me=new THREE.Mesh(geo,m); me.scale.set(...size); me.position.set(...pos); if(o.rot) me.rotation.set(...o.rot); (o.parent||scene).add(me); return me; }
+const box=(s,p,c,o)=>P(geoBox,s,p,c,o), ball=(d,p,c,o)=>P(geoBall,[d,d,d],p,c,o);
+const cylY=new THREE.CylinderGeometry(.5,.5,1,32);
+function label(txt,w,h,pos,o={}){ const c=document.createElement('canvas'); c.width=o.cw||512; c.height=o.ch||128; const g=c.getContext('2d');
+  if(o.bg){g.fillStyle=o.bg;g.fillRect(0,0,c.width,c.height);} g.font=`900 ${o.fs||96}px "Arial Rounded MT Bold",Arial,sans-serif`; g.textAlign='center'; g.textBaseline='middle';
+  g.lineWidth=o.lw||10; g.strokeStyle=o.stroke||'#3a1560'; g.lineJoin='round'; g.strokeText(txt,c.width/2,c.height/2+4); g.fillStyle=o.fill||'#ffe066'; g.fillText(txt,c.width/2,c.height/2+4);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true})); m.position.set(...pos); m.rotation.y=Math.PI/2; scene.add(m); return m; }
+const skins=['#f2c58f','#c98a5a','#8d5a3a','#ffd9b0'], shirts=['#ff4f8b','#4aa3ff','#49d17d','#ffb13d','#b48cff','#ff6a3d','#3ad6c5'];
+function person(i){ const g=new THREE.Group(), sk=skins[i%4], sh=shirts[i%7], pa=['#2d3a66','#3a2d4f','#254a3a'][i%3];
+  box([2,2,1],[0,.5,0],sh,{parent:g}); box([.95,2,.95],[-.52,-1.5,0],pa,{parent:g}); box([.95,2,.95],[.52,-1.5,0],pa,{parent:g});
+  box([.9,2,.9],[-1.5,.9,0],sk,{parent:g,rot:[0,0,-.5]}); box([.9,2,.9],[1.5,.9,0],sk,{parent:g,rot:[0,0,.5]});
+  const h=P(geoBall,[1.7,1.6,1.7],[0,2.3,0],sk,{parent:g}); ball(.22,[-.35,2.4,.78],'#1a1a1a',{parent:g}); ball(.22,[.35,2.4,.78],'#1a1a1a',{parent:g}); box([.6,.14,.1],[0,1.95,.8],'#1a1a1a',{parent:g});
+  box([1.8,.5,1.8],[0,3.1,0],['#3a2a1a','#f6e27a','#e2553d','#222'][i%4],{parent:g}); return g; }
+const half=new THREE.SphereGeometry(.5,32,16,0,Math.PI*2,Math.PI/2,Math.PI/2);
+function capsule(i,pos,tilt,col){ const g=new THREE.Group(); g.position.set(...pos); const R=8;
+  const p=person(i); p.scale.setScalar(1.2); p.rotation.set(tilt*.6,Math.PI/2+tilt*.4,tilt); g.add(p);
+  P(half,[R*.985,R*.985,R*.985],[0,0,0],col,{parent:g,op:.7,em:col,ei:.35}); ball(R,[0,0,0],'#dff4ff',{parent:g,op:.28,rough:.1,em:'#9fdcff',ei:.25});
+  P(new THREE.TorusGeometry(.5,.03,10,48),[R,R,R],[0,0,0],'#ffffff',{parent:g,rot:[Math.PI/2,0,0],em:'#ffffff',ei:.4});
+  ball(1.2,[1.2,R*.33,-R*.22],'#ffffff',{parent:g,op:.5,neon:true}); scene.add(g); return g; }
+function star(y,u,sz){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.beginPath();for(let k=0;k<16;k++){const r=k%2?22:60,a=k*Math.PI/8;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);}g.closePath();g.fillStyle='#fff7b0';g.strokeStyle='#ff9d2e';g.lineWidth=6;g.fill();g.stroke();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.position.set(BX+D+.9,y,-u);m.rotation.y=Math.PI/2;m.renderOrder=9;scene.add(m);}
+
+const D=9, C=72, RO=60, RI=50, FX=BX+D; // channel depth, centre height, ring and rail radius
+const A3=(sx,y,x)=>[x??BX+D/2,y,-sx], pol=(a,r)=>[Math.cos(a)*r,C+Math.sin(a)*r], dg=Math.PI/180;
+const bc=['#ffd84a','#ff6fae','#63e0ff','#9dff7a'], cc=['#ff5d9e','#4ab8ff','#ffc93d','#7be36a','#b48cff','#ff7a45'];
+box([36,.3,14],[-100,.05,0],'#8a6f86');
+// square cabinet
+const S=RO+6; box([D+6,6,2*S+6],[BX+D/2,3,0],'#7a1f3d'); box([1,2*S,2*S],[BX-.5,C,0],'#2b1a5e');
+for(const sg of[-1,1]){ box([D+3,2*S+4,3.4],[BX+D/2,C,sg*(S+1.5)],'#c8243f'); box([D+3,3.4,2*S+6],[BX+D/2,C+sg*(S+1.5),0],'#c8243f');
+  for(let k=0;k<13;k++){ box([D+3.2,5,3.6],[BX+D/2,C-S+5+k*10.5,sg*(S+1.5)],'#f3ecf7'); box([D+3.2,3.6,5],[BX+D/2,C+sg*(S+1.5),-S+5+k*10.5],'#f3ecf7'); }
+  for(let k=0;k<=30;k++){ ball(1.6,[FX+2,C-S+k*2*S/30,sg*(S+1.5)],bc[k%4],{neon:true}); ball(1.6,[FX+2,C+sg*(S+1.5),-S+k*2*S/30],bc[k%4],{neon:true}); } }
+// round teal field with stars, candy ring
+P(geoCyl,[.6,2*RO,2*RO],[BX+.3,C,0],'#1f8f8a',{em:'#1f8f8a',ei:.25});
+for(let i=0;i<70;i++){const a=i*2.399,r=Math.sqrt((i+.5)/70)*RI*.97,[sx,y]=pol(a,r); ball(.5,A3(sx,y,BX+.7),'#d8fff4',{neon:true});}
+for(let k=0;k<72;k++){const a=k*5*dg,[sx,y]=pol(a,RO); box([D+2,3,5.4],A3(sx,y),k%2?'#f3ecf7':'#c8243f',{rot:[a-Math.PI/2,0,0]}); if(k%2===0){const [bx,by]=pol(a,RO);ball(1.5,A3(bx,by,FX+1.6),bc[(k/2)%4],{neon:true});}}
+// corner squishies (carnival art, in place of the photo's cards)
+function face(sx,y,col,d){ P(geoBall,[3,d,d],A3(sx,y,FX-.5),col,{em:col,ei:.25}); for(const e of[-1,1]){ ball(d*.11,A3(sx+e*d*.17,y+d*.08,FX+1),'#1a1a1a'); ball(d*.14,A3(sx+e*d*.3,y-d*.07,FX+.8),'#ff8fb5',{em:'#ff8fb5',ei:.4}); } P(new THREE.TorusGeometry(.5,.12,8,20,Math.PI),[d*.14,d*.14,d*.14],A3(sx,y-d*.03,FX+1),'#1a1a1a',{rot:[0,Math.PI/2,Math.PI]}); }
+face(-S+11,C+S-11,'#ffd84a',15); face(S-11,C+S-11,'#ff7fbf',15); face(S-11,C-S+11,'#9dff7a',15); face(-S+12,C-S+26,'#8fd0ff',10);
+// launch rail: up the left edge and over the top
+for(let a=252;a>=96;a-=4){const [sx,y]=pol(a*dg,RI); box([D,1.3,3.8],A3(sx,y),'#f3ecf7',{rot:[a*dg-Math.PI/2,0,0],em:'#ffffff',ei:.3}); }
+for(let a=236;a>=110;a-=14){const [sx,y]=pol(a*dg,(RI+RO)/2-1); for(const sg of[-1,1]) box([.3,1,3.6],A3(sx,y,BX+.9),'#ffe066',{neon:true,rot:[a*dg-Math.PI+sg*.75,0,0]}); }
+// pegs in arcs and fans
+const peg=(sx,y,c)=>{ P(geoCyl,[D,1.5,1.5],A3(sx,y),c||'#ffe9a8',{em:c||'#ffe9a8',ei:.35}); ball(1.7,A3(sx,y,FX),'#ffffff',{em:'#ffffff',ei:.5}); };
+const arc=(cx,cy,r,a0,a1,n,c)=>{ for(let k=0;k<n;k++){const a=(a0+(a1-a0)*k/(n-1))*dg; peg(cx+Math.cos(a)*r,C+cy+Math.sin(a)*r,c);} };
+for(const m of[-1,1]){ arc(m*15,26,13,m>0?10:170,m>0?120:60,6,'#ff7fbf'); arc(m*30,30,10,m>0?-20:200,m>0?80:100,5,'#6fe3ff');
+  arc(0,0,44,m>0?8:172,m>0?-22:202,5,'#b48cff'); arc(m*33,-26,12,m>0?70:110,m>0?-40:220,5,'#ffe066');
+  for(const [x,y] of [[40,22],[42,-6],[24,14],[12,-2],[26,-22],[9,-34],[30,-38],[6,-44],[20,-46]]) peg(m*x,C+y,['#ff7fbf','#6fe3ff','#ffe066','#b48cff'][(x+y+60)%4]); }
+arc(0,22,9,30,150,5,'#ffe066'); arc(0,-26,9,200,340,4,'#ff7fbf');
+// spinner wheels
+for(const m of[-1,1]){ const sx=m*23,y=C+34; P(geoCyl,[D,2,2],A3(sx,y),'#f3ecf7'); P(geoCyl,[1,11,11],A3(sx,y,FX-1),'#ffffff',{em:'#ffffff',ei:.5});
+  for(let k=0;k<6;k++){const a=k*60*dg+.3; box([1.2,5,2.2],A3(sx+Math.cos(a)*3,y+Math.sin(a)*3,FX-.5),cc[k],{rot:[a-Math.PI/2+.5,0,0],em:cc[k],ei:.5});} ball(2.4,A3(sx,y,FX),'#ffd84a',{neon:true}); }
+// bumpers
+for(const [sx,dy] of [[0,38],[-39,8],[39,8]]){ const y=C+dy; P(geoCyl,[D,3,3],A3(sx,y),'#f3ecf7'); P(geoCyl,[1.6,7.4,7.4],A3(sx,y,FX-1.6),'#ffffff',{em:'#ffffff',ei:.7}); P(geoCyl,[1.8,6,6],A3(sx,y,FX-.9),'#ff3b57',{em:'#ff3b57',ei:.8}); P(geoCyl,[.4,2.6,2.6],A3(sx,y,FX+.1),'#ffe066',{neon:true}); for(let k=0;k<8;k++){const a=k*Math.PI/4; ball(.8,A3(sx+Math.cos(a)*3.35,y+Math.sin(a)*3.35,FX-.7),'#ffe066',{neon:true});} }
+// centre piece: a big bunny squishy under a little striped canopy
+{ const y=C+8; P(geoBall,[D,19,17],A3(0,y),'#ffb3d1',{em:'#ffb3d1',ei:.3}); for(const e of[-1,1]){ P(geoBall,[4,4.6,12],A3(e*5,y+12),'#ffb3d1',{em:'#ffb3d1',ei:.3,rot:[Math.PI/2+e*.25,0,0]}); P(geoBall,[3.6,2.2,7],A3(e*5,y+12,FX-2.6),'#ff7fa8',{rot:[Math.PI/2+e*.25,0,0]}); ball(1.9,A3(e*3.6,y+1.5,FX-.4),'#1a1a1a'); ball(.7,A3(e*3.9,y+2.1,FX+.4),'#ffffff',{neon:true}); ball(2.8,A3(e*6,y-2,FX-1.2),'#ff7fa8',{em:'#ff7fa8',ei:.4}); } ball(1.2,A3(0,y-.6,FX),'#ff5d8a'); }
+// catcher pockets (tulip cups)
+const half2=new THREE.SphereGeometry(.5,28,14,0,Math.PI*2,Math.PI/2,Math.PI/2);
+const cups=[[-31,-2,'+2','#4ab8ff'],[31,-2,'+2','#4ab8ff'],[-17,-13,'+5','#ffb13d'],[17,-13,'+5','#ffb13d'],[0,-20,'+10','#ff4f8b'],[-37,-20,'+2','#49d17d'],[37,-20,'+2','#49d17d'],[-19,-36,'+5','#b48cff'],[19,-36,'+5','#b48cff']];
+for(const [sx,dy,t,c] of cups){ const y=C+dy; P(half2,[D,11,11],A3(sx,y),c,{em:c,ei:.45}); for(const e of[-1,1]) P(geoBall,[D*.9,7,3],A3(sx+e*5.6,y+2.2),'#fff3d6',{rot:[e*.45,0,0],em:'#fff3d6',ei:.3});
+  label(t,7,3.5,A3(sx,y-2.9,FX+.4),{cw:256,ch:128,fs:96,fill:'#ffffff',stroke:'#3a1560',lw:16}); }
+// drain tray at the bottom
+box([D,3,22],A3(0,C-RI+4.5),'#ffd84a',{em:'#ffd84a',ei:.4}); for(const e of[-1,1]) box([D,2,10],A3(e*15,C-RI+8),'#f3ecf7',{rot:[e*.5,0,0]}); label('+1',7,3.5,A3(0,C-RI+4.5,FX+.4),{cw:256,ch:128,fs:96,fill:'#7a1f3d',stroke:'#fff3d6',lw:12});
+// plunger + entrance
+const [px,py]=pol(250*dg,(RI+RO)/2), LZ=-px;
+for(let k=0;k<7;k++) P(cylY,[6.5,.7,6.5],[BX+D/2,py-13.3+k*1.15,LZ],k%2?'#c9ccd6':'#8d92a3',{metal:.4,rough:.3}); P(cylY,[8.5,1.4,8.5],[BX+D/2,py-4.7,LZ],'#ff3b57',{em:'#ff3b57',ei:.5});
+box([12,py-11.5,9],[FX+9,(py-11.5)/2,LZ],'#d9a441'); for(let k=0;k<5;k++) box([2.5,(py-11.5)*(5-k)/6,9],[FX+16.2+k*2.5,(py-11.5)*(5-k)/12,LZ],'#d9a441');
+for(const dz of[-4.8,4.8]) box([.8,11,.8],[FX+14,py-6,LZ+dz],'#f3ecf7'); box([.9,2.4,10.6],[FX+14,py+.5,LZ],'#5a2fb0'); for(let k=0;k<5;k++) ball(1.2,[FX+14.6,py+.5,LZ-4+k*2],bc[k%4],{neon:true});
+// sign
+P(new THREE.CylinderGeometry(.5,.5,1,40,1,false,0,Math.PI),[60,D+2,60],[BX+D/2,C+S+3,0],'#5a2fb0',{rot:[0,0,Math.PI/2]}); label('CAPSULE SPIN',50,12.5,[FX+1.3,C+S+13,0],{cw:1024,ch:256,fs:128,lw:22});
+for(let k=0;k<=16;k++){const a=Math.PI*k/16; ball(1.6,[FX+1.4,C+S+3+Math.sin(a)*30.5,Math.cos(a)*30.5],bc[k%4],{neon:true});}
+// capsules: on the plunger, flying round the rail, over the top, in the field, one caught in a cup
+const cx=BX+D/2, R2=(RI+RO)/2; let n=0; const cap=(sx,y,t)=>capsule(n,[cx,y,-sx],t,cc[n++%6]);
+cap(px,py,0); { const [a,b]=pol(176*dg,R2); cap(a,b,.4); for(const da of[8,14,20]){const [u,w]=pol((176+da)*dg,R2); ball(2.2-da*.07,A3(u,w,FX-2),'#ffffff',{op:.5,neon:true});} }
+{ const [a,b]=pol(84*dg,R2-3); cap(a,b,-1.1); }
+cap(14,C+33,.9); cap(-34,C+17,2.2); cap(-27,C+11.5,-.6); cap(27,C-8,1.7); cap(-6,C-33,-2.4); cap(31,C+18,.3); cap(17,C-9.5,0);
+star(C+15,-31.5,7); star(C+12.5,36.5,8);
+const w1=person(20); w1.position.set(FX+9,py-8.5,LZ); w1.rotation.y=-Math.PI/2; scene.add(w1);
+[[-90,6],[-87,-5],[-93,-12],[-84,12]].forEach(([x,z],k)=>{const w=person(10+k); w.position.set(x,3,z); w.rotation.y=-Math.PI/2+(k-1.5)*.3; scene.add(w);});
+for(const [y,z,c] of [[C+30,0,'#ffd0a0'],[C,-30,'#c9b0ff'],[C,30,'#ffe0b0'],[C-35,0,'#9ad8ff'],[20,0,'#ffd0a0']]){const l=new THREE.PointLight(rgb(c),300,80,1.4); l.position.set(FX+12,y,z); scene.add(l);}
+views.ride={at:[14,48,-18],look:[-112,74,2],fov:80};
+const v = views[q.get('v') || 'spawn'];
+const cam = new THREE.PerspectiveCamera(v.fov, W / H, 0.2, 2000);
+const at = q.get('at') ? q.get('at').split(',').map(Number) : v.at, look = q.get('look') ? q.get('look').split(',').map(Number) : v.look;
+cam.position.set(...at); cam.lookAt(...look);
+renderer.render(scene, cam);
+window.done = true;
+</script></body></html>
