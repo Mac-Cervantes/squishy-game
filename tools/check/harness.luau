@@ -528,6 +528,7 @@ function methods:GetService(name)
 end
 function methods:GetPolicyInfoForPlayerAsync(p) return { ArePaidRandomItemsRestricted = POLICY_RESTRICTED == true } end
 function methods:PromptProductPurchase(p, id) PROMPTED = id end
+function methods:GetProductInfo(id, kind) return { PriceInRobux = 25 } end
 function methods:GetPlayerByUserId(id)
 	for _, p in self:GetPlayers() do if p._props.UserId == id then return p end end
 	return nil

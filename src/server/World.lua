@@ -637,7 +637,7 @@ function World.build()
 	-- so its front faces the Gift Shop
 	local goldModel = machine({
 		name = "GoldMachine", at = CFrame.new(0, 3, -20) * CFrame.Angles(0, math.pi, 0), scale = 0.85,
-		body = rgb(70, 50, 120), sign = "GOLD", price = Config.GoldProductId == 0 and "SOON" or ("R$ " .. tostring(Config.GoldPrice)),
+		body = rgb(70, 50, 120), sign = "GOLD", price = Config.GoldProductId == 0 and "SOON" or "ROBUX", -- no number here: the button shows the product's real price
 		balls = { rgb(255, 205, 70), rgb(255, 232, 150), rgb(240, 170, 40) },
 	})
 	lightPoles()

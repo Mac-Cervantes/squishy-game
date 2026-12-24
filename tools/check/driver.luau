@@ -234,7 +234,7 @@ for _, d in panels:GetDescendants() do
 		if pct then sum += tonumber(pct) rows += 1 end
 	end
 end
-check(rows == 5 and math.abs(sum - 100) < 1e-6, "the odds list shows 5 rarities adding up to 100% (" .. sum .. ")")
+check(rows == 9 and math.abs(sum - 200) < 1e-6, "the odds list shows the Gold capsule's 4 rarities and the Basic capsule's 5, each adding up to 100% (" .. sum .. ")")
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 opening, card, s = openOne("paid capsule")
@@ -716,7 +716,7 @@ print("== the Gold machine (Robux)")
 	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z - 8) -- in front of it: it faces the Gift Shop
 	pump(1)
 	local pay = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
-	check(pay ~= nil and string.find(textOf(pay), "soon") ~= nil and string.find(textOf(pay), "Robux") == nil and not button(hud, "^Odds$").Visible, "with no product set the Gold machine says opening soon: no Robux button (" .. tostring(pay and textOf(pay)) .. ")")
+	check(Cfg.GoldProductId == 3751187488, "the Gold machine is set to Mac's Gold Capsule product")
 	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z + 8)
 	pump(1)
 	check(not pay.Visible, "behind the Gold machine (between the two) there is no button at all")
@@ -728,7 +728,7 @@ print("== the Gold machine (Robux)")
 	check(pay.Visible and string.find(textOf(pay), "Coins") ~= nil, "anywhere in the Coin machine's front half its button shows (" .. textOf(pay) .. ")")
 	hrp._props.CFrame = CFrame.new(gm.Base.Position.X, 3.6, gm.Base.Position.Z - 8)
 	pump(1)
-	Cfg.GoldProductId = 777
+	Cfg.GoldProductId = 777 -- (a stand-in id for the rest of this test)
 	check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = 5, PurchaseId = "x1" }) == Enum.ProductPurchaseDecision.NotProcessedYet, "an unknown product is not granted")
 	local before = state()
 	check(before.goldOn == true and before.gold == 0, "the owner may buy (not restricted), and starts with no Gold capsules")
@@ -740,7 +740,7 @@ print("== the Gold machine (Robux)")
 	local lines = {}
 	for _, d in gui:FindFirstChild("Panels"):GetDescendants() do if d.ClassName == "TextLabel" then table.insert(lines, textOf(d)) end end
 	local all = table.concat(lines, " | ")
-	check(string.find(all, "Gold capsule: 25 Robux") ~= nil and string.find(all, "Legendary   0.3%%") ~= nil and string.find(all, "Uncommon   80%%") ~= nil, "the Odds list gives the Gold capsule's exact chances before you buy")
+	check(string.find(all, "Gold capsule, bought with Robux") ~= nil and string.find(all, "Legendary   0.3%%") ~= nil and string.find(all, "Uncommon   80%%") ~= nil, "the Odds list gives the Gold capsule's exact chances before you buy")
 	GUISHOT("13-gold-odds", gui)
 	button(gui:FindFirstChild("Panels"), "^X$").MouseButton1Click:Fire()
 	pump(0.5)
@@ -798,7 +798,7 @@ print("== the Gold machine (Robux)")
 	pump(1)
 	check(kid:GetAttribute("PaidRandomOk") == false, "a player Roblox restricts from paid random items never gets the Gold button")
 	POLICY_RESTRICTED = false
-	Cfg.GoldProductId = 0
+	Cfg.GoldProductId = 3751187488
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 	pump(1)
 end)()

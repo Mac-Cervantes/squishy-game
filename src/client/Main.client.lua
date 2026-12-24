@@ -239,6 +239,8 @@ local function commas(n)
 end
 
 local nearMachine = false
+-- The real Robux prices, read from Roblox so the button can never show a different number from the purchase window.
+local robuxPrice = { gold = Config.GoldPrice, basic = Config.BasicRobux }
 local nearGold = false -- standing at the Gold (Robux) machine, where its button replaces the Coin one
 function refresh()
 	coinText.Text = commas(state.coins)
@@ -308,7 +310,7 @@ function refresh()
 		action.Text = "Open capsule (" .. tostring(state.paid) .. ")" -- paid for with Robux, waiting to be opened
 		action.BackgroundColor3 = Ui.Pink
 	elseif robuxShow then
-		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins   or " .. tostring(Config.BasicRobux) .. " Robux"
+		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins   or " .. tostring(robuxPrice.basic) .. " Robux"
 		action.BackgroundColor3 = Ui.Pink
 	end
 	if goldSoon and not nearMachine then
@@ -316,7 +318,7 @@ function refresh()
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	if goldShow then
-		action.Text = (state.gold or 0) > 0 and ("Open Gold capsule (" .. tostring(state.gold) .. ")") or ("Gold capsule: " .. tostring(Config.GoldPrice) .. " Robux")
+		action.Text = (state.gold or 0) > 0 and ("Open Gold capsule (" .. tostring(state.gold) .. ")") or ("Gold capsule: " .. tostring(robuxPrice.gold) .. " Robux")
 		action.BackgroundColor3 = Ui.Gold
 	end
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
@@ -502,6 +504,19 @@ local function openCapsule(kind)
 	maybeOffer()
 end
 
+task.spawn(function()
+	for key, id in { gold = Config.GoldProductId, basic = Config.BasicProductId } do
+		if id ~= 0 then
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(id, Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				robuxPrice[key] = info.PriceInRobux
+			end
+		end
+	end
+	refresh()
+end)
 action.MouseButton1Click:Connect(function()
 	if nearGold and not nearMachine and state.goldSoon == true then
 		toast("Opening soon!")

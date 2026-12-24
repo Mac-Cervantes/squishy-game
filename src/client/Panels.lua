@@ -190,7 +190,7 @@ function Panels.showOdds(playerGui, state)
 		end
 	end
 	if state and state.goldOn then
-		row("Gold capsule: " .. tostring(Config.GoldPrice) .. " Robux. What can come out:")
+		row("Gold capsule, bought with Robux at the Gold machine. What can come out:")
 		oddsRows(Config.GoldChances)
 		row("A Gold capsule has no lucky streak and never gives a Common.", nil, 1.2)
 	end

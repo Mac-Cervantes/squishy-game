@@ -32,8 +32,8 @@ Config.BasicPrice = 100 -- Coins for a Basic capsule
 -- Robux"). A Robux capsule is a paid random item, so: its odds are on the labelled Odds button before you buy,
 -- and it is hidden from players where Roblox restricts paid random items (PolicyService).
 -- GoldProductId is the Developer Product made in Creator Dashboard; 0 = the machine is closed.
-Config.GoldProductId = 0
-Config.GoldPrice = 25 -- Robux; only what the signs say, the real price is the product's
+Config.GoldProductId = 3751187488 -- "Gold Capsule", made by Mac 2026-12-24
+Config.GoldPrice = 25 -- Robux; shown only until the game has read the product's real price from Roblox
 -- Chance per rarity, in percent, adding up to 100. No Commons; everything else one step easier than Basic.
 Config.GoldChances = { 0, 80, 17, 2.7, 0.3 }
 Config.GoldRange = 14
