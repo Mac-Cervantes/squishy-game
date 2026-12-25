@@ -30,6 +30,13 @@ Config.SetColours = {
 }
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule
+-- The first capsules a player buys with Coins cost less, so the wait after the free ones is short. (Mac,
+-- 2026-12-25, "Make the fixes": the funnel chart showed 21 players stocking a shelf and only 7 reaching
+-- capsule 4, which then cost 100 Coins, about 100 seconds of waiting.) The steps are my pick.
+Config.BasicSteps = { 25, 50, 75 }
+function Config.basicPrice(bought)
+	return Config.BasicSteps[(bought or 0) + 1] or Config.BasicPrice
+end
 
 -- The Gold machine: a second capsule machine that takes Robux (Mac: "We need another gumball machine for the
 -- Robux"). A Robux capsule is a paid random item, so: its odds are on the labelled Odds button before you buy,

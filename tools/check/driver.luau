@@ -535,6 +535,41 @@ NOW += 2
 local paid
 task.spawn(function() paid = OpenCapsule.OnServerInvoke(me) end)
 check(paid and data.coins == 1000 - 100, "a capsule costs exactly 100 Coins")
+;(function() -- Mac, 2026-12-25 "Make the fixes": cheaper first buys, no Robux price for a new player, an arrow to the free ride
+	local C = modules[Shared:FindFirstChild("Config")].value
+	check(C.basicPrice(0) == 25 and C.basicPrice(1) == 50 and C.basicPrice(2) == 75 and C.basicPrice(3) == 100 and C.basicPrice(50) == 100, "the first three capsules bought with Coins cost 25, 50, 75, then 100")
+	local d = Data.get(me)
+	local keep = { d.bought, d.opened, d.coins, d.rode, d.tut, d.free, d.paid }
+	d.bought, d.opened, d.coins, d.rode, d.tut, d.free, d.paid = 0, 3, -1000, nil, 2, 0, 0 -- far below the price, so the shelf's pay during the test cannot reach it
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.6)
+	local st = state()
+	check(st.price == 25 and st.basicOn == false, "a new player's next capsule is 25 Coins with no Robux offer")
+	local label = find(workspace, function(x) return x.ClassName == "TextLabel" and textOf(x) == "Free ride!" end)
+	check(label ~= nil and label.Parent.Enabled == true, "with the shelf stocked and too few Coins, the arrow says Free ride!")
+	me:SetAttribute("Riding", true)
+	pump(0.3)
+	check(label ~= nil and label.Parent.Enabled == false, "no arrow or line of light while on a ride")
+	me:SetAttribute("Riding", nil)
+	d.rode = true
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.6)
+	check(label ~= nil and (label.Parent.Enabled == false or textOf(label) ~= "Free ride!"), "the ride arrow goes after the first ride")
+	d.coins = 60
+	NOW += 2
+	local r
+	task.spawn(function() r = OpenCapsule.OnServerInvoke(me) end)
+	st = state()
+	check(r and not r.error and d.coins == 35 and st.price == 50 and st.basicOn == true, "it costs 25, the next is 50, and only now may the Robux offer show (" .. tostring(d.coins) .. ")")
+	local old2 = Data.get(me)
+	old2.bought, old2.opened, old2.coins, old2.rode, old2.tut, old2.free, old2.paid = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7]
+	old2.bought = nil
+	old2.opened = 40
+	check(state().price == 100, "a player from before today keeps paying 100")
+	old2.opened = keep[2]
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.3)
+end)()
 
 -- cheats the server must refuse
 data.coins = 0

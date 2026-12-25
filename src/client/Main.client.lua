@@ -254,9 +254,9 @@ function refresh()
 	dexButton.Text = "Dex " .. tostring(state.dex) .. "/" .. tostring(state.total)
 	dexButton.Visible = state.tut >= 2 and not opening
 	emojiButton.Visible = state.opened >= 1 and not opening
-	local short = state.free == 0 and state.coins < Config.BasicPrice
+	local short = state.free == 0 and state.coins < (state.price or Config.BasicPrice)
 	coinBar.Visible = short and not opening
-	coinFill.Size = UDim2.fromScale(math.clamp(state.coins / Config.BasicPrice, 0, 1), 1)
+	coinFill.Size = UDim2.fromScale(math.clamp(state.coins / (state.price or Config.BasicPrice), 0, 1), 1)
 	jobRow.Visible = jobLeft() ~= nil and not opening and not Panels.isOpen()
 	local feedFrame = hud:FindFirstChild("Feed") -- sits under whatever is showing in this corner
 	if feedFrame then
@@ -298,26 +298,26 @@ function refresh()
 	-- So the Odds button shows only with the Gold machine's button, the one place Robux buys something random.
 	local goldShow = show and nearGold and state.goldOn == true and state.free == 0
 	-- at the Coin machine: Robux is offered only to a player who cannot afford a capsule with Coins
-	local short = nearMachine and state.free == 0 and state.coins < Config.BasicPrice
+	local short = nearMachine and state.free == 0 and state.coins < (state.price or Config.BasicPrice)
 	local robuxShow = show and short and (state.paid or 0) == 0 and state.basicOn == true
 	oddsButton.Visible = goldShow or robuxShow
 	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
 	if state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
 		action.BackgroundColor3 = Ui.Pink
-	elseif state.coins >= Config.BasicPrice then
-		action.Text = "Open capsule: " .. tostring(Config.BasicPrice) .. " Coins"
+	elseif state.coins >= (state.price or Config.BasicPrice) then
+		action.Text = "Open capsule: " .. tostring((state.price or Config.BasicPrice)) .. " Coins"
 		action.BackgroundColor3 = Ui.Pink
 	else
 		-- how close the next capsule is. In words: the coin emoji drew as an empty box on Mac's iPhone in Swarm Garden.
-		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins"
+		action.Text = tostring(state.coins) .. " / " .. tostring((state.price or Config.BasicPrice)) .. " Coins"
 		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
 	end
 	if nearMachine and state.free == 0 and (state.paid or 0) > 0 then
 		action.Text = "Open capsule (" .. tostring(state.paid) .. ")" -- paid for with Robux, waiting to be opened
 		action.BackgroundColor3 = Ui.Pink
 	elseif robuxShow then
-		action.Text = tostring(state.coins) .. " / " .. tostring(Config.BasicPrice) .. " Coins   or " .. tostring(robuxPrice.basic) .. " Robux"
+		action.Text = tostring(state.coins) .. " / " .. tostring((state.price or Config.BasicPrice)) .. " Coins   or " .. tostring(robuxPrice.basic) .. " Robux"
 		action.BackgroundColor3 = Ui.Pink
 	end
 	if goldSoon and not nearMachine then
@@ -488,8 +488,8 @@ local function openCapsule(kind)
 			againText = "Open another (FREE)"
 		elseif (s.paid or 0) > 0 then
 			againText = "Open another (" .. tostring(s.paid) .. ")"
-		elseif s.coins >= Config.BasicPrice then
-			againText = "Open another: " .. tostring(Config.BasicPrice) .. " Coins"
+		elseif s.coins >= (s.price or Config.BasicPrice) then
+			againText = "Open another: " .. tostring(s.price or Config.BasicPrice) .. " Coins"
 		end
 		local doneText = "Done"
 		if s.free == 0 and s.tut == 1 then
@@ -536,7 +536,7 @@ action.MouseButton1Click:Connect(function()
 			Audio.play("click")
 			MarketplaceService:PromptProductPurchase(player, Config.GoldProductId)
 		end
-	elseif nearMachine and state.free == 0 and (state.paid or 0) == 0 and state.coins < Config.BasicPrice then
+	elseif nearMachine and state.free == 0 and (state.paid or 0) == 0 and state.coins < (state.price or Config.BasicPrice) then
 		if state.basicOn == true and Config.BasicProductId ~= 0 then
 			Audio.play("click")
 			MarketplaceService:PromptProductPurchase(player, Config.BasicProductId)
@@ -818,10 +818,25 @@ local function myTent()
 	return state.tent > 0 and carnival:FindFirstChild("Tent" .. tostring(state.tent)) or nil
 end
 
+-- the pad you step on to ride Capsule Drop (found once, by the title on its prompt)
+local ridePadPart
+local function ridePad()
+	if ridePadPart and ridePadPart.Parent then
+		return ridePadPart
+	end
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.ObjectText == "CAPSULE DROP" and d.Parent and d.Parent:IsA("BasePart") then
+			ridePadPart = d.Parent
+			return ridePadPart
+		end
+	end
+	return nil
+end
+
 -- One instruction at a time, four words at most.
 local function guideTarget()
-	if opening or Panels.isOpen() then
-		return nil
+	if opening or Panels.isOpen() or player:GetAttribute("Riding") then
+		return nil -- no arrow or line of light while you are on a ride
 	end
 	if state.free > 0 then
 		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), state.opened == 0 and "Drop your coin!" or "Open another!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
@@ -831,9 +846,17 @@ local function guideTarget()
 		local p = tent.Shelf.Position
 		return p + Vector3.new(0, 7, 0), "Go to your shop!", Vector3.new(p.X, 1, p.Z)
 	end
+	-- Something to do while the first Coins come in: the free Capsule Drop ride (Mac, 2026-12-25, "Make the
+	-- fixes"). Shown once the shelf is stocked, until the first ride or until a capsule can be bought.
+	if state.tut >= 2 and not state.rode and state.opened < 8 and state.coins < (state.price or Config.BasicPrice) then
+		local pad = ridePad()
+		if pad then
+			return pad.Position + Vector3.new(0, 9, 0), "Free ride!", Vector3.new(pad.Position.X, 1, pad.Position.Z)
+		end
+	end
 	-- the first-visit jobs that happen out in the world get an arrow too
 	local job = jobLeft()
-	local canBuy = state.coins >= Config.BasicPrice and job ~= focusJob
+	local canBuy = state.coins >= (state.price or Config.BasicPrice) and job ~= focusJob
 	if job == "squish" and not canBuy and tent and tent:FindFirstChild("Shelf") then
 		local p = tent.Shelf.Position
 		return p + Vector3.new(0, 7, 0), "Squish one!", Vector3.new(p.X, 1, p.Z)
@@ -844,7 +867,7 @@ local function guideTarget()
 		return p + Vector3.new(0, 7, 0), "Peek next door!", Vector3.new(p.X, 1, p.Z)
 	end
 	-- while the loop is still new: show the way back to the machine once you can afford a capsule
-	if state.tut >= 2 and state.opened < 8 and state.coins >= Config.BasicPrice and not nearMachine then
+	if state.tut >= 2 and state.opened < 8 and state.coins >= (state.price or Config.BasicPrice) and not nearMachine then
 		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), "Open a capsule!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
 	end
 	return nil
@@ -1374,6 +1397,7 @@ do
 	end)
 	Ride.OnClientEvent:Connect(function(on, capsule, out, picking)
 		riding = on == true
+		player:SetAttribute("Riding", riding)
 		dropButton.Visible = riding and picking == true
 		watch, normal = nil, nil
 		if riding and typeof(capsule) == "Instance" and typeof(out) == "Vector3" then

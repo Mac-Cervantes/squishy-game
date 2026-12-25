@@ -1034,6 +1034,9 @@ function Rides.start(world, remote)
 	end)
 	for _, b in boards do
 		b.prompt.Triggered:Connect(function(player)
+			if Rides.onRide then
+				task.spawn(Rides.onRide, player)
+			end
 			task.spawn(ride, player, b)
 		end)
 	end

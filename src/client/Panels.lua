@@ -195,7 +195,7 @@ function Panels.showOdds(playerGui, state)
 		oddsRows(Config.GoldChances)
 		row("A Gold capsule has no lucky streak and never gives a Common.", nil, 1.2)
 	end
-	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins" .. (state and state.basicOn and (", or " .. tostring(Config.BasicRobux) .. " Robux when you are short of Coins. Same odds either way") or "") .. ". What can come out:", nil, state and state.basicOn and 1.8 or 1)
+	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins (the first three you buy cost " .. table.concat(Config.BasicSteps, ", ") .. ")" .. (state and state.basicOn and (", or " .. tostring(Config.BasicRobux) .. " Robux when you are short of Coins. Same odds either way") or "") .. ". What can come out:", nil, state and state.basicOn and 1.8 or 1)
 	oddsRows(nil)
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	-- colour is a second roll, separate from the stars

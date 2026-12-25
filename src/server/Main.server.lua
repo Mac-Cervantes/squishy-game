@@ -72,6 +72,12 @@ local lastPull = {} -- [player] = { id, rarity, time } of the capsule they just 
 local passes = {} -- [player] = { [decor id] = true } for the game passes they own
 local rng = Random.new()
 
+-- How many capsules this player has bought with Coins. Saves from before 2026-12-25 have no count: they
+-- are taken to have bought every capsule after the three free ones, so old players pay the full price.
+local function boughtCount(data)
+	return data.bought or math.max(0, (data.opened or 0) - 3)
+end
+
 local function state(player, full)
 	local data = Data.get(player)
 	if not data then
@@ -82,7 +88,11 @@ local function state(player, full)
 		coins = data.coins,
 		gold = data.gold or 0,
 		paid = data.paid or 0,
-		basicOn = Config.BasicProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
+		-- the Robux offer on the Coin machine waits until the player has bought a capsule with Coins, so a new
+		-- player's first sight after the free capsules is never a Robux price (Mac, 2026-12-25)
+		basicOn = Config.BasicProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true and boughtCount(data) > 0,
+		price = Config.basicPrice(boughtCount(data)),
+		rode = data.rode == true,
 		goldSoon = Config.GoldProductId == 0, -- the machine is built but not selling yet
 		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
 		free = data.free,
@@ -208,6 +218,14 @@ end
 -- Capsule Drop's grand prize slot (Mac: "Grand prize can be a capsule"): one free capsule, the same kind
 -- the machine gives a new player. The ride costs nothing, so this is not a paid random item. Capped per
 -- player so riding does not replace buying capsules with Coins.
+-- the first ride ends the new player's "Free ride!" arrow
+Rides.onRide = function(player)
+	local data = Data.get(player)
+	if data and not data.rode then
+		data.rode = true
+		push(player)
+	end
+end
 Rides.onGrand = function(player)
 	local data = Data.get(player)
 	if not data then
@@ -340,7 +358,8 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	else
 		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
 		local usePaid = not wasFree and (data.paid or 0) > 0
-		if not wasFree and not usePaid and data.coins < Config.BasicPrice then
+		local price = Config.basicPrice(boughtCount(data))
+		if not wasFree and not usePaid and data.coins < price then
 			return { error = "Not enough Coins" }
 		end
 		lastOpen[player] = now
@@ -350,7 +369,8 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		elseif usePaid then
 			data.paid -= 1
 		else
-			data.coins -= Config.BasicPrice
+			data.bought = boughtCount(data) + 1
+			data.coins -= price
 		end
 		data.opened += 1
 		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
