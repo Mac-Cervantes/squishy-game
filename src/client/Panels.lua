@@ -167,8 +167,11 @@ end
 -- The Squish Press: every squishy you have extras of, at each star level, with a counter up to five. A full
 -- counter turns into a button with the Coin fee. Shown with pictures, stars and numbers, not words.
 -- onPress(id, rarity) is called when a fee button is tapped.
-function Panels.showPress(playerGui, state, onPress)
+-- robux[rarity] = the Robux price of that level's fee, where it can be paid with Robux.
+function Panels.showPress(playerGui, state, onPress, robux)
 	local inv = state.inv or {}
+	local paid = state.pressPaid or {}
+	robux = robux or {}
 	open(playerGui, "press", "Squish Press")
 	local need = Config.PressNeed
 	local list = {}
@@ -233,7 +236,13 @@ function Panels.showPress(playerGui, state, onPress)
 		if ready then
 			local can = (state.coins or 0) >= fee
 			local text = (tostring(fee):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. " Coins"
-			local go = Ui.button(text, can and Ui.Green or Color3.fromRGB(150, 160, 175), cell, { Name = "Go", Size = UDim2.fromScale(0.9, 0.24), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), ZIndex = 3 })
+			local colour = can and Ui.Green or Color3.fromRGB(150, 160, 175)
+			if (paid[r] or 0) > 0 then
+				text, colour = "Press!", Ui.Green -- the fee is already paid for with Robux
+			elseif not can and robux[r] then
+				text, colour = text .. "\nor " .. tostring(robux[r]) .. " Robux", Ui.Pink -- only when short of Coins
+			end
+			local go = Ui.button(text, colour, cell, { Name = "Go", Size = UDim2.fromScale(0.9, 0.24), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), ZIndex = 3 })
 			go.MouseButton1Click:Connect(function()
 				onPress(sq.id, r)
 			end)

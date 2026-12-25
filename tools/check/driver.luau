@@ -1250,6 +1250,50 @@ print("== the Squish Press")
 	end
 	d.inv.Bunny[5] = 9
 	check(ask("Bunny", 5).error ~= nil, "5 stars cannot be pressed further")
+	-- paying the fee with Robux: only when short of Coins, and it pays the fee only
+	do
+		local Mkt = game:GetService("MarketplaceService")
+		NOW += 5
+		d.inv.Carrot = { 12, 3, 1, 0, 0 }
+		d.pressPaid = { 0, 0, 0, 0 }
+		d.coins = 0
+		local function show()
+			local full
+			task.spawn(function() full = ReplicatedStorage.Remotes.GetState.OnServerInvoke(me) end)
+			ReplicatedStorage.Remotes.StateChanged:FireClient(me, full)
+			pump(0.2)
+			if not panels.Enabled then
+				press.Pad:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(me)
+				pump(0.5)
+			end
+			return find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Go" and c.Parent._props.Name == "Press_Carrot_1" end)
+		end
+		local b = show()
+		check(b ~= nil and string.find(textOf(b), "100 Coins", 1, true) ~= nil and string.find(textOf(b), "or 25 Robux", 1, true) ~= nil, "short of Coins, the fee button also shows the product's Robux price (" .. tostring(b and textOf(b)) .. ")")
+		PROMPTED = nil
+		b.MouseButton1Click:Fire()
+		pump(0.2)
+		check(PROMPTED == C.PressProducts[1] and d.inv.Carrot[1] == 12, "tapping it opens Roblox's buy window for that level's fee and presses nothing yet (" .. tostring(PROMPTED) .. ")")
+		check(Mkt.ProcessReceipt({ PlayerId = 101, ProductId = C.PressProducts[1], PurchaseId = "sp1" }) == Enum.ProductPurchaseDecision.PurchaseGranted and d.pressPaid[1] == 1, "a paid press fee is kept")
+		Mkt.ProcessReceipt({ PlayerId = 101, ProductId = C.PressProducts[1], PurchaseId = "sp1" })
+		check(d.pressPaid[1] == 1, "the same receipt is never given twice")
+		pump(0.3)
+		b = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Go" and c.Parent._props.Name == "Press_Carrot_1" end)
+		check(panels.Enabled and b ~= nil and textOf(b) == "Press!", "the open press screen now reads Press! (" .. tostring(b and textOf(b)) .. ")")
+		check(ask("Carrot", 2).error ~= nil, "a paid 1-star fee does not pay for another level, and extras are still needed")
+		b.MouseButton1Click:Fire()
+		pump(0.3)
+		check(d.inv.Carrot[1] == 7 and d.inv.Carrot[2] == 4 and d.pressPaid[1] == 0 and d.coins < 60, "the paid fee is used: five extras in, one out, no Coins taken (" .. d.inv.Carrot[1] .. ", " .. d.coins .. ")")
+		pump(4)
+		NOW += 5
+		d.coins = 5000
+		b = show()
+		check(b ~= nil and string.find(textOf(b), "Robux", 1, true) == nil, "with enough Coins no Robux price is shown (" .. tostring(b and textOf(b)) .. ")")
+		check(#C.PressProducts == 4 and C.PressProducts[1] == 3752394529 and C.PressProducts[4] == 3752408388, "the four press products are Mac's")
+		local close = find(panels, function(c) return c.ClassName == "TextButton" and textOf(c) == "X" end)
+		close.MouseButton1Click:Fire()
+		pump(0.2)
+	end
 	check(C.PressNeed == 5 and #C.PressFee == 4, "the press takes 5 and has four fees")
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end)()

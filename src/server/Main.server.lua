@@ -118,6 +118,7 @@ local function state(player, full)
 		s.inv = data.inv
 	end
 	s.buddy = data.buddy
+	s.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
 	if full then
 		s.colours = data.colours
 		s.look = data.look
@@ -715,15 +716,22 @@ PressSquishy.OnServerInvoke = function(player, id, rarity)
 	if not row or (row[rarity] or 0) < Config.PressNeed + 1 then
 		return { error = "You need " .. tostring(Config.PressNeed) .. " extras." }
 	end
+	-- a fee already paid for with Robux (ProcessReceipt) is used before Coins, so it can never be left stranded
 	local fee = Config.PressFee[rarity]
-	if data.coins < fee then
+	data.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
+	local usePaid = (data.pressPaid[rarity] or 0) > 0
+	if not usePaid and data.coins < fee then
 		return { error = "You need " .. tostring(fee - data.coins) .. " more Coins." }
 	end
 	if os.clock() < pressBusy then
 		return { error = "The press is busy!" }
 	end
 	pressBusy = os.clock() + Config.PressSeconds
-	data.coins -= fee
+	if usePaid then
+		data.pressPaid[rarity] -= 1
+	else
+		data.coins -= fee
+	end
 	row[rarity] -= Config.PressNeed
 	local isNew = (row[rarity + 1] or 0) == 0
 	row[rarity + 1] = (row[rarity + 1] or 0) + 1
@@ -815,16 +823,23 @@ MarketplaceService.ProcessReceipt = function(receipt)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local field
+	local pressLevel = receipt.ProductId ~= 0 and table.find(Config.PressProducts, receipt.ProductId) or nil
 	if receipt.ProductId == Config.GoldProductId and Config.GoldProductId ~= 0 then
 		field = "gold"
 	elseif receipt.ProductId == Config.BasicProductId and Config.BasicProductId ~= 0 then
 		field = "paid"
-	else
+	elseif not pressLevel then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	data.receipts = data.receipts or {}
 	if not table.find(data.receipts, receipt.PurchaseId) then
-		data[field] = (data[field] or 0) + 1
+		if pressLevel then
+			-- a Squish Press fee: kept until the player presses at that level
+			data.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
+			data.pressPaid[pressLevel] = (data.pressPaid[pressLevel] or 0) + 1
+		else
+			data[field] = (data[field] or 0) + 1
+		end
 		table.insert(data.receipts, receipt.PurchaseId)
 		while #data.receipts > 50 do
 			table.remove(data.receipts, 1)

@@ -331,6 +331,7 @@ function refresh()
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
 end
 
+local pressRedraw -- filled in by the Squish Press section further down
 local function setState(s)
 	if not s then
 		return
@@ -338,6 +339,7 @@ local function setState(s)
 	local inv = s.inv or state.inv
 	local colours, look = s.colours or state.colours, s.look or state.look
 	local before = state.coins
+	local paidBefore = table.concat(state.pressPaid or {}, ",")
 	state = s
 	state.inv = inv
 	state.colours, state.look = colours, look
@@ -347,6 +349,9 @@ local function setState(s)
 		end)
 	end
 	refresh()
+	if pressRedraw and table.concat(state.pressPaid or {}, ",") ~= paidBefore then
+		pressRedraw()
+	end
 end
 
 ---------------------------------------------------------------- the capsule machine
@@ -514,7 +519,11 @@ local function openCapsule(kind)
 end
 
 task.spawn(function()
-	for key, id in { gold = Config.GoldProductId, basic = Config.BasicProductId } do
+	local products = { gold = Config.GoldProductId, basic = Config.BasicProductId }
+	for level, id in Config.PressProducts do
+		products["press" .. tostring(level)] = id
+	end
+	for key, id in products do
 		if id ~= 0 then
 			local ok, info = pcall(function()
 				return MarketplaceService:GetProductInfo(id, Enum.InfoType.Product)
@@ -872,8 +881,23 @@ end)
 
 local showPress
 function showPress()
+	local robux = {}
+	for level, id in Config.PressProducts do
+		if id ~= 0 then
+			robux[level] = robuxPrice["press" .. tostring(level)] or Config.PressRobux[level]
+		end
+	end
 	Panels.showPress(playerGui, state, function(id, rarity)
 		Audio.play("click")
+		-- short of Coins with no fee paid yet: Roblox's own buy window for that level's fee. The server keeps the
+		-- paid fee, and the button then reads "Press!".
+		local fee = Config.PressFee[rarity]
+		if fee and (state.coins or 0) < fee and ((state.pressPaid or {})[rarity] or 0) == 0 and robux[rarity] then
+			pcall(function()
+				MarketplaceService:PromptProductPurchase(player, Config.PressProducts[rarity])
+			end)
+			return
+		end
 		local ok, result = pcall(function()
 			return PressSquishy:InvokeServer(id, rarity)
 		end)
@@ -885,8 +909,14 @@ function showPress()
 		else
 			toast("Something went wrong. Try again!")
 		end
-	end)
+	end, robux)
 	refresh()
+end
+-- a fee just paid for with Robux: draw the open press screen again so its button reads "Press!"
+pressRedraw = function()
+	if Panels.current() == "press" then
+		showPress()
+	end
 end
 pressModel:WaitForChild("Pad"):WaitForChild("ProximityPrompt").Triggered:Connect(function()
 	if not opening and not Panels.isOpen() then

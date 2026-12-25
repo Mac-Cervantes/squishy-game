@@ -99,6 +99,12 @@ Config.RideSpin = false
 -- Glow cannot be made this way. PressFee[stars you put in] = Coins (the amounts are first picks).
 Config.PressNeed = 5
 Config.PressFee = { 100, 500, 2500, 10000 }
+-- The fee can also be paid with Robux (Mac: "It costs coins but how much? And Robux too"): one Developer Product
+-- per level, made by Mac 2026-12-25 ("Squish Press 2 Star" to "5 Star"; index = stars you put in). It pays the fee
+-- only: the five extras are still needed, and the result is the same guaranteed one, so this is not a paid random
+-- item. Offered only when the player is short of Coins. 0 = not offered.
+Config.PressProducts = { 3752394529, 3752407475, 3752407958, 3752408388 }
+Config.PressRobux = { 10, 25, 75, 200 } -- shown only until the game has read the product's real price from Roblox
 Config.PressRange = 26 -- studs from the press at which the server lets you use it
 Config.PressSeconds = 3 -- the press is busy this long after a slam, so two shows never overlap
 -- (The press stands at x 42, where Capsule Spin's gate would go: move one of them before turning RideSpin on.)

@@ -29,6 +29,7 @@ local function fresh()
 		colours = {}, -- colours[id][look] = how many of that colour you have pulled (looks: SquishyLooks)
 		look = {}, -- look[id] = the colour of that squishy you show on shelves, as a buddy and in the Dex
 		funnel = 0, -- the last first-visit step sent to Roblox's onboarding funnel chart (Main: FUNNEL)
+		pressPaid = { 0, 0, 0, 0 }, -- Squish Press fees paid for with Robux and not used yet, by the stars you put in
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end
