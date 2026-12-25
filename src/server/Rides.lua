@@ -149,7 +149,7 @@ end
 
 local function bumper(b, u, y)
 	local at = b.cf * CFrame.new(u, y, D / 2)
-	rod(5, D, at, CREAM) -- the solid post a capsule hits
+	rod(5, D, at, CREAM, { Name = "BumperPost" }) -- the solid post a capsule hits
 	local cap = rod(6, 1.4, at * CFrame.new(0, 0, D / 2 - 1), rgb(255, 59, 87), { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Name = "BumperCap" })
 	rod(7.4, 1, at * CFrame.new(0, 0, D / 2 - 1.8), CREAM, QUIET)
 	rod(2.6, 0.5, at * CFrame.new(0, 0, D / 2 - 0.1), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
@@ -238,7 +238,12 @@ local function buildDrop()
 	-- "I'm not bumping into anything"). 15.5 across and rows 11.5 apart, every other row shifted half a step;
 	-- a capsule is 8 wide. The outermost pegs sit where a capsule can pass them or roll off them, never
 	-- where one could wedge against the side wall. Five are bumpers, none in the top two rows.
-	local BUMPERS = { [1] = 2, [2] = 4, [6] = 2, [7] = 3 } -- row (0 is the lowest) = which peg of that row
+	-- Mac got stuck "bumping forever" between the right wall, the edge peg under them and a bumper one
+	-- place in from the edge: that gap was 7.7, narrower than a capsule. So bumpers now only stand where
+	-- both gaps beside them are at least 8.9, and every other gap is at least 9.1, or closed (the edge pegs
+	-- of the five-peg rows, which a capsule rolls off toward the middle).
+	local BUMPERS = { [1] = 2, [2] = 3, [6] = 3, [7] = 3 } -- row (0 is the lowest) = which peg of that row
+	local LEFT_OUT = { [1] = 1, [7] = 4 } -- in a four-peg row the peg between a bumper and the wall is left out: with it the gap was 7.95
 	-- One row in the middle slides left and right (Mac: "There should be a row of pegs that move left and
 	-- right"): three gold pegs, 6 studs each way, once every 4 seconds. No bumpers in the rows next to it,
 	-- and it turns back before a capsule could be squeezed against a side wall.
@@ -246,7 +251,7 @@ local function buildDrop()
 	b.movers = {}
 	local row = 0
 	for y = Y0 + 14, Y1 - 14, 11.5 do
-		local us = row % 2 == 0 and { -27, -15.5, 0, 15.5, 27 } or { -20.5, -7.75, 7.75, 20.5 }
+		local us = row % 2 == 0 and { -28, -15.5, 0, 15.5, 28 } or { -19.5, -7.75, 7.75, 19.5 }
 		if row == MOVING_ROW then
 			us = {}
 			for _, u in { -13, 0, 13 } do
@@ -257,7 +262,7 @@ local function buildDrop()
 		for i, u in us do
 			if BUMPERS[row] == i then
 				bumper(b, u, y)
-			else
+			elseif LEFT_OUT[row] ~= i then
 				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
 			end
 		end
@@ -658,7 +663,8 @@ local function fall(player, st, b)
 	force.RelativeTo = Enum.ActuatorRelativeTo.World
 	force.ApplyAtCenterOfMass = true
 	force.Parent = capsule
-	local started, still, nudges = os.clock(), 0, 0
+	local started, nudges = os.clock(), 0
+	local lowest, lowestAt = math.huge, os.clock()
 	local found
 	while not found do
 		local dt = task.wait()
@@ -686,16 +692,17 @@ local function fall(player, st, b)
 		end
 		found = b.check(lp)
 		if not found then
-			-- a capsule that has come to rest somewhere it should not gets a shove; after three, or too long, the ride ends
-			if capsule.AssemblyLinearVelocity.Magnitude < 1.5 then
-				still += dt
-			else
-				still = 0
+			-- A capsule that has not got any lower for 5 seconds is stuck, whether it lies still or keeps
+			-- bouncing in one place (the old check only caught lying still, so "bumping forever" slipped
+			-- past it). It is thrown up and toward the middle of the board; after three throws, or too
+			-- long, the ride ends.
+			if lp.Y < lowest - 3 then
+				lowest, lowestAt = lp.Y, os.clock()
 			end
-			if still > 2.5 then
-				still = 0
+			if os.clock() - lowestAt > 5 then
+				lowest, lowestAt = lp.Y, os.clock()
 				nudges += 1
-				capsule.AssemblyLinearVelocity = right * ((math.random() - 0.5) * 40) + up * 25
+				capsule.AssemblyLinearVelocity = right * (lp.X > 0 and -35 or 35) + up * 30
 			end
 			if nudges >= 3 or os.clock() - started > MAX_SECONDS then
 				found = b.giveUp(lp)

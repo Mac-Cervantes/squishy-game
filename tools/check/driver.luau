@@ -918,6 +918,32 @@ do
 		for _ = 1, 50 do pump(0.1) for _, m in movers do low = math.min(low, m.Position.Z) high = math.max(high, m.Position.Z) end end
 		check(low > -19.5 and high < 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")
 	end
+	do
+		-- no gap a capsule (8 wide) could wedge in: along every row, each gap between neighbours and to the
+		-- side walls (30 each way) is either at least 8.8 wide or closed (under 4)
+		local rows, worst = {}, math.huge
+		for _, d in rides:GetChildren() do
+			local n = d._props.Name
+			if n == "Peg" or n == "BumperPost" then
+				local y = math.floor(d.Position.Y * 10 + 0.5)
+				rows[y] = rows[y] or {}
+				table.insert(rows[y], { u = -d.Position.Z, r = n == "Peg" and 1.3 or 2.5 })
+			end
+		end
+		local count = 0
+		for _, row in rows do
+			count += 1
+			table.sort(row, function(a, b) return a.u < b.u end)
+			local edge = -30
+			for _, p in row do
+				local gap = p.u - p.r - edge
+				if gap >= 4 then worst = math.min(worst, gap) end
+				edge = p.u + p.r
+			end
+			if 30 - edge >= 4 then worst = math.min(worst, 30 - edge) end
+		end
+		check(count == 9 and worst >= 8.8, "no gap beside a peg, bumper or wall is narrow enough to trap a capsule (narrowest " .. worst .. ")")
+	end
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(14)
