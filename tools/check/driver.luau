@@ -351,6 +351,31 @@ for i, sq in Squishies.List do
 	if result ~= "done" then fail("opening " .. sq.id .. " rarity " .. rarity .. " did not finish") end
 end
 check(true, "18 openings played")
+;(function() -- Mac, 2026-12-25: a fast tap skips the confetti for Commons only
+	local function cardAfterFourthTap(rarity)
+		local result
+		task.spawn(function()
+			result = Opening.play(gui, { id = "Carrot", rarity = rarity, isNew = false, count = 2, setLeft = 3, oneIn = 30, state = { dex = 5, total = 90, free = 0 } }, {})
+		end)
+		pump(1)
+		local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+		for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.2) end
+		if tap.Visible then tap.MouseButton1Down:Fire() end
+		pump(0.2)
+		local shown = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") and button(d, "Done") ~= nil end) ~= nil
+		pump(4)
+		local c = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") end)
+		local blocked = tap.Visible
+		local b = c and button(c, "Done")
+		if b then b.MouseButton1Click:Fire() end
+		pump(0.5)
+		return shown, result == "done" and not blocked
+	end
+	local fast, ok1 = cardAfterFourthTap(1)
+	local slow, ok2 = cardAfterFourthTap(3)
+	check(fast and ok1, "a fourth tap on a Common skips the confetti straight to the card")
+	check(not slow and ok2, "a Rare cannot be skipped, and nothing covers the card's buttons (" .. tostring(slow) .. " " .. tostring(ok2) .. ")")
+end)()
 pump(1)
 local leftovers = 0
 for _, d in opening:GetDescendants() do if d.ClassName == "Part" then leftovers += 1 end end
@@ -932,8 +957,9 @@ do
 		local movers = {}
 		for _, d in rides:GetChildren() do if d._props.Name == "MovingPeg" then table.insert(movers, d) end end
 		local z0 = movers[1] and movers[1].Position.Z
-		pump(1)
-		check(#movers == 3 and math.abs(movers[1].Position.Z - z0) > 2, "one row of three pegs slides left and right")
+		local moved = 0
+		for _ = 1, 30 do pump(0.1) moved = math.max(moved, math.abs(movers[1].Position.Z - z0)) end -- 3 s, so a turnaround cannot hide the slide
+		check(#movers == 3 and moved > 2, "one row of three pegs slides left and right")
 		local low, high = math.huge, -math.huge
 		for _ = 1, 50 do pump(0.1) for _, m in movers do low = math.min(low, m.Position.Z) high = math.max(high, m.Position.Z) end end
 		check(low > 7 - 19.5 and high < 7 + 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")

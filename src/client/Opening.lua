@@ -270,7 +270,9 @@ local function run(playerGui, info, opts)
 
 	local function pop()
 		phase, phaseTime = "pop", 0
-		tapButton.Visible = false
+		-- a Common's confetti can be skipped with one more tap, so the whole screen stays tappable for it;
+		-- anything rarer keeps its full moment (Mac, 2026-12-25)
+		tapButton.Visible = info.rarity == 1
 		tapLabel.Visible = false
 		flash.BackgroundTransparency = 0
 		Ui.tween(flash, 0.5, { BackgroundTransparency = 1 })
@@ -311,6 +313,16 @@ local function run(playerGui, info, opts)
 	end
 
 	local tapConn = tapButton.MouseButton1Down:Connect(function()
+		if phase == "pop" and info.rarity == 1 and phaseTime > 0.08 then
+			-- skip: sweep the confetti away and go straight to the card
+			for _, b in bits do
+				b.f:Destroy()
+			end
+			table.clear(bits)
+			appear = 1
+			phaseTime = 1
+			return
+		end
 		if phase ~= "shake" then
 			return
 		end
@@ -426,6 +438,7 @@ local function run(playerGui, info, opts)
 			end
 			if phase == "pop" and phaseTime > 0.9 then
 				phase, phaseTime = "reveal", 0
+				tapButton.Visible = false
 				-- slide the squishy aside and bring in the card
 				local spot = landscape and UDim2.fromScale(0.27, 0.5) or UDim2.fromScale(0.5, 0.27)
 				Ui.tween(viewport, 0.35, { Position = spot })
