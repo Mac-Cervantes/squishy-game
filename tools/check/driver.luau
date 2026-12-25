@@ -1153,6 +1153,101 @@ print("== the two capsule rides")
 	end
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end)()
+print("== the Squish Press")
+;(function()
+	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
+	local gui = me:FindFirstChild("PlayerGui")
+	local press = carnival:FindFirstChild("SquishPress")
+	check(press ~= nil and press:FindFirstChild("Ram") ~= nil and press:FindFirstChild("Bed") ~= nil, "the Squish Press is built")
+	local Press = ReplicatedStorage.Remotes.PressSquishy
+	local d = Data.get(me)
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local function ask(id, rarity)
+		local r
+		task.spawn(function() r = Press.OnServerInvoke(me, id, rarity) end)
+		pump(0.1)
+		return r
+	end
+	-- nothing stands where the press is
+	do
+		local bad
+		for _, p in carnival:GetDescendants() do
+			if isA(p.ClassName, "BasePart") and p.Transparency < 1 and not p:IsDescendantOf(press) and p.Position.Y > 0.5 and p.Position.Y < 16
+				and math.abs(p.Position.X - 42) < 10 + p.Size.X / 2 and math.abs(p.Position.Z) < 11 + p.Size.Z / 2 and p.Size.X < 60 then
+				bad = p.Name .. " at " .. tostring(p.Position)
+			end
+		end
+		check(bad == nil, "nothing else stands within the press's space (" .. tostring(bad) .. ")")
+	end
+	d.inv = { Carrot = { 6, 5, 0, 0, 0 }, Bunny = { 3, 0, 0, 6, 0 } }
+	d.colours.Carrot = { 9, 1, 1 }
+	d.coins = 1000
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+	check(ask("Carrot", 1).error ~= nil and d.inv.Carrot[1] == 6, "the press refuses you from across the plaza")
+	hrp._props.CFrame = CFrame.new(press.Pad.Position)
+	do -- the player's screen learns the new collection
+		local full
+		task.spawn(function() full = ReplicatedStorage.Remotes.GetState.OnServerInvoke(me) end)
+		ReplicatedStorage.Remotes.StateChanged:FireClient(me, full)
+	end
+	pump(0.2)
+	-- the screen
+	press.Pad:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(me)
+	pump(0.5)
+	local panels = gui:FindFirstChild("Panels")
+	local cells, go = 0, nil
+	for _, c in panels:GetDescendants() do
+		if c.ClassName == "Frame" and string.sub(c._props.Name or "", 1, 6) == "Press_" then cells += 1 end
+		if c.ClassName == "TextButton" and c._props.Name == "Go" then go = c end
+	end
+	GUISHOT("20-press", gui)
+	check(panels.Enabled and cells == 4, "the press screen lists every squishy with extras, per star level (" .. cells .. ")")
+	check(go ~= nil and go.Parent._props.Name == "Press_Carrot_1" and textOf(go) == "100 Coins", "only the full one (5 extras) has a fee button: " .. tostring(go and textOf(go)))
+	check(ask("Carrot", 2).error ~= nil, "4 extras are not enough")
+	check(ask("Carrot", 5).error ~= nil and ask("Carrot", 1.5).error ~= nil and ask("Nope", 1).error ~= nil, "bad requests are refused")
+	d.coins = 99
+	check(ask("Carrot", 1).error ~= nil and d.inv.Carrot[1] == 6, "not enough Coins: refused and nothing taken")
+	d.coins = 1000
+	local seen
+	ReplicatedStorage.Remotes.Pressed.OnClientEvent:Connect(function(...) seen = { ... } end)
+	go.MouseButton1Click:Fire()
+	pump(0.2)
+	check(d.inv.Carrot[1] == 1 and d.inv.Carrot[2] == 6 and d.coins == 900, "five extras and 100 Coins went in, one 2-star came out, and you kept one (" .. d.inv.Carrot[1] .. ", " .. d.inv.Carrot[2] .. ", " .. d.coins .. ")")
+	check(d.colours.Carrot[1] == 9 and d.colours.Carrot[2] == 1, "pressing never touches colours")
+	check(seen ~= nil and seen[2] == "Carrot" and seen[3] == 2, "everyone is told to play the slam")
+	check(panels.Enabled == false, "the screen closes so you can watch")
+	pump(0.5)
+	local plate = press.Ram:FindFirstChild("Plate")
+	check(plate.Position.Y < 3, "the plate is down on the bed half a second in (" .. tostring(plate.Position.Y) .. ")")
+	check(ask("Carrot", 2).error ~= nil and d.inv.Carrot[2] == 6, "the press is busy during a slam")
+	pump(0.5)
+	local shown = 0
+	for _, m in press:GetChildren() do if m.ClassName == "Model" and m._props.Name ~= "Ram" then shown += 1 end end
+	check(shown == 1 and press:FindFirstChild("PressStars") ~= nil, "one second in, the new squishy stands on the bed under its stars (" .. shown .. ")")
+	pump(3)
+	shown = 0
+	for _, m in press:GetChildren() do if m.ClassName == "Model" and m._props.Name ~= "Ram" then shown += 1 end end
+	check(shown == 0 and math.abs(plate.Position.Y - 8.4) < 0.01 and press:FindFirstChild("PressStars") == nil, "afterwards the bed is clear and the plate is back up")
+	-- up the ladder to 5 stars
+	NOW += 5
+	d.coins = 900
+	local r = ask("Carrot", 2)
+	check(r.ok and d.inv.Carrot[2] == 1 and d.inv.Carrot[3] == 1 and d.coins >= 400 and d.coins < 460, "2 stars to 3 costs 500 (" .. tostring(r.error) .. ", " .. tostring(d.coins) .. ")")
+	NOW += 5
+	d.coins = 10000
+	r = ask("Bunny", 4)
+	check(r.ok and d.inv.Bunny[5] == 1 and d.inv.Bunny[4] == 1 and d.coins < 60, "4 stars to 5 costs 10,000 (" .. tostring(r.error) .. ", " .. tostring(d.coins) .. ")")
+	pump(4)
+	do
+		local left = {}
+		for _, m in press:GetChildren() do if m.ClassName == "Model" and m._props.Name ~= "Ram" then table.insert(left, tostring(m._props.Name)) end end
+		check(#left == 0, "two presses close together leave nothing on the bed (" .. table.concat(left, ",") .. ")")
+	end
+	d.inv.Bunny[5] = 9
+	check(ask("Bunny", 5).error ~= nil, "5 stars cannot be pressed further")
+	check(C.PressNeed == 5 and #C.PressFee == 4, "the press takes 5 and has four fees")
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+end)()
 print("== scene for the preview picture")
 DUMP(workspace)
 

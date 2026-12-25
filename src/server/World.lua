@@ -273,6 +273,13 @@ local function lightPoles()
 	local tops = {}
 	for i = 1, n do
 		local a = (i - 0.5) / n * math.pi * 2
+		-- The four poles beside the ride gate (west) and the Squish Press (east) stand further apart, so each has
+		-- an open front (Mac, 2026-12-25: "give the machine and ride some space").
+		if i == 3 or i == 9 then
+			a -= math.rad(10)
+		elseif i == 4 or i == 10 then
+			a += math.rad(10)
+		end
 		local at = CFrame.new(math.sin(a) * 34, 0, math.cos(a) * 34)
 		column(0.8, 14, at * CFrame.new(0, 7, 0), rgb(250, 240, 225), nil, { Name = "Pole" })
 		local lamp = ball(1.8, at * CFrame.new(0, 14.6, 0), rgb(255, 236, 190), nil, { Material = Enum.Material.Neon, Name = "Lamp" })
@@ -616,6 +623,73 @@ local function giftShop()
 	return m
 end
 
+-- The Squish Press (Mac: "a machine like a pressure stress machine that takes those five and reveals the new one
+-- with lots of fanfare so everyone can see"). It stands on the east side of the plaza, opposite the ride gate,
+-- facing the middle. The server only builds it; every client moves the "Ram" parts and the "Needle" and puts
+-- the squishies on the "Bed" when the server says someone pressed.
+local function press()
+	local m = Instance.new("Model")
+	m.Name = "SquishPress"
+	m.Parent = root
+	local cf = CFrame.new(42, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0) -- its front (+Z here) faces west, to the machines
+	local STEEL, DARK, RED = rgb(170, 179, 196), rgb(74, 79, 99), rgb(240, 70, 90)
+	-- base
+	block(Vector3.new(16.4, 0.3, 9.4), cf * CFrame.new(0, 0.15, 0), GOLD, m, { Material = Enum.Material.Metal })
+	block(Vector3.new(16, 0.9, 9), cf * CFrame.new(0, 0.75, 0), RED, m, { Name = "Base" })
+	block(Vector3.new(15.4, 0.25, 8.4), cf * CFrame.new(0, 1.3, 0), GOLD, m, { Material = Enum.Material.Metal })
+	block(Vector3.new(10.6, 0.5, 4.6), cf * CFrame.new(0, 1.65, 0), STEEL, m, { Name = "Bed", Material = Enum.Material.Metal })
+	-- two columns and the beam across them
+	for _, sx in { -1, 1 } do
+		column(1.1, 9.4, cf * CFrame.new(sx * 6.1, 6.1, 0), GOLD, m, { Material = Enum.Material.Metal })
+		column(1.6, 0.6, cf * CFrame.new(sx * 6.1, 1.7, 0), RED, m)
+		column(1.6, 0.6, cf * CFrame.new(sx * 6.1, 10.5, 0), RED, m)
+	end
+	block(Vector3.new(14.2, 1.8, 3.4), cf * CFrame.new(0, 11.7, 0), RED, m, { Name = "Beam" })
+	block(Vector3.new(14.6, 0.3, 3.8), cf * CFrame.new(0, 10.85, 0), GOLD, m, { Material = Enum.Material.Metal })
+	block(Vector3.new(14.6, 0.3, 3.8), cf * CFrame.new(0, 12.6, 0), GOLD, m, { Material = Enum.Material.Metal })
+	for i = 1, 9 do
+		bulb(cf * CFrame.new(-7 + i * 1.4, 11.7, 1.8), i, m, 0.5)
+	end
+	-- the housing the ram slides up into, with the pressure gauge on its front
+	block(Vector3.new(2.8, 5, 2.8), cf * CFrame.new(0, 15.2, 0), DARK, m, { Name = "Housing", Material = Enum.Material.Metal })
+	local function disc(d, thick, at, colour, name)
+		return part({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(thick, d, d), CFrame = at * CFrame.Angles(0, math.pi / 2, 0), Color = colour, CanCollide = false }, m)
+	end
+	local dial = cf * CFrame.new(0, 15.4, 1.5)
+	disc(4, 0.3, dial, GOLD, "GaugeRim")
+	disc(3.5, 0.3, dial * CFrame.new(0, 0, 0.06), CREAM, "GaugeFace")
+	-- the red end of the dial, on the right
+	for k = 0, 2 do
+		local a = math.rad(-8 + k * 22)
+		block(Vector3.new(0.5, 0.26, 0.06), dial * CFrame.Angles(0, 0, a) * CFrame.new(1.35, 0, 0.24), RED, m, { CanCollide = false })
+	end
+	local needle = block(Vector3.new(1.5, 0.14, 0.08), dial * CFrame.Angles(0, 0, math.rad(200)) * CFrame.new(0.6, 0, 0.3), rgb(40, 34, 51), m, { Name = "Needle", CanCollide = false })
+	needle:SetAttribute("Pivot", dial * CFrame.new(0, 0, 0.3)) -- the client turns the needle about this point
+	ball(0.4, dial * CFrame.new(0, 0, 0.3), rgb(40, 34, 51), m, { CanCollide = false })
+	-- the ram: a rod and the striped plate. Up it sits at y 8.4; the client slams it down onto the bed.
+	local ram = Instance.new("Model")
+	ram.Name = "Ram"
+	ram.Parent = m
+	column(1.3, 8, cf * CFrame.new(0, 12.75, 0), STEEL, ram, { Name = "Rod", Material = Enum.Material.Metal, CanCollide = false })
+	block(Vector3.new(10.2, 0.7, 4.2), cf * CFrame.new(0, 8.4, 0), DARK, ram, { Name = "Plate", Material = Enum.Material.Metal, CanCollide = false })
+	for i = 1, 10 do
+		block(Vector3.new(1.02, 0.3, 0.08), cf * CFrame.new(-5.61 + i * 1.02, 8.3, 2.12), i % 2 == 0 and rgb(40, 34, 51) or rgb(255, 210, 58), ram, { CanCollide = false })
+	end
+	m:SetAttribute("Bed", cf * CFrame.new(0, 1.9, 0.2)) -- where squishies stand, facing the plaza
+	m:SetAttribute("Drop", 6.1) -- how far the ram comes down
+	local lamp = ball(1, cf * CFrame.new(0, 9.9, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false, Transparency = 1, CanQuery = false })
+	light(lamp, rgb(255, 226, 180), 22, 0.6)
+	local pad = part({ Name = "Pad", Size = Vector3.new(2, 2, 2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 3, 5.4) }, m)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Press"
+	prompt.ObjectText = "Squish Press"
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Parent = pad
+	return m
+end
+
 function World.build()
 	root = Instance.new("Folder")
 	root.Name = "Carnival"
@@ -648,6 +722,7 @@ function World.build()
 	ferrisWheel()
 	bigTop()
 	giftShop()
+	local pressModel = press()
 
 	-- players arrive in the middle, facing the machine
 	local spawn = Instance.new("SpawnLocation")
@@ -661,7 +736,7 @@ function World.build()
 	spawn.CFrame = CFrame.new(0, 0.6, 15) -- front of a spawn is -Z, which is toward the machine
 	spawn.Parent = root
 
-	return { root = root, machine = machineModel, gold = goldModel, tents = tents, spawn = spawn }
+	return { root = root, machine = machineModel, gold = goldModel, tents = tents, spawn = spawn, press = pressModel }
 end
 
 return World

@@ -94,6 +94,15 @@ Config.RideGrandMinutes = 30
 
 -- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
 Config.RideSpin = false
+-- The Squish Press (Mac, 2026-12-25): keep one, and five extras of the same squishy at the same stars press
+-- into one at the next stars. Always the same result, never a chance. It goes up to 5 stars; Gold, Rainbow and
+-- Glow cannot be made this way. PressFee[stars you put in] = Coins (the amounts are first picks).
+Config.PressNeed = 5
+Config.PressFee = { 100, 500, 2500, 10000 }
+Config.PressRange = 26 -- studs from the press at which the server lets you use it
+Config.PressSeconds = 3 -- the press is busy this long after a slam, so two shows never overlap
+-- (The press stands at x 42, where Capsule Spin's gate would go: move one of them before turning RideSpin on.)
+
 Config.RideRagdoll = true -- loose arms and legs inside a ride capsule (Mac: "the small ragdoll effect")
 
 return Config
