@@ -970,6 +970,17 @@ do
 		for i = 1, #posts do for j = i + 1, #posts do nearest = math.min(nearest, (posts[i] - posts[j]).Magnitude - 5) end end
 		check(#posts == 4 and nearest > 20, "the four bumpers stand well apart (nearest two " .. nearest .. " apart)")
 	end
+	do
+		local n, bouncy = 0, 0
+		for _, d in rides:GetChildren() do
+			if d._props.Name == "Peg" or d._props.Name == "MovingPeg" then
+				n += 1
+				local pp = d.CustomPhysicalProperties
+				if pp and math.abs(pp.Elasticity - 0.6) < 0.01 then bouncy += 1 end
+			end
+		end
+		check(n > 30 and bouncy == n, "every ordinary and moving peg is a little bouncy (" .. bouncy .. " of " .. n .. ")")
+	end
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(14)

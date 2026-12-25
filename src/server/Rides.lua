@@ -26,6 +26,11 @@ local R = 4 -- capsule radius
 local D = 9 -- depth of the channel a capsule falls in, between the back wall and the unseen front glass
 local GRAVITY = 0.4 -- tune: the share of real gravity a falling capsule feels, so a drop lasts long enough to enjoy
 local LEAN = 45 -- tune: sideways push of the lean buttons, studs per second squared
+-- (Mac: "I get stuck on the pegs then get blasted to the wall like I'm being glitched out. Make the pegs a
+-- little bouncy just a little to keep the players moving") Ordinary and moving pegs: bounce 0.6 (a Neon
+-- part's own is about 0.2) and slippery (friction 0.1), so a capsule does not settle on top of one.
+local PEG_BOUNCE = PhysicalProperties.new(0.7, 0.1, 0.6, 1, 2) -- density, friction, bounce, friction weight, bounce weight; tune
+local UNSTICK_SIDE, UNSTICK_UP = 14, 18 -- tune: the push a stuck capsule gets (was 35 and 30, which threw it across the board)
 local KICK = 45 -- tune: speed a bumper throws a capsule away at
 local MAX_SECONDS = 45 -- a ride that has not ended by now is ended for you
 local SOUNDS = { -- from Roblox's free sound library, picked by name; not heard by Claude
@@ -267,7 +272,7 @@ local function buildDrop()
 		if row == MOVING_ROW then
 			us = {}
 			for _, u in { -13, 0, 13 } do
-				local p = rod(2.6, D, L(u, y), GOLD, { Name = "MovingPeg", Material = Enum.Material.Neon })
+				local p = rod(2.6, D, L(u, y), GOLD, { Name = "MovingPeg", Material = Enum.Material.Neon, CustomPhysicalProperties = PEG_BOUNCE })
 				table.insert(b.movers, { part = p, u = u, y = y })
 			end
 		end
@@ -275,7 +280,7 @@ local function buildDrop()
 			if BUMPERS[row] == i then
 				bumper(b, u, y)
 			else
-				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
+				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon, CustomPhysicalProperties = PEG_BOUNCE })
 			end
 		end
 		row += 1
@@ -712,7 +717,7 @@ local function fall(player, st, b)
 			if os.clock() - lowestAt > 5 then
 				lowest, lowestAt = lp.Y, os.clock()
 				nudges += 1
-				capsule.AssemblyLinearVelocity = right * (lp.X > 0 and -35 or 35) + up * 30
+				capsule.AssemblyLinearVelocity = right * (lp.X > 0 and -UNSTICK_SIDE or UNSTICK_SIDE) + up * UNSTICK_UP -- a small hop, about 2 studs high
 			end
 			if nudges >= 3 or os.clock() - started > MAX_SECONDS then
 				found = b.giveUp(lp)

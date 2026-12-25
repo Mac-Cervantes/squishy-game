@@ -165,6 +165,7 @@ V2.__add = function(a, b) return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y, _t
 V2.__sub = function(a, b) return setmetatable({ X = a.X - b.X, Y = a.Y - b.Y, _t = "Vector2" }, V2) end
 local Vector2 = { new = function(x, y) nums("Vector2.new", x or 0, y or 0) return setmetatable({ X = x or 0, Y = y or 0, _t = "Vector2" }, V2) end }
 local function typed(tag) return function(...) return { _t = tag, args = { ... } } end end
+local PhysicalProperties = { new = function(d, f, e, fw, ew) nums("PhysicalProperties.new", d, f, e, fw or 1, ew or 1) return { _t = "PhysicalProperties", Density = d, Friction = f, Elasticity = e, FrictionWeight = fw or 1, ElasticityWeight = ew or 1 } end }
 local NumberRange = { new = function(a, b) nums("NumberRange.new", a, b or a) return { _t = "NumberRange", Min = a, Max = b or a } end }
 local ColorSequenceKeypoint = { new = function(t, c) return { _t = "ColorSequenceKeypoint", Time = t, Value = c } end }
 local NumberSequenceKeypoint = { new = function(t, v) nums("NumberSequenceKeypoint.new", t, v) return { _t = "NumberSequenceKeypoint", Time = t, Value = v } end }
@@ -655,7 +656,7 @@ local function envFor(scriptInst)
 	env = setmetatable({
 		script = scriptInst, game = game, workspace = workspace, task = task, Instance = Instance, Enum = Enum,
 		Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, UDim2 = UDim2, UDim = UDim, Vector2 = Vector2,
-		NumberRange = NumberRange, NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint, ColorSequenceKeypoint = ColorSequenceKeypoint,
+		NumberRange = NumberRange, PhysicalProperties = PhysicalProperties, NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint, ColorSequenceKeypoint = ColorSequenceKeypoint,
 		ColorSequence = ColorSequence, TweenInfo = TweenInfo, Random = Random,
 		typeof = typeOf,
 		os = { clock = function() return NOW end, time = os.time, date = os.date },
