@@ -184,12 +184,14 @@ local function fillCard(info, opts)
 	end
 	-- the colour is part of its name: "Pink Bunny", "Gold Whale"
 	local coloured = (info.look or 1) > 1 and info.lookName ~= nil
-	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, rar.color)
+	-- Gold, Rainbow and Glow are levels of their own: they take the place of the normal rarity on the card
+	local special = Config.Specials[Builder.special(info.id, info.look) or ""]
+	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, special and special.color or rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
-	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) })
-	local chip = line(card, rar.name .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
+	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) }, special)
+	local chip = line(card, (special and special.name or rar.name) .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
 	chip.BackgroundTransparency = 0
-	chip.BackgroundColor3 = rar.color
+	chip.BackgroundColor3 = special and special.color or rar.color
 	chip.Size = UDim2.fromScale(0.9, 0.075)
 	chip.LayoutOrder = 4
 	Ui.corner(chip, 0.5)
@@ -197,7 +199,8 @@ local function fillCard(info, opts)
 	Ui.pad(chip, 0.12)
 	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
 	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
-	line(card, "Odds 1:" .. tostring(info.oneIn), 7, 0.055)
+	-- the server's number counts both rolls: this squishy at these stars, in this colour
+	line(card, "Odds 1:" .. string.reverse((string.gsub(string.reverse(tostring(info.oneIn)), "(%d%d%d)", "%1,"):gsub(",$", ""))), 7, 0.055)
 	if info.newLook then
 		line(card, "🎨 New colour!", 7, 0.06, Ui.Pink)
 	end
@@ -280,8 +283,10 @@ local function run(playerGui, info, opts)
 		Audio.play("horn", 1)
 		Audio.play("bell")
 		Audio.squeak(sq)
-		bgGradient.Color = ColorSequence.new(rar.color:Lerp(Color3.new(0, 0, 0), 0.25), rar.color:Lerp(Color3.new(1, 1, 1), 0.45))
-		glow.BackgroundColor3 = rar.color:Lerp(Color3.new(1, 1, 1), 0.5)
+		-- the stage takes the colour of the level on the card: Gold, Rainbow or Glow, else the rarity
+		local tone = (Config.Specials[Builder.special(info.id, info.look) or ""] or rar).color
+		bgGradient.Color = ColorSequence.new(tone:Lerp(Color3.new(0, 0, 0), 0.25), tone:Lerp(Color3.new(1, 1, 1), 0.45))
+		glow.BackgroundColor3 = tone:Lerp(Color3.new(1, 1, 1), 0.5)
 		Ui.tween(glow, 0.4, { Size = UDim2.fromScale(0.95, 0.95), BackgroundTransparency = 0.55 })
 		local size = gui.AbsoluteSize
 		local origin = Vector2.new(size.X / 2, size.Y / 2)
@@ -347,8 +352,26 @@ local function run(playerGui, info, opts)
 	end)
 
 	-- press and hold the squishy to squash it
+	-- Drag across the squishy to spin it and see every side (Mac, 2026-12-25: "I should be able to spin the
+	-- squishy"). A press that stays put is still the squish; once the finger slides it becomes a spin.
+	local turn, dragging, lastX, slid = 0, false, 0, 0
+	viewport:SetAttribute("Spin", 0)
+	local dragConn = viewport.InputChanged:Connect(function(input)
+		if not dragging or (input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseMovement) then
+			return
+		end
+		local dx = input.Position.X - lastX
+		lastX = input.Position.X
+		slid += math.abs(dx)
+		turn += dx * 0.012
+		viewport:SetAttribute("Spin", turn)
+		if slid > 12 then
+			pressed = false -- it is a spin now, so let the squish go
+		end
+	end)
 	local pressConn = viewport.InputBegan:Connect(function(input)
 		if phase == "reveal" and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			dragging, lastX, slid = true, input.Position and input.Position.X or 0, 0
 			pressed = true
 			Audio.squeak(sq, 0.85, info.rarity)
 			Ui.burst(viewport, info.rarity)
@@ -361,6 +384,9 @@ local function run(playerGui, info, opts)
 		end
 	end)
 	local releaseConn = viewport.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = false
+		end
 		if pressed and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
 			pressed = false
 			Audio.squeak(sq, 1.2)
@@ -428,7 +454,7 @@ local function run(playerGui, info, opts)
 			squashV *= math.max(0, 1 - 9 * dt)
 			squashY = math.clamp(squashY + squashV * dt, 0.35, 1.5)
 			local wide = 1 / math.sqrt(squashY)
-			local yaw = phase == "reveal" and math.sin(phaseTime * 0.8) * 0.55 or 0
+			local yaw = (phase == "reveal" and math.sin(phaseTime * 0.8) * 0.55 or 0) + turn
 			local hop = math.abs(math.sin(math.min(appear, 1) * math.pi)) * 0.8
 			local feet = CENTRE.Y - squishy.height * squishy.baseScale * 0.5 + hop
 			Builder.place(squishy, CFrame.new(0, feet, 0) * CFrame.Angles(0, yaw, 0), math.max(0.05, k), Vector3.new(wide, squashY, wide))
@@ -475,6 +501,7 @@ local function run(playerGui, info, opts)
 	tapConn:Disconnect()
 	pressConn:Disconnect()
 	releaseConn:Disconnect()
+	dragConn:Disconnect()
 	for _, b in bits do
 		b.f:Destroy()
 	end

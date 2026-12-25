@@ -94,10 +94,15 @@ end
 -- A banner of five stars that shows rarity without any reading (Mac: "kids can't read"). All five
 -- are always drawn; the lit ones spread out from the middle: 1 star is the middle one alone.
 local STAR_ORDER = { 3, 2, 4, 1, 5 }
-function Ui.stars(parent, rarity, props)
+-- special = Config.Specials row (Gold, Rainbow, Glow): all five lit in that level's colours.
+function Ui.stars(parent, rarity, props, special)
 	local row = Ui.new("Frame", { BackgroundTransparency = 1, Name = "Stars" }, parent)
 	for k, v in props or {} do
 		row[k] = v
+	end
+	if special then
+		rarity = 5
+		row:SetAttribute("Special", special.name)
 	end
 	row:SetAttribute("Lit", rarity)
 	local list = Instance.new("UIListLayout")
@@ -113,9 +118,13 @@ function Ui.stars(parent, rarity, props)
 	for pos = 1, 5 do
 		local star = Ui.new("TextLabel", {
 			LayoutOrder = pos, Size = UDim2.fromScale(0.19, 1), Text = "★",
-			TextColor3 = lit[pos] and Ui.Gold or Color3.fromRGB(120, 110, 140), TextTransparency = lit[pos] and 0 or 0.6,
+			TextColor3 = special and special.stars[(pos - 1) % #special.stars + 1] or lit[pos] and Ui.Gold or Color3.fromRGB(120, 110, 140), TextTransparency = lit[pos] and 0 or 0.6,
 		}, row)
-		if lit[pos] then
+		if special and special.name == "Glow" then
+			Ui.textStroke(star, Color3.fromRGB(40, 190, 230), 2) -- a lit rim, so Glow never reads as plain white
+		elseif special and special.name == "Gold" then
+			Ui.textStroke(star, Color3.fromRGB(150, 90, 10), 2)
+		elseif lit[pos] then
 			Ui.textStroke(star, Ui.Ink, 2)
 		end
 	end

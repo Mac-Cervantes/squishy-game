@@ -268,6 +268,24 @@ local function roll(data)
 	return id, rarity
 end
 
+-- The share of capsules of one squishy that come in one look (1 for a squishy with no colour roll), so the
+-- card's "Odds 1:N" counts both rolls: which squishy at which stars, and which colour.
+-- (Mac, 2026-12-25: "why is the odds wrong right now?" It used to count the star roll only.)
+local function lookShare(id, look)
+	local looks = Builder.looks(id)
+	if not looks or Squishies.ById[id].oneColour then
+		return 1
+	end
+	if look == looks.glow then
+		return Config.GlowChance / 100
+	elseif look == looks.rainbow then
+		return Config.RainbowChance / 100
+	elseif look == looks.gold then
+		return Config.GoldChance / 100
+	end
+	return (100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance) / 100 / (looks.gold - 1)
+end
+
 -- The colour roll, separate from rarity: Glow, else Rainbow, else Gold, else an everyday colour.
 local function pickLook(id)
 	local looks = Builder.looks(id)
@@ -411,7 +429,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		wasFree = wasFree,
 		gold = gold,
 		-- "1 in N": how rare this exact pull is in the capsule it came from
-		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity)) + 0.5),
+		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity) * lookShare(id, look)) + 0.5),
 		state = s,
 	}
 end

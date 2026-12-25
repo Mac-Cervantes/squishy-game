@@ -734,8 +734,9 @@ local function fillSlot(slot)
 	tag.Parent = obj.root
 	local plate = Ui.new("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15 }, tag)
 	Ui.corner(plate, 0.5)
-	Ui.stroke(plate, Config.Rarities[rarity].color, 2)
-	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+	local special = Config.Specials[Builder.special(id, obj.look) or ""]
+	Ui.stroke(plate, special and special.color or Config.Rarities[rarity].color, 2)
+	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, special)
 	click.MouseClick:Connect(function()
 		-- squish! with a burst that shows the rarity
 		rec.vel = -9
@@ -853,7 +854,9 @@ end
 
 -- Every player's buddy squishy hops along behind them. The server sets the "Buddy" attribute
 -- ("id|rarity"); each client builds and moves the little models itself.
-local BUDDY_SCALE = 0.5
+-- A buddy stands about hip high, whatever its model's size (Mac, 2026-12-25: "make them bigger like hip level
+-- like a big dog irl for now"). It was half size before.
+local BUDDY_HEIGHT = 2.9
 local buddies = {} -- [player] = { obj, key, pos, face }
 local function stepBuddy(who, dt, now)
 	local key = who:GetAttribute("Buddy")
@@ -877,7 +880,7 @@ local function stepBuddy(who, dt, now)
 		return
 	end
 	local feet = root.Position.Y - (hum.HipHeight + root.Size.Y / 2)
-	local want = (root.CFrame * CFrame.new(2.6, 0, 3.4)).Position
+	local want = (root.CFrame * CFrame.new(3.4, 0, 3.8)).Position -- a little further out now that it is bigger
 	want = Vector3.new(want.X, feet, want.Z)
 	if not rec then
 		local id, rarity, look = string.match(key, "^(.-)|(%d)|(%d+)$")
@@ -885,6 +888,8 @@ local function stepBuddy(who, dt, now)
 			return
 		end
 		rec = { obj = Builder.build(id, tonumber(rarity), { look = tonumber(look) }), key = key, pos = want, face = root.CFrame.LookVector }
+		rec.scale = math.clamp(BUDDY_HEIGHT / (rec.obj.height * (rec.obj.baseScale or 1)), 0.5, 1.3)
+		rec.obj.model:SetAttribute("Scale", rec.scale)
 		rec.obj.model.Name = "Buddy"
 		rec.obj.model.Parent = workspace
 		buddies[who] = rec
@@ -905,7 +910,7 @@ local function stepBuddy(who, dt, now)
 	local wide = 1 / math.sqrt(squash)
 	local at = CFrame.lookAt(rec.pos + Vector3.new(0, hop, 0), rec.pos + Vector3.new(0, hop, 0) + Vector3.new(rec.face.X, 0, rec.face.Z))
 	-- squishy faces look toward +Z, so turn it round to look where it is going
-	Builder.place(rec.obj, at * CFrame.Angles(0, math.pi, 0), BUDDY_SCALE, Vector3.new(wide, squash, wide))
+	Builder.place(rec.obj, at * CFrame.Angles(0, math.pi, 0), rec.scale, Vector3.new(wide, squash, wide))
 end
 -- The show-off pose: after a reveal the squishy floats over its owner's head for a few seconds, turning slowly,
 -- while they cheer with their arms up. The server sets "ShowOff" ("id|rarity|count"); "" ends it.
@@ -1023,7 +1028,11 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 	local obj = Builder.build(id, rarity, { plain = true, look = tonumber(look) or 1 })
 	Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 	obj.model.Parent = view
-	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) })
+	local special = Config.Specials[Builder.special(id, tonumber(look)) or ""]
+	if special then
+		frame:FindFirstChildOfClass("UIStroke").Color = special.color
+	end
+	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) }, special)
 	local line = { frame = frame, obj = obj }
 	table.insert(feedLines, 1, line)
 	while #feedLines > FEED_ROWS do

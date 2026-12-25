@@ -58,6 +58,16 @@ function Builder.looks(id)
 	return not ALIAS[id] and Looks[id] or nil
 end
 
+-- "Gold", "Rainbow" or "Glow" when that look of that squishy is one of the special levels, else nil.
+-- (The dragons are squishies of their own, so a Gold Dragon is a plain Legendary here.)
+function Builder.special(id, look)
+	local looks = Builder.looks(id)
+	if not looks or type(look) ~= "number" then
+		return nil
+	end
+	return look == looks.gold and "Gold" or look == looks.rainbow and "Rainbow" or look == looks.glow and "Glow" or nil
+end
+
 local GLOW = { nil, Color3.fromRGB(143, 240, 184), Color3.fromRGB(88, 180, 255), Color3.fromRGB(176, 108, 255), Color3.fromRGB(255, 216, 74) }
 local ORBIT = { [4] = { 7, Color3.fromRGB(233, 212, 255), 0.2 }, [5] = { 14, Color3.fromRGB(255, 253, 240), 0.26 } }
 

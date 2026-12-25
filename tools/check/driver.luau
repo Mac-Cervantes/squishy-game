@@ -381,6 +381,48 @@ local leftovers = 0
 for _, d in opening:GetDescendants() do if d.ClassName == "Part" then leftovers += 1 end end
 check(leftovers == 0, "no model parts left behind in the opening screen (" .. leftovers .. ")")
 
+;(function() -- Mac, 2026-12-25: Gold, Rainbow and Glow are levels of their own on the card, not "Uncommon" with two stars
+	local SB = modules[Shared:FindFirstChild("SquishyBuilder")].value
+	local lk = SB.looks("Reindeer")
+	local bad
+	for _, case in { { lk.gold, "Gold", "Odds 1:36,750" }, { lk.rainbow, "Rainbow", "Odds 1:36,750" }, { lk.glow, "Glow", "Odds 1:36,750" }, { 1, nil, "Odds 1:36,750" } } do
+		local result
+		task.spawn(function()
+			result = Opening.play(gui, { id = "Reindeer", rarity = 2, look = case[1], lookName = lk.names[case[1]], isNew = false, count = 2, setLeft = 3, oneIn = 36750, state = { dex = 5, total = 90, free = 0 } }, {})
+		end)
+		pump(1)
+		local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+		for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.2) end
+		pump(4)
+		local c = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") and button(d, "Done") ~= nil end)
+		local stars = c and find(c, function(d) return d._props.Name == "Stars" end)
+		local words = {}
+		if c then for _, d in c:GetDescendants() do if d.ClassName == "TextLabel" then table.insert(words, textOf(d)) end end end
+		local all = table.concat(words, " | ")
+		if case[2] == "Rainbow" then GUISHOT("14-rainbow-card", gui) end
+		if case[2] == "Gold" then -- Mac: "I should be able to spin the squishy"
+			local view = find(opening, function(d) return d.ClassName == "ViewportFrame" end)
+			view.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(300, 300, 0) })
+			pump(0.1)
+			view.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(420, 300, 0) })
+			pump(0.1)
+			view.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+			local turned = view:GetAttribute("Spin")
+			view.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(900, 300, 0) })
+			check(type(turned) == "number" and turned > 1 and turned < 2 and view:GetAttribute("Spin") == turned, "dragging across the squishy spins it, and it stops when you let go (" .. tostring(turned) .. ")")
+		end
+		if not stars or stars:GetAttribute("Special") ~= case[2] or stars:GetAttribute("Lit") ~= (case[2] and 5 or 2)
+			or not string.find(all, case[3], 1, true) or (string.find(all, "Uncommon", 1, true) ~= nil) ~= (case[2] == nil)
+			or (case[2] and not string.find(all, case[2] .. "  ·  Christmas", 1, true)) then
+			bad = tostring(case[2]) .. ": " .. all
+		end
+		local b = c and button(c, "Done")
+		if b then b.MouseButton1Click:Fire() end
+		pump(0.5)
+	end
+	check(bad == nil, "a Gold, Rainbow or Glow squishy's card shows that level and five stars in place of the rarity (" .. tostring(bad) .. ")")
+end)()
+
 print("== 3,000 capsules on the server: odds, lucky streak, saving")
 local OpenCapsule = ReplicatedStorage.Remotes.OpenCapsule
 local Data = modules[Server:FindFirstChild("Data")].value
@@ -399,6 +441,14 @@ for _ = 1, 3000 do
 		local lk = SBuilder.looks(r.id) or { names = { "Classic" } }
 		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] or (string.find(r.id, "Dragon") and r.look ~= 1) then badLook = r.id end
 		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 elseif r.look == lk.glow then glows += 1 end
+		-- the card's odds count both rolls: the squishy at its stars, and the colour
+		local S2, C2 = modules[Shared:FindFirstChild("Squishies")].value, modules[Shared:FindFirstChild("Config")].value
+		local share = 1
+		if lk.gold and not S2.ById[r.id].oneColour then
+			share = r.look == lk.glow and 0.002 or r.look == lk.rainbow and 0.004 or r.look == lk.gold and 0.01 or 0.984 / (lk.gold - 1)
+		end
+		local want = math.floor(100 / (C2.Rarities[r.rarity].chance / #S2.pool(r.rarity) * share) + 0.5)
+		if r.oneIn ~= want then BAD_ODDS = r.id .. " " .. tostring(r.oneIn) .. " not " .. tostring(want) end
 	end
 	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
@@ -412,6 +462,7 @@ do
 end
 print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
 print("      Glow " .. tostring(glows))
+check(BAD_ODDS == nil, "the card's Odds 1:N counts the star roll and the colour roll (" .. tostring(BAD_ODDS) .. ")")
 check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 30 and glows <= 20, "every capsule rolls a colour; Gold is about 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
 ;(function()
 	local C = modules[Shared:FindFirstChild("Config")].value
@@ -522,6 +573,7 @@ local buddyKey = me:GetAttribute("Buddy")
 check(type(buddyKey) == "string" and buddyKey ~= "" and data.buddy ~= "", "your first squishy became your buddy (" .. tostring(buddyKey) .. ")")
 pump(0.5)
 local buddyModel = find(workspace, function(d) return d.ClassName == "Model" and d._props.Name == "Buddy" end)
+check(buddyModel ~= nil and (buddyModel:GetAttribute("Scale") or 0) >= 0.5 and buddyModel:GetAttribute("Scale") <= 1.3 and buddyModel:GetAttribute("Scale") > 0.6, "the buddy stands about hip high (scale " .. tostring(buddyModel and buddyModel:GetAttribute("Scale")) .. ")")
 check(buddyModel ~= nil, "the buddy is built and follows you")
 if buddyModel then
 	local bp = buddyModel:GetPivot().Position
@@ -868,7 +920,7 @@ print("== the Gold machine (Robux)")
 	pump(1)
 end)()
 print("== the two capsule rides")
-do
+;(function() -- a function, not a do block: the main chunk has no locals to spare
 	local rides = carnival:FindFirstChild("Rides")
 	check(rides ~= nil, "the rides are built")
 	local prompts = {}
@@ -906,10 +958,10 @@ do
 		pump(0.1)
 	end
 	check(math.abs(capsule().Position.Z - (7 - 31.6)) < 0.01, "it stops at the last lane (" .. tostring(capsule().Position.Z) .. ")")
-	do
+	;(function()
 		local look = me.Character:GetPivot() * CFrame.new(0, 0, -1)
 		check(look.Position.X - me.Character:GetPivot().Position.X > 0.99, "the rider faces out of the board, toward the plaza and the camera")
-	end
+	end)()
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
 	check(capsule().Anchored == false and dropButton.Visible == false, "the Drop button lets it go")
@@ -936,7 +988,7 @@ do
 	capsule().CFrame = CFrame.new(-111.5, 10, 17) -- slot 3, a cannon
 	pump(1.6)
 	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
-	do
+	;(function()
 		local cheerButton = find(hud, function(d) return d._props.Name == "RideCheer" and d.ClassName == "TextButton" end)
 		check(cheerButton ~= nil and cheerButton.Visible == false, "the flyer gets no cheer button for their own flight")
 		check(find(capsule(), function(d) return d.ClassName == "Trail" end) ~= nil, "the flyer leaves a rainbow trail")
@@ -956,7 +1008,7 @@ do
 		local n = 0
 		for _, d in rides:GetChildren() do if d._props.Name == "Hoop" then n += 1 end end
 		check(n == 24, "the hoop is built")
-	end
+	end)()
 	pump(2.6)
 	check(capsule() ~= nil and math.abs(capsule().Position.X - 110.1) < 0.2 and capsule().Position.Y > 25, "the cannon fires you across the plaza onto the splat board (" .. tostring(capsule() and capsule().Position) .. ")")
 	check((PLAYED.Sound or 0) > 0, "with sounds")
@@ -1065,7 +1117,7 @@ do
 		check(rides:FindFirstChild("SpinBack") == nil, "Capsule Spin is switched off and not built")
 	end
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
-end
+end)()
 print("== scene for the preview picture")
 DUMP(workspace)
 

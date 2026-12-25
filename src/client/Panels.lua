@@ -147,7 +147,8 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 			end
 		end
 		-- five stars: how good your best one is. All dark until you find it.
-		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) })
+		-- showing its Gold, Rainbow or Glow colour: that level's five stars instead
+		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) }, best > 0 and Config.Specials[Builder.special(sq.id, shown) or ""] or nil)
 	end
 end
 
@@ -199,6 +200,19 @@ function Panels.showOdds(playerGui, state)
 	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
 	-- colour is a second roll, separate from the stars
 	local everyday = 100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance
+	row("Special levels. Every capsule but a dragon's can also come out as one of these, whatever its stars would have been:", nil, 2)
+	for _, key in Config.SpecialOrder do
+		local sp = Config.Specials[key]
+		local l = row(string.format("%s   %s%%   (1 in %d)", sp.name, tostring(sp.chance), math.floor(100 / sp.chance + 0.5)), Color3.new(1, 1, 1), 1.1)
+		l.Name = "Special_" .. key
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		Ui.stars(l, 5, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) }, sp)
+		l.BackgroundTransparency = 0
+		l.BackgroundColor3 = sp.color:Lerp(Color3.new(0, 0, 0), 0.25)
+		Ui.corner(l, 0.3)
+		Ui.stroke(l, Ui.Ink, 2)
+		Ui.pad(l, 0.12)
+	end
 	row(string.format("Colour: every squishy but the dragons also rolls a colour. Gold %s%%. Rainbow %s%%. Glow %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one, %.4f%% each if it has three (Bunny, Octopus, Whale and six of the Christmas set).",
 		tostring(Config.GoldChance), tostring(Config.RainbowChance), tostring(Config.GlowChance), tostring(everyday), everyday / 3), nil, 4.6)
 	local pityName = Config.Rarities[Config.PityRarity].name

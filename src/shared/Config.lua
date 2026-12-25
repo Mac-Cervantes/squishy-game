@@ -64,6 +64,15 @@ Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per pla
 Config.GoldChance = 1 -- 1 in 100
 Config.RainbowChance = 0.4 -- 1 in 250 (Mac, 2026-12-24: "Rainbow will be 1 in 250")
 Config.GlowChance = 0.2 -- 1 in 500 (Mac: "I think the glow should take place of the rainbow odds")
+-- One ladder (Mac, 2026-12-25: "I thought rainbow was it own rarity ... I don't know why the stars are separated
+-- from the rarity"): a Gold, Rainbow or Glow squishy shows this level in place of its normal rarity, with five
+-- stars in the level's colours. Only what is shown changes: the chances and the Coins it earns stay as they were.
+Config.Specials = {
+	Gold = { name = "Gold", chance = Config.GoldChance, color = Color3.fromRGB(255, 190, 40), stars = { Color3.fromRGB(255, 214, 64) } },
+	Rainbow = { name = "Rainbow", chance = Config.RainbowChance, color = Color3.fromRGB(255, 110, 170), stars = { Color3.fromRGB(255, 110, 130), Color3.fromRGB(255, 196, 70), Color3.fromRGB(120, 225, 130), Color3.fromRGB(100, 190, 255), Color3.fromRGB(200, 130, 255) } },
+	Glow = { name = "Glow", chance = Config.GlowChance, color = Color3.fromRGB(60, 215, 245), stars = { Color3.fromRGB(190, 252, 255) } },
+}
+Config.SpecialOrder = { "Gold", "Rainbow", "Glow" }
 
 -- Colours a tent's owner can paint it, free (0 = the colour the tent came in).
 Config.TentColours = {
