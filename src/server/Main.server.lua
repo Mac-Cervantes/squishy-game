@@ -41,6 +41,8 @@ local SetTentColour = remote("RemoteEvent", "SetTentColour") -- client: paint my
 local SetLook = remote("RemoteEvent", "SetLook") -- client: show this colour of this squishy (one I own)
 local DevPull = remote("RemoteFunction", "DevPull") -- creator only: preview a reveal of a chosen rarity; nothing is saved
 local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squishy (userId, id, rarity, look); drawn as a line in the top right
+local PressSquishy = remote("RemoteFunction", "PressSquishy") -- client: press five extras of this squishy at these stars into one at the next
+local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press just made this (userId, id, new rarity); every client plays the slam
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -116,6 +118,7 @@ local function state(player, full)
 		s.inv = data.inv
 	end
 	s.buddy = data.buddy
+	s.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
 	if full then
 		s.colours = data.colours
 		s.look = data.look
@@ -695,6 +698,58 @@ BuyDecor.OnServerInvoke = function(player, id)
 	return { ok = true, state = state(player) }
 end
 
+-- The Squish Press. You keep one; five extras of the same squishy at the same stars become one at the next
+-- stars, for a Coin fee. The result is always the same (no chance), and it is never Gold, Rainbow or Glow:
+-- colours are untouched. Everyone sees the slam.
+local pressBusy = 0
+PressSquishy.OnServerInvoke = function(player, id, rarity)
+	local data = Data.get(player)
+	local sq = type(id) == "string" and Squishies.ById[id] or nil
+	if not data or not sq or type(rarity) ~= "number" or rarity % 1 ~= 0 or not Config.PressFee[rarity] then
+		return { error = "Try again in a moment." }
+	end
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp or (hrp.Position - world.press.Pad.Position).Magnitude > Config.PressRange then
+		return { error = "Walk up to the Squish Press!" }
+	end
+	local row = data.inv[id]
+	if not row or (row[rarity] or 0) < Config.PressNeed + 1 then
+		return { error = "You need " .. tostring(Config.PressNeed) .. " extras." }
+	end
+	-- a fee already paid for with Robux (ProcessReceipt) is used before Coins, so it can never be left stranded
+	local fee = Config.PressFee[rarity]
+	data.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
+	local usePaid = (data.pressPaid[rarity] or 0) > 0
+	if not usePaid and data.coins < fee then
+		return { error = "You need " .. tostring(fee - data.coins) .. " more Coins." }
+	end
+	if os.clock() < pressBusy then
+		return { error = "The press is busy!" }
+	end
+	pressBusy = os.clock() + Config.PressSeconds
+	if usePaid then
+		data.pressPaid[rarity] -= 1
+	else
+		data.coins -= fee
+	end
+	row[rarity] -= Config.PressNeed
+	local isNew = (row[rarity + 1] or 0) == 0
+	row[rarity + 1] = (row[rarity + 1] or 0) + 1
+	data.unstocked += 1 -- the shelf's ranking may have changed; walking into the tent restocks it
+	showBuddy(player)
+	if isNew then
+		showDecor(player) -- a new Dex entry can earn the Trophy Case
+	end
+	Pressed:FireAllClients(player.UserId, id, rarity + 1)
+	task.delay(1.2, function()
+		Feed:FireAllClients(player.UserId, id, rarity + 1, 1)
+		if rarity + 1 == #Config.Rarities then
+			Toast:FireAllClients(player.DisplayName .. " pressed a Legendary " .. id .. "!", rarity + 1)
+		end
+	end)
+	return { ok = true, isNew = isNew, state = state(player, true) }
+end
+
 -- Tapping a colour dot in the Dex picks which colour of that squishy you show (one you have pulled).
 SetLook.OnServerEvent:Connect(function(player, id, look)
 	local data = Data.get(player)
@@ -768,16 +823,23 @@ MarketplaceService.ProcessReceipt = function(receipt)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local field
+	local pressLevel = receipt.ProductId ~= 0 and table.find(Config.PressProducts, receipt.ProductId) or nil
 	if receipt.ProductId == Config.GoldProductId and Config.GoldProductId ~= 0 then
 		field = "gold"
 	elseif receipt.ProductId == Config.BasicProductId and Config.BasicProductId ~= 0 then
 		field = "paid"
-	else
+	elseif not pressLevel then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	data.receipts = data.receipts or {}
 	if not table.find(data.receipts, receipt.PurchaseId) then
-		data[field] = (data[field] or 0) + 1
+		if pressLevel then
+			-- a Squish Press fee: kept until the player presses at that level
+			data.pressPaid = data.pressPaid or { 0, 0, 0, 0 }
+			data.pressPaid[pressLevel] = (data.pressPaid[pressLevel] or 0) + 1
+		else
+			data[field] = (data[field] or 0) + 1
+		end
 		table.insert(data.receipts, receipt.PurchaseId)
 		while #data.receipts > 50 do
 			table.remove(data.receipts, 1)
