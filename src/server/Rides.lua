@@ -252,7 +252,10 @@ local function buildDrop()
 	-- in from the edge: that gap was 7.7, narrower than a capsule. The rule since then, checked by the
 	-- test: along a row every gap between pegs, bumpers and side walls is at least 8.8, or closed (the
 	-- edge pegs of the five-peg rows, which a capsule rolls off toward the middle).
-	local BUMPERS = { [1] = 2, [2] = 3, [6] = 3, [7] = 3 } -- row (0 is the lowest) = which peg of that row
+	-- (Mac: "The bumper pegs are too close together") The two pairs of bumpers stood diagonally next to each
+	-- other, 8.9 apart edge to edge, so a capsule ping-ponged between them. Each pair is now split to
+	-- opposite sides: the nearest two bumpers are 20.9 apart.
+	local BUMPERS = { [1] = 2, [2] = 4, [6] = 2, [7] = 3 } -- row (0 is the lowest) = which peg of that row
 	-- One row in the middle slides left and right (Mac: "There should be a row of pegs that move left and
 	-- right"): three gold pegs, 6 studs each way, once every 4 seconds. No bumpers in the rows next to it,
 	-- and it turns back before a capsule could be squeezed against a side wall.

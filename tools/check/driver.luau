@@ -964,6 +964,12 @@ do
 		check(#walls == 6 and math.abs((walls[4] - walls[3]) - 0.6 - 8.6) < 0.01 and math.abs((walls[2] - walls[1]) - 0.6 - 10.2) < 0.01, "the slot walls are solid; the grand prize slot is 8.6 clear for a capsule 8 wide, the others 10.2")
 		check(find(rides, function(d) return d.ClassName == "Part" and d.Position.Z > 48 and d.Position.X < -100 and d.Position.Y < 60 and d._props.Name ~= "SplatBoard" end) == nil, "the spring and launch lane are gone")
 	end
+	do
+		local posts, nearest = {}, math.huge
+		for _, d in rides:GetChildren() do if d._props.Name == "BumperPost" then table.insert(posts, d.Position) end end
+		for i = 1, #posts do for j = i + 1, #posts do nearest = math.min(nearest, (posts[i] - posts[j]).Magnitude - 5) end end
+		check(#posts == 4 and nearest > 20, "the four bumpers stand well apart (nearest two " .. nearest .. " apart)")
+	end
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(14)
