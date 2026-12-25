@@ -221,7 +221,10 @@ do
 		end
 		return 7
 	end
-	drop.target = CFrame.new(0, 0, 119) * CFrame.Angles(0, math.pi, 0) -- the splat board, south of the fence, facing the plaza
+	-- (Mac: "make the canon shoot the player to the opposite side of the plaza instead of just to the side
+	-- I want players on the plaza see something fly across") The splat board stands straight across the
+	-- plaza from the pachinko board, behind the east tents (18 high at most), facing the plaza.
+	drop.target = CFrame.new(112, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0)
 end
 
 local function buildDrop()
@@ -811,7 +814,7 @@ local function cannonShot(player, st, cannon)
 	local function arc(t)
 		return a:Lerp(hit, t) + Vector3.new(0, 180 * t * (1 - t), 0) -- tune: how high the shot goes
 	end
-	if not glide(player, st, 2.8, function(t)
+	if not glide(player, st, 3.8, function(t) -- tune: about 215 studs, the same speed as the old 155-stud shot
 		local p = arc(t)
 		return CFrame.lookAt(p, arc(t + 0.02)) * CFrame.Angles(-math.pi / 2, 0, t * 6) -- head first, spinning
 	end) then

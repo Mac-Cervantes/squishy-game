@@ -898,8 +898,8 @@ do
 	capsule().CFrame = CFrame.new(-111.5, 10, 17) -- slot 3, a cannon
 	pump(1.6)
 	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
-	pump(3)
-	check(capsule() ~= nil and math.abs(capsule().Position.Z - 117.1) < 0.2 and capsule().Position.Y > 25, "the cannon fires you across the map onto the splat board (" .. tostring(capsule() and capsule().Position) .. ")")
+	pump(4)
+	check(capsule() ~= nil and math.abs(capsule().Position.X - 110.1) < 0.2 and capsule().Position.Y > 25, "the cannon fires you across the plaza onto the splat board (" .. tostring(capsule() and capsule().Position) .. ")")
 	check((PLAYED.Sound or 0) > 0, "with sounds")
 	pump(4.5)
 	check(capsule() == nil and near(Vector3.new(0, 3.6, 15), 1) and hum.PlatformStand == false, "you slide down and land back at the capsule machine (" .. tostring(me.Character:GetPivot().Position) .. ")")
