@@ -1332,7 +1332,10 @@ do
 		if riding and watch and watch.Parent and normal then
 			local p = watch.Position
 			cam.CameraType = Enum.CameraType.Scriptable
-			cam.CFrame = CFrame.lookAt(p + normal * 24 + Vector3.new(0, 3, 0), p) -- 24 keeps it behind the tents
+			-- (Mac: "zoom out a little bit more") 30 back near the ground, which is as far as the tents behind the
+			-- camera allow, and up to 42 once the capsule is high enough to see over them. It was 24.
+			local back = 30 + 12 * math.clamp((p.Y - 40) / 20, 0, 1)
+			cam.CFrame = CFrame.lookAt(p + normal * back + Vector3.new(0, 3, 0), p)
 		elseif cam.CameraType == Enum.CameraType.Scriptable then
 			cam.CameraType = Enum.CameraType.Custom
 		end

@@ -860,21 +860,34 @@ do
 	check(n == 1, "you cannot get on twice")
 	pump(3)
 	local dropButton = find(hud, function(d) return d._props.Name == "LeanDrop" end)
-	check(capsule().Anchored == true and capsule().Position.Y > 140 and dropButton.Visible == true, "the spring shoots the capsule up the lane and out over the top, where it waits with a Drop button")
-	local z0 = capsule().Position.Z
-	find(hud, function(d) return d._props.Name == "Leanright" end).MouseButton1Down:Fire()
-	pump(1)
-	find(hud, function(d) return d._props.Name == "Leanright" end).MouseButton1Up:Fire()
-	check(capsule().Position.Z < z0 - 15 and capsule().Anchored == true, "the arrows slide it along the top (" .. tostring(z0 - capsule().Position.Z) .. " studs in a second)")
+	check(capsule().Anchored == true and capsule().Position.Y > 140 and math.abs(capsule().Position.Z - 7) < 0.01 and dropButton.Visible == true, "you start at the top over the middle lane, with a Drop button and no launch")
+	local rightButton = find(hud, function(d) return d._props.Name == "Leanright" end)
+	rightButton.MouseButton1Down:Fire()
+	pump(0.1)
+	rightButton.MouseButton1Up:Fire()
+	pump(0.1)
+	check(math.abs(capsule().Position.Z - (7 - 10)) < 0.01 and capsule().Anchored == true, "one press of an arrow snaps the capsule one lane over, to the middle of the next prize slot (" .. tostring(capsule().Position.Z) .. ")")
+	for _ = 1, 6 do
+		rightButton.MouseButton1Down:Fire()
+		pump(0.1)
+		rightButton.MouseButton1Up:Fire()
+		pump(0.1)
+	end
+	check(math.abs(capsule().Position.Z - (7 - 31.6)) < 0.01, "it stops at the last lane (" .. tostring(capsule().Position.Z) .. ")")
+	do
+		local look = me.Character:GetPivot() * CFrame.new(0, 0, -1)
+		check(look.Position.X - me.Character:GetPivot().Position.X > 0.99, "the rider faces out of the board, toward the plaza and the camera")
+	end
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
 	check(capsule().Anchored == false and dropButton.Visible == false, "the Drop button lets it go")
+	check(find(capsule(), function(d) return d.ClassName == "AlignOrientation" and d.RigidityEnabled end) ~= nil, "and the capsule is held from turning, so the rider stays upright")
 	lean().MouseButton1Down:Fire()
 	pump(0.1)
 	local force = find(capsule(), function(d) return d.ClassName == "VectorForce" end)
 	check(force ~= nil, "leaning pushes the capsule")
 	lean().MouseButton1Up:Fire()
-	capsule().CFrame = CFrame.new(-111.5, 10, 25.7) -- slot 1
+	capsule().CFrame = CFrame.new(-111.5, 10, 38.6) -- slot 1
 	pump(2)
 	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-35, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
 	-- a cannon slot
@@ -882,7 +895,7 @@ do
 	pump(3)
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
-	capsule().CFrame = CFrame.new(-111.5, 10, 8.57) -- slot 3, a cannon
+	capsule().CFrame = CFrame.new(-111.5, 10, 17) -- slot 3, a cannon
 	pump(1.6)
 	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
 	pump(3)
@@ -896,7 +909,7 @@ do
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
 	local freeBefore = state().free
-	capsule().CFrame = CFrame.new(-111.5, 10, 0)
+	capsule().CFrame = CFrame.new(-111.5, 10, 7)
 	pump(3.5)
 	check(capsule() == nil and near(Vector3.new(-35, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
@@ -904,7 +917,7 @@ do
 	pump(3)
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
-	capsule().CFrame = CFrame.new(-111.5, 10, 0)
+	capsule().CFrame = CFrame.new(-111.5, 10, 7)
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
 	Data.get(me).free = freeBefore
@@ -916,33 +929,40 @@ do
 		check(#movers == 3 and math.abs(movers[1].Position.Z - z0) > 2, "one row of three pegs slides left and right")
 		local low, high = math.huge, -math.huge
 		for _ = 1, 50 do pump(0.1) for _, m in movers do low = math.min(low, m.Position.Z) high = math.max(high, m.Position.Z) end end
-		check(low > -19.5 and high < 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")
+		check(low > 7 - 19.5 and high < 7 + 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")
 	end
 	do
 		-- no gap a capsule (8 wide) could wedge in: along every row, each gap between neighbours and to the
-		-- side walls (30 each way) is either at least 8.8 wide or closed (under 4)
+		-- side walls (37 each way) is either at least 8.8 wide or closed (under 4)
 		local rows, worst = {}, math.huge
 		for _, d in rides:GetChildren() do
 			local n = d._props.Name
 			if n == "Peg" or n == "BumperPost" then
 				local y = math.floor(d.Position.Y * 10 + 0.5)
 				rows[y] = rows[y] or {}
-				table.insert(rows[y], { u = -d.Position.Z, r = n == "Peg" and 1.3 or 2.5 })
+				table.insert(rows[y], { u = 7 - d.Position.Z, r = n == "Peg" and 1.3 or 2.5 })
 			end
 		end
 		local count = 0
 		for _, row in rows do
 			count += 1
 			table.sort(row, function(a, b) return a.u < b.u end)
-			local edge = -30
+			local edge = -37
 			for _, p in row do
 				local gap = p.u - p.r - edge
 				if gap >= 4 then worst = math.min(worst, gap) end
 				edge = p.u + p.r
 			end
-			if 30 - edge >= 4 then worst = math.min(worst, 30 - edge) end
+			if 37 - edge >= 4 then worst = math.min(worst, 37 - edge) end
 		end
 		check(count == 9 and worst >= 8.8, "no gap beside a peg, bumper or wall is narrow enough to trap a capsule (narrowest " .. worst .. ")")
+	end
+	do
+		local walls = {}
+		for _, d in rides:GetChildren() do if d._props.Name == "SlotWall" and d.CanCollide then table.insert(walls, 7 - d.Position.Z) end end
+		table.sort(walls)
+		check(#walls == 6 and math.abs((walls[4] - walls[3]) - 0.6 - 8.6) < 0.01 and math.abs((walls[2] - walls[1]) - 0.6 - 10.2) < 0.01, "the slot walls are solid; the grand prize slot is 8.6 clear for a capsule 8 wide, the others 10.2")
+		check(find(rides, function(d) return d.ClassName == "Part" and d.Position.Z > 48 and d.Position.X < -100 and d.Position.Y < 60 and d._props.Name ~= "SplatBoard" end) == nil, "the spring and launch lane are gone")
 	end
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)

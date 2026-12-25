@@ -1,6 +1,6 @@
 -- Two free pachinko rides where the player, sealed in a clear capsule, is the ball (Mac's idea).
---   Capsule Drop: a tall peg board on the west side. A spring shoots you up the side lane and out over
---     the top, where you slide left or right and choose where to drop; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
+--   Capsule Drop: a tall peg board on the west side. You appear at the top and pick one of seven lanes
+--     to drop from; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
 --     The middle slot is the grand prize: one free capsule, at most once every Config.RideGrandMinutes. The slot on each side of it is a cannon
 --     that fires you across the map to go splat on a target board, slide down, and land back at the
 --     capsule machine.
@@ -192,58 +192,67 @@ end
 
 local drop = { name = "Drop", bumpers = {}, colour = RED }
 do
-	drop.cf = CFrame.new(-116, 0, 0) * CFrame.Angles(0, math.pi / 2, 0) -- its front (+Z) faces the plaza; +X is the viewer's right
-	drop.HW, drop.Y0, drop.Y1 = 30, 16, 148 -- half width of the peg field, top of the slots, top of the pegs
-	drop.SW = 2 * drop.HW / 7 -- slot width
-	drop.laneU = -(drop.HW + 8.5)
+	-- its front (+Z) faces the plaza; +X is the viewer's right. (Mac: "Forgo the spring and just teleport
+	-- the player up top") The launch lane is gone and the peg field took its width, in the same footprint.
+	drop.cf = CFrame.new(-116, 0, 7) * CFrame.Angles(0, math.pi / 2, 0)
+	drop.HW, drop.Y0, drop.Y1 = 37, 16, 148 -- half width of the peg field, top of the slots, top of the pegs
 	drop.GRAND, drop.CANNONS = 4, { [3] = true, [5] = true } -- (Mac: "Just two canons next to the grand prize")
+	-- Seven prize slots with real walls between them. (Mac: "the grand prize should be just enough for a
+	-- capsule to fall in") The grand slot is 9.2 from wall middle to wall middle, 8.6 clear, for a capsule
+	-- 8 wide; the other six share the rest, 10.8 each.
+	local GRAND_WIDTH = 9.2
+	local other = (2 * drop.HW - GRAND_WIDTH) / 6
+	drop.edges, drop.centres = { -drop.HW }, {}
+	for i = 1, 7 do
+		local w = i == drop.GRAND and GRAND_WIDTH or other
+		drop.edges[i + 1] = drop.edges[i] + w
+		drop.centres[i] = drop.edges[i] + w / 2
+	end
+	function drop.slotAt(u)
+		for i = 1, 7 do
+			if u < drop.edges[i + 1] then
+				return i
+			end
+		end
+		return 7
+	end
 	drop.target = CFrame.new(0, 0, 119) * CFrame.Angles(0, math.pi, 0) -- the splat board, south of the fence, facing the plaza
 end
 
 local function buildDrop()
 	local b = drop
-	local HW, Y0, Y1, SW = b.HW, b.Y0, b.Y1, b.SW
+	local HW, Y0, Y1 = b.HW, b.Y0, b.Y1
 	local function L(u, y, w)
 		return b.cf * CFrame.new(u, y, w or D / 2)
 	end
-	local wide, mid = 2 * HW + 22, -7 -- the whole cabinet, lane included
-	block(Vector3.new(wide, 6, D + 6), L(mid, 3), rgb(122, 31, 61), { Name = "DropBase" })
+	local wide = 2 * HW + 8
+	block(Vector3.new(wide, 6, D + 6), L(0, 3), rgb(122, 31, 61), { Name = "DropBase" })
 	-- the back wall glows a little by itself (Neon), because Mac's first look at it was a near-black slab
-	block(Vector3.new(wide - 3, Y1 + 6, 1), L(mid, (Y1 + 6) / 2, -0.5), rgb(74, 58, 168), { Name = "DropBack", Material = Enum.Material.Neon })
-	block(Vector3.new(wide - 3, Y1 + 10, 1), L(mid, (Y1 + 10) / 2, D + 0.5), CREAM, { Transparency = 1, Name = "DropGlass" })
-	striped(Vector3.new(3, Y1 + 8, D + 3), L(HW + 1.5, (Y1 + 8) / 2), "Y", 16)
-	-- the wall between the lane and the pegs stops 30 below the top rail: that gap is the real opening a
-	-- launched capsule comes out through (Mac: "going through a wall is weird")
-	striped(Vector3.new(3, Y1 - 22, D + 3), L(-(HW + 1.5), (Y1 - 22) / 2), "Y", 13)
-	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 15.5), (Y1 + 8) / 2), "Y", 16)
-	striped(Vector3.new(wide, 3, D + 3), L(mid, Y1 + 9.5), "X", 16)
+	block(Vector3.new(wide - 3, Y1 + 6, 1), L(0, (Y1 + 6) / 2, -0.5), rgb(74, 58, 168), { Name = "DropBack", Material = Enum.Material.Neon })
+	block(Vector3.new(wide - 3, Y1 + 10, 1), L(0, (Y1 + 10) / 2, D + 0.5), CREAM, { Transparency = 1, Name = "DropGlass" })
+	for _, sg in { -1, 1 } do
+		striped(Vector3.new(3, Y1 + 8, D + 3), L(sg * (HW + 1.5), (Y1 + 8) / 2), "Y", 16)
+	end
+	striped(Vector3.new(wide, 3, D + 3), L(0, Y1 + 9.5), "X", 16)
 	for k = 0, 25 do
-		for _, u in { HW + 1.5, -(HW + 15.5) } do
-			bulb(L(u, 5 + k * (Y1 + 2) / 25, D + 2), k + 1)
+		for _, sg in { -1, 1 } do
+			bulb(L(sg * (HW + 1.5), 5 + k * (Y1 + 2) / 25, D + 2), k + 1)
 		end
-		bulb(L(-(HW + 15.5) + (k + 0.5) * wide / 26, Y1 + 9.5, D + 2), k + 2)
+		bulb(L(-wide / 2 + (k + 0.5) * wide / 26, Y1 + 9.5, D + 2), k + 2)
 	end
 	local name = block(Vector3.new(46, 13, 2), L(0, Y1 + 18, D / 2), PURPLE, { Name = "DropSign" })
 	sign(name, "CAPSULE DROP", rgb(255, 224, 102))
 	for k = 0, 9 do
 		bulb(L(-23 + k * 46 / 9, Y1 + 25.2, D / 2), k + 1, 1.8)
 	end
-	for k = 1, 5 do -- up arrows in the launch lane
-		for _, sg in { -1, 1 } do
-			block(Vector3.new(5, 1.1, 0.3), L(b.laneU + sg * 1.6, 20 + k * 20, 0.2) * CFrame.Angles(0, 0, sg * 0.7), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
-		end
-	end
-	spring(b, b.laneU, 19.9)
 	-- pegs: 15% wider apart than the first version (Mac: "The pegs only needed to 15% wider"; at 19 apart
 	-- "I'm not bumping into anything"). 15.5 across and rows 11.5 apart, every other row shifted half a step;
-	-- a capsule is 8 wide. The outermost pegs sit where a capsule can pass them or roll off them, never
-	-- where one could wedge against the side wall. Five are bumpers, none in the top two rows.
-	-- Mac got stuck "bumping forever" between the right wall, the edge peg under them and a bumper one
-	-- place in from the edge: that gap was 7.7, narrower than a capsule. So bumpers now only stand where
-	-- both gaps beside them are at least 8.9, and every other gap is at least 9.1, or closed (the edge pegs
-	-- of the five-peg rows, which a capsule rolls off toward the middle).
+	-- a capsule is 8 wide. Four are bumpers, none in the top two rows.
+	-- Mac got stuck "bumping forever" between a side wall, the edge peg under them and a bumper one place
+	-- in from the edge: that gap was 7.7, narrower than a capsule. The rule since then, checked by the
+	-- test: along a row every gap between pegs, bumpers and side walls is at least 8.8, or closed (the
+	-- edge pegs of the five-peg rows, which a capsule rolls off toward the middle).
 	local BUMPERS = { [1] = 2, [2] = 3, [6] = 3, [7] = 3 } -- row (0 is the lowest) = which peg of that row
-	local LEFT_OUT = { [1] = 1, [7] = 4 } -- in a four-peg row the peg between a bumper and the wall is left out: with it the gap was 7.95
 	-- One row in the middle slides left and right (Mac: "There should be a row of pegs that move left and
 	-- right"): three gold pegs, 6 studs each way, once every 4 seconds. No bumpers in the rows next to it,
 	-- and it turns back before a capsule could be squeezed against a side wall.
@@ -251,7 +260,7 @@ local function buildDrop()
 	b.movers = {}
 	local row = 0
 	for y = Y0 + 14, Y1 - 14, 11.5 do
-		local us = row % 2 == 0 and { -28, -15.5, 0, 15.5, 28 } or { -19.5, -7.75, 7.75, 19.5 }
+		local us = row % 2 == 0 and { -35, -15.5, 0, 15.5, 35 } or { -23.25, -7.75, 7.75, 23.25 }
 		if row == MOVING_ROW then
 			us = {}
 			for _, u in { -13, 0, 13 } do
@@ -262,22 +271,25 @@ local function buildDrop()
 		for i, u in us do
 			if BUMPERS[row] == i then
 				bumper(b, u, y)
-			elseif LEFT_OUT[row] ~= i then
+			else
 				rod(2.6, D, L(u, y), CANDY[row % 4 + 1], { Name = "Peg", Material = Enum.Material.Neon })
 			end
 		end
 		row += 1
 	end
-	-- seven slots: the middle one gold (grand prize), a cannon each side of it
+	-- seven slots: the middle one gold (grand prize), a cannon each side of it. The walls between them are
+	-- solid. The same seven lanes are marked along the top, where you choose which one to drop from.
 	local slotCols = { rgb(74, 163, 255), rgb(73, 209, 125), rgb(60, 60, 72), GOLD, rgb(60, 60, 72), rgb(73, 209, 125), rgb(74, 163, 255) }
 	for i = 1, 7 do
-		local u = -HW + (i - 0.5) * SW
-		block(Vector3.new(SW, 1, D), L(u, 6.5), slotCols[i], { Name = "SlotFloor", Material = i == b.GRAND and Enum.Material.Neon or Enum.Material.SmoothPlastic })
-		block(Vector3.new(SW - 0.4, Y0 - 7, 0.4), L(u, 7 + (Y0 - 7) / 2, 0.2), slotCols[i], QUIET)
-		local tag = block(Vector3.new(SW - 1, 4.4, 0.4), L(u, 3.2, D + 3.2), rgb(122, 31, 61), QUIET)
+		local u, w = b.centres[i], b.edges[i + 1] - b.edges[i]
+		block(Vector3.new(w, 1, D), L(u, 6.5), slotCols[i], { Name = "SlotFloor", Material = i == b.GRAND and Enum.Material.Neon or Enum.Material.SmoothPlastic })
+		block(Vector3.new(w - 0.6, Y0 - 7, 0.4), L(u, 7 + (Y0 - 7) / 2, 0.2), slotCols[i], QUIET)
+		block(Vector3.new(w - 0.6, 4, 0.4), L(u, Y1 + 6, 0.2), slotCols[i], QUIET) -- the lane's colour at the top
+		local tag = block(Vector3.new(w - 1, 4.4, 0.4), L(u, 3.2, D + 3.2), rgb(122, 31, 61), QUIET)
 		sign(tag, i == b.GRAND and "⭐" or (b.CANNONS[i] and "💥" or "😀"), rgb(255, 255, 255))
 		if i > 1 then
-			block(Vector3.new(0.6, Y0 - 7, D), L(-HW + (i - 1) * SW, 7 + (Y0 - 7) / 2), CREAM, QUIET) -- dividers are for show: a slot is as wide as a capsule
+			block(Vector3.new(0.6, Y0 - 7, D), L(b.edges[i], 7 + (Y0 - 7) / 2), CREAM, { Name = "SlotWall" })
+			block(Vector3.new(0.6, 6, D), L(b.edges[i], Y1 + 5), CREAM, QUIET) -- lane marks at the top, for show
 		end
 	end
 	glow(block(Vector3.new(1, 1, 1), L(0, 12, D), GOLD, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }), rgb(255, 220, 150))
@@ -288,35 +300,22 @@ local function buildDrop()
 	local aim = (b.target * CFrame.new(0, 40, 0)).Position
 	b.cannons = {}
 	for i in b.CANNONS do
-		local base = L(-HW + (i - 0.5) * SW, 6, D + 6).Position
+		local base = L(b.centres[i], 6, D + 6).Position
 		local look = CFrame.lookAt(base, Vector3.new(aim.X, base.Y + 70, aim.Z)) -- tilted well up
 		rod(8, 12, look * CFrame.new(0, 0, -4), rgb(40, 40, 52), QUIET)
 		rod(9, 1.6, look * CFrame.new(0, 0, -9.6), GOLD, QUIET)
 		rod(9, 1.6, look * CFrame.new(0, 0, 1.6), GOLD, QUIET)
 		for _, sx in { -1, 1 } do
-			rod(5, 1.2, L(-HW + (i - 0.5) * SW + sx * 4.4, 2.5, D + 6) * CFrame.Angles(0, math.pi / 2, 0), rgb(150, 90, 50), QUIET) -- wheels
+			rod(5, 1.2, L(b.centres[i] + sx * 4.4, 2.5, D + 6) * CFrame.Angles(0, math.pi / 2, 0), rgb(150, 90, 50), QUIET) -- wheels
 		end
 		b.cannons[i] = { breech = look * CFrame.new(0, 0, -3), mouth = (look * CFrame.new(0, 0, -11)).Position }
 	end
-	-- the launch path: straight up the lane, then round the top corner into the field
-	local top, turn = Y1 - 10, 12
-	local straight = top - 19.9
-	local total = straight + turn * math.pi / 2
-	function b.path(s)
-		local d = s * total
-		if d <= straight then
-			return L(b.laneU, 19.9 + d)
-		end
-		local a = (d - straight) / turn
-		return L(b.laneU + turn - math.cos(a) * turn, top + math.sin(a) * turn)
-	end
-	b.start = L(b.laneU, 19.9)
-	b.pull = 2.5
-	b.launchSeconds = 1.7
+	-- No launch: you appear at the top, over the middle lane. (Mac: "The player should pick a lane snapping
+	-- to the next lane") Each press of an arrow moves the capsule one whole lane; the Drop button, or 10
+	-- seconds, lets it go.
+	b.pick = { y = Y1 + 2, start = b.GRAND, seconds = 10, again = 0.35 }
+	b.start = L(b.centres[b.pick.start], b.pick.y)
 	b.launchVelocity = Vector3.new(0, 0, 0)
-	-- (Mac: "I want the player to choose what lane to drop from") the capsule waits along the top and the
-	-- arrow buttons slide it; the Drop button, or 10 seconds, lets it go
-	b.pick = { y = top + turn, from = b.laneU + turn, min = -26, max = 26, speed = 22, seconds = 10 }
 	gate(b, Vector3.new(-44, 0, 0), "CAPSULE DROP")
 
 	-- the splat board
@@ -338,16 +337,13 @@ local function buildDrop()
 end
 
 function drop.check(lp)
-	if lp.X < -drop.HW - 3 and lp.Y < 30 then
-		return { relaunch = true } -- it found its way back down the launch lane: shoot it up again
-	end
 	if lp.Y < drop.Y0 - 2 then
-		return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
+		return { slot = drop.slotAt(lp.X) }
 	end
 	return nil
 end
 function drop.giveUp(lp)
-	return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
+	return { slot = drop.slotAt(lp.X) }
 end
 
 ---------------------------------------------------------------- Capsule Spin: the round board
@@ -534,8 +530,12 @@ local function alive(player, char)
 end
 
 -- seal the player in a capsule at cf. The capsule is the root of the pair, so the server moves both.
+-- (Mac: "Have the player face forward") The rider stands upright in the capsule, facing out of the board
+-- toward the camera, and stays that way: the capsule is kept from turning as it falls.
+local FORWARD = CFrame.Angles(0, math.pi, 0) -- a character's front is its -Z; a board's front is its +Z
+
 local function seat(player, char, b)
-	local cf = b.start
+	local cf = b.start * FORWARD
 	local n = 0
 	for _ in riders do
 		n += 1
@@ -663,6 +663,13 @@ local function fall(player, st, b)
 	force.RelativeTo = Enum.ActuatorRelativeTo.World
 	force.ApplyAtCenterOfMass = true
 	force.Parent = capsule
+	-- hold the capsule's facing, so the rider inside stays upright and looks out at the camera
+	local upright = Instance.new("AlignOrientation")
+	upright.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	upright.Attachment0 = att
+	upright.CFrame = b.cf * FORWARD
+	upright.RigidityEnabled = true
+	upright.Parent = capsule
 	local started, nudges = os.clock(), 0
 	local lowest, lowestAt = math.huge, os.clock()
 	local found
@@ -710,6 +717,7 @@ local function fall(player, st, b)
 		end
 	end
 	force:Destroy()
+	upright:Destroy()
 	capsule.Anchored = true
 	return found
 end
@@ -717,24 +725,26 @@ end
 -- pull back on the spring, shoot round the launch path, then fall. Repeats if the capsule comes back down the lane.
 local function launchAndFall(player, st, b)
 	while true do
-		local from = b.start
-		if b.pull > 0 and not glide(player, st, 0.5, function(t)
-			return from * CFrame.new(0, -b.pull * t, 0)
-		end) then
-			return nil
-		end
-		play(st.ball, "whoosh", 0.7)
-		play(st.ball, "bumper", 0.5, 0.7)
-		if not glide(player, st, b.launchSeconds, function(t)
-			local e = 1 - (1 - t) * (1 - t) -- fast off the spring, slowing toward the top
-			return b.path(e) * CFrame.Angles(0, 0, -e * 14)
-		end) then
-			return nil
+		if b.path then -- a board with a launch (Capsule Spin): shoot round its path first
+			local from = b.start
+			if b.pull > 0 and not glide(player, st, 0.5, function(t)
+				return from * CFrame.new(0, -b.pull * t, 0)
+			end) then
+				return nil
+			end
+			play(st.ball, "whoosh", 0.7)
+			play(st.ball, "bumper", 0.5, 0.7)
+			if not glide(player, st, b.launchSeconds, function(t)
+				local e = 1 - (1 - t) * (1 - t) -- fast off the spring, slowing toward the top
+				return b.path(e) * CFrame.Angles(0, 0, -e * 14)
+			end) then
+				return nil
+			end
 		end
 		if b.pick then
-			-- wait along the top while the player picks where to drop
+			-- wait at the top while the player picks a lane, one whole lane per press
 			local pick = b.pick
-			local u, t = pick.from, 0
+			local lane, t, last, held = pick.start, 0, 0, 0
 			st.dropNow = false
 			RideRemote:FireClient(player, true, st.ball, st.out, true) -- show the Drop button
 			while not st.dropNow and t < pick.seconds do
@@ -743,8 +753,14 @@ local function launchAndFall(player, st, b)
 				if not alive(player, st.char) then
 					return nil
 				end
-				u = math.clamp(u + st.lean * pick.speed * dt, pick.min, pick.max)
-				st.ball.CFrame = b.cf * CFrame.new(u, pick.y, D / 2)
+				local dir = st.lean > 0 and 1 or (st.lean < 0 and -1 or 0)
+				if dir ~= 0 and (dir ~= last or held >= pick.again) then
+					lane = math.clamp(lane + dir, 1, #b.centres)
+					held = 0
+				end
+				held = dir ~= 0 and held + dt or 0
+				last = dir
+				st.ball.CFrame = b.cf * CFrame.new(b.centres[lane], pick.y, D / 2) * FORWARD
 			end
 			RideRemote:FireClient(player, true, st.ball, st.out, false)
 		end
@@ -819,7 +835,7 @@ local function rideSteps(player, b, st)
 	local ok = true
 	if b == drop then
 		local i = found.slot
-		local at = b.cf * CFrame.new(-b.HW + (i - 0.5) * b.SW, 11, D / 2)
+		local at = b.cf * CFrame.new(b.centres[i], 11, D / 2) * FORWARD
 		local from = st.ball.CFrame
 		ok = glide(player, st, 0.3, function(t)
 			return from:Lerp(at, t)
