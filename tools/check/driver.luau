@@ -119,7 +119,8 @@ end
 
 local seen = {}
 local function openOne(label, pick)
-	local before = state()
+	local before = PRE_STATE or state()
+	PRE_STATE = nil
 	local b = find(hud, function(d) return d.ClassName == "TextButton" and d.Visible and d.AnchorPoint and d.AnchorPoint.Y == 1 and d.AnchorPoint.X == 0.5 end)
 	if not pick then
 		check(b ~= nil, label .. ": the capsule button is showing (" .. tostring(b and textOf(b)) .. ")")
@@ -164,6 +165,12 @@ local firstId
 for id, row in s.inv do firstId = id check(row[3] == 1, "the first squishy is a Rare (" .. id .. ")") end
 check(firstId == "Bunny" or firstId == "Octopus" or firstId == "Whale", "the first squishy is one of the three starters")
 button(card, "Open another").MouseButton1Click:Fire()
+;(function() -- Mac, 2026-12-25: "have the screen go to the next capsule right away" (no coin and crank again)
+	PRE_STATE = state()
+	pump(0.6)
+	local tapLabel = find(opening, function(d) return d.ClassName == "TextLabel" and d.Visible and textOf(d) == "TAP!" end)
+	check(opening.Enabled == true and tapLabel ~= nil and state().opened == 2, "Open another puts the next capsule on screen within 0.6 s")
+end)()
 opening, card, s = openOne("capsule 2", true)
 do -- shown while capsule 2 was opening, and put away again by now ("" and not nil means it was set)
 	local k = me:GetAttribute("ShowOff")
@@ -921,7 +928,7 @@ do
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
 	Data.get(me).free = freeBefore
-	do
+	;(function()
 		local movers = {}
 		for _, d in rides:GetChildren() do if d._props.Name == "MovingPeg" then table.insert(movers, d) end end
 		local z0 = movers[1] and movers[1].Position.Z
@@ -930,8 +937,8 @@ do
 		local low, high = math.huge, -math.huge
 		for _ = 1, 50 do pump(0.1) for _, m in movers do low = math.min(low, m.Position.Z) high = math.max(high, m.Position.Z) end end
 		check(low > 7 - 19.5 and high < 7 + 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")
-	end
-	do
+	end)()
+	;(function()
 		-- no gap a capsule (8 wide) could wedge in: along every row, each gap between neighbours and to the
 		-- side walls (37 each way) is either at least 8.8 wide or closed (under 4)
 		local rows, worst = {}, math.huge
@@ -956,21 +963,21 @@ do
 			if 37 - edge >= 4 then worst = math.min(worst, 37 - edge) end
 		end
 		check(count == 9 and worst >= 8.8, "no gap beside a peg, bumper or wall is narrow enough to trap a capsule (narrowest " .. worst .. ")")
-	end
-	do
+	end)()
+	;(function()
 		local walls = {}
 		for _, d in rides:GetChildren() do if d._props.Name == "SlotWall" and d.CanCollide then table.insert(walls, 7 - d.Position.Z) end end
 		table.sort(walls)
 		check(#walls == 6 and math.abs((walls[4] - walls[3]) - 0.6 - 8.6) < 0.01 and math.abs((walls[2] - walls[1]) - 0.6 - 10.2) < 0.01, "the slot walls are solid; the grand prize slot is 8.6 clear for a capsule 8 wide, the others 10.2")
 		check(find(rides, function(d) return d.ClassName == "Part" and d.Position.Z > 48 and d.Position.X < -100 and d.Position.Y < 60 and d._props.Name ~= "SplatBoard" end) == nil, "the spring and launch lane are gone")
-	end
-	do
+	end)()
+	;(function()
 		local posts, nearest = {}, math.huge
 		for _, d in rides:GetChildren() do if d._props.Name == "BumperPost" then table.insert(posts, d.Position) end end
 		for i = 1, #posts do for j = i + 1, #posts do nearest = math.min(nearest, (posts[i] - posts[j]).Magnitude - 5) end end
 		check(#posts == 4 and nearest > 20, "the four bumpers stand well apart (nearest two " .. nearest .. " apart)")
-	end
-	do
+	end)()
+	;(function()
 		local n, bouncy = 0, 0
 		for _, d in rides:GetChildren() do
 			if d._props.Name == "Peg" or d._props.Name == "MovingPeg" then
@@ -980,7 +987,7 @@ do
 			end
 		end
 		check(n > 30 and bouncy == n, "every ordinary and moving peg is a little bouncy (" .. bouncy .. " of " .. n .. ")")
-	end
+	end)()
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(14)
