@@ -1,6 +1,6 @@
 -- Two free pachinko rides where the player, sealed in a clear capsule, is the ball (Mac's idea).
---   Capsule Drop: a tall peg board on the west side. A spring shoots you up the side lane and over the
---     top; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
+--   Capsule Drop: a tall peg board on the west side. A spring shoots you up the side lane and out over
+--     the top, where you slide left or right and choose where to drop; you fall through pegs and pinball bumpers, bumping other players' capsules, into seven slots.
 --     The middle slot is the grand prize: one free capsule, at most once every Config.RideGrandMinutes. The slot on each side of it is a cannon
 --     that fires you across the map to go splat on a target board, slide down, and land back at the
 --     capsule machine.
@@ -212,9 +212,9 @@ local function buildDrop()
 	block(Vector3.new(wide - 3, Y1 + 6, 1), L(mid, (Y1 + 6) / 2, -0.5), rgb(74, 58, 168), { Name = "DropBack", Material = Enum.Material.Neon })
 	block(Vector3.new(wide - 3, Y1 + 10, 1), L(mid, (Y1 + 10) / 2, D + 0.5), CREAM, { Transparency = 1, Name = "DropGlass" })
 	striped(Vector3.new(3, Y1 + 8, D + 3), L(HW + 1.5, (Y1 + 8) / 2), "Y", 16)
-	-- the wall between the lane and the pegs goes all the way up, so nothing can fall back into the lane.
-	-- A launched capsule is carried through it by the server before it is let go.
-	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 1.5), (Y1 + 8) / 2), "Y", 16)
+	-- the wall between the lane and the pegs stops 30 below the top rail: that gap is the real opening a
+	-- launched capsule comes out through (Mac: "going through a wall is weird")
+	striped(Vector3.new(3, Y1 - 22, D + 3), L(-(HW + 1.5), (Y1 - 22) / 2), "Y", 13)
 	striped(Vector3.new(3, Y1 + 8, D + 3), L(-(HW + 15.5), (Y1 + 8) / 2), "Y", 16)
 	striped(Vector3.new(wide, 3, D + 3), L(mid, Y1 + 9.5), "X", 16)
 	for k = 0, 25 do
@@ -234,13 +234,26 @@ local function buildDrop()
 		end
 	end
 	spring(b, b.laneU, 19.9)
-	-- pegs: wide apart (Mac: "The space between the pegs need to be wider"). Rows are 14 apart and pegs 19
-	-- apart, every other row shifted half a step; a capsule is 8 wide. Four of them are bumpers, none in the
-	-- top two rows (a bumper up there threw Mac back into the launch lane again and again).
-	local BUMPERS = { [1] = 2, [3] = 1, [4] = 3, [5] = 2 } -- row (0 is the lowest) = which peg of that row
+	-- pegs: 15% wider apart than the first version (Mac: "The pegs only needed to 15% wider"; at 19 apart
+	-- "I'm not bumping into anything"). 15.5 across and rows 11.5 apart, every other row shifted half a step;
+	-- a capsule is 8 wide. The outermost pegs sit where a capsule can pass them or roll off them, never
+	-- where one could wedge against the side wall. Five are bumpers, none in the top two rows.
+	local BUMPERS = { [1] = 2, [2] = 4, [6] = 2, [7] = 3 } -- row (0 is the lowest) = which peg of that row
+	-- One row in the middle slides left and right (Mac: "There should be a row of pegs that move left and
+	-- right"): three gold pegs, 6 studs each way, once every 4 seconds. No bumpers in the rows next to it,
+	-- and it turns back before a capsule could be squeezed against a side wall.
+	local MOVING_ROW = 4
+	b.movers = {}
 	local row = 0
-	for y = Y0 + 14, Y1 - 10, 14 do
-		local us = row % 2 == 0 and { -19, 0, 19 } or { -9.5, 9.5 }
+	for y = Y0 + 14, Y1 - 14, 11.5 do
+		local us = row % 2 == 0 and { -27, -15.5, 0, 15.5, 27 } or { -20.5, -7.75, 7.75, 20.5 }
+		if row == MOVING_ROW then
+			us = {}
+			for _, u in { -13, 0, 13 } do
+				local p = rod(2.6, D, L(u, y), GOLD, { Name = "MovingPeg", Material = Enum.Material.Neon })
+				table.insert(b.movers, { part = p, u = u, y = y })
+			end
+		end
 		for i, u in us do
 			if BUMPERS[row] == i then
 				bumper(b, u, y)
@@ -295,7 +308,10 @@ local function buildDrop()
 	b.start = L(b.laneU, 19.9)
 	b.pull = 2.5
 	b.launchSeconds = 1.7
-	b.launchVelocity = Vector3.new(18, 0, 0)
+	b.launchVelocity = Vector3.new(0, 0, 0)
+	-- (Mac: "I want the player to choose what lane to drop from") the capsule waits along the top and the
+	-- arrow buttons slide it; the Drop button, or 10 seconds, lets it go
+	b.pick = { y = top + turn, from = b.laneU + turn, min = -26, max = 26, speed = 22, seconds = 10 }
 	gate(b, Vector3.new(-44, 0, 0), "CAPSULE DROP")
 
 	-- the splat board
@@ -317,6 +333,9 @@ local function buildDrop()
 end
 
 function drop.check(lp)
+	if lp.X < -drop.HW - 3 and lp.Y < 30 then
+		return { relaunch = true } -- it found its way back down the launch lane: shoot it up again
+	end
 	if lp.Y < drop.Y0 - 2 then
 		return { slot = math.clamp(math.floor((lp.X + drop.HW) / drop.SW) + 1, 1, 7) }
 	end
@@ -551,7 +570,8 @@ local function seat(player, char, b)
 	local st = { ball = capsule, lean = 0, char = char }
 	riders[player] = st
 	-- the client holds its camera out in front of the board, looking at the capsule
-	RideRemote:FireClient(player, true, capsule, (b.cf * CFrame.new(0, 0, 1)).Position - b.cf.Position)
+	st.out = (b.cf * CFrame.new(0, 0, 1)).Position - b.cf.Position
+	RideRemote:FireClient(player, true, capsule, st.out)
 	return st
 end
 
@@ -703,6 +723,23 @@ local function launchAndFall(player, st, b)
 			return b.path(e) * CFrame.Angles(0, 0, -e * 14)
 		end) then
 			return nil
+		end
+		if b.pick then
+			-- wait along the top while the player picks where to drop
+			local pick = b.pick
+			local u, t = pick.from, 0
+			st.dropNow = false
+			RideRemote:FireClient(player, true, st.ball, st.out, true) -- show the Drop button
+			while not st.dropNow and t < pick.seconds do
+				local dt = task.wait()
+				t += dt
+				if not alive(player, st.char) then
+					return nil
+				end
+				u = math.clamp(u + st.lean * pick.speed * dt, pick.min, pick.max)
+				st.ball.CFrame = b.cf * CFrame.new(u, pick.y, D / 2)
+			end
+			RideRemote:FireClient(player, true, st.ball, st.out, false)
 		end
 		local found = fall(player, st, b)
 		if not found or not found.relaunch then
@@ -859,11 +896,35 @@ function Rides.start(world, remote)
 		end
 		table.insert(boards, spin)
 	end
+	-- slide the moving row. The pegs are told their speed as well as their place, so they push a capsule
+	-- the way a moving thing should.
+	task.spawn(function()
+		local REACH, PERIOD = 6, 4 -- tune: studs each way, seconds for there and back
+		local right = (drop.cf * CFrame.new(1, 0, 0)).Position - drop.cf.Position
+		local turn = CFrame.Angles(0, math.pi / 2, 0)
+		local t = 0
+		while true do
+			t += task.wait()
+			local w = 2 * math.pi / PERIOD
+			local off, speed = REACH * math.sin(t * w), REACH * w * math.cos(t * w)
+			for _, m in drop.movers do
+				m.part.CFrame = drop.cf * CFrame.new(m.u + off, m.y, D / 2) * turn
+				m.part.AssemblyLinearVelocity = right * speed
+			end
+		end
+	end)
 	for _, b in boards do
 		b.prompt.Triggered:Connect(function(player)
 			task.spawn(ride, player, b)
 		end)
 	end
+	local RideDrop = remote("RemoteEvent", "RideDrop") -- client: let go of my capsule now
+	RideDrop.OnServerEvent:Connect(function(player)
+		local st = riders[player]
+		if st then
+			st.dropNow = true
+		end
+	end)
 	RideLean.OnServerEvent:Connect(function(player, dir)
 		local st = riders[player]
 		if st and type(dir) == "number" then

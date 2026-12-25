@@ -1299,6 +1299,13 @@ do
 			set(false)
 		end)
 	end
+	-- the Drop button, shown while your capsule waits along the top of Capsule Drop
+	local RideDrop = Remotes:WaitForChild("RideDrop")
+	local dropButton = Ui.button("▼", Ui.Pink, hud, { Name = "LeanDrop", Size = UDim2.fromScale(0.17, 0.17), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.8), Visible = false })
+	dropButton.MouseButton1Click:Connect(function()
+		dropButton.Visible = false
+		RideDrop:FireServer()
+	end)
 	local KEYS = { [Enum.KeyCode.A] = "left", [Enum.KeyCode.Left] = "left", [Enum.KeyCode.D] = "right", [Enum.KeyCode.Right] = "right" }
 	local function key(input, on)
 		local side = KEYS[input.KeyCode]
@@ -1330,13 +1337,16 @@ do
 			cam.CameraType = Enum.CameraType.Custom
 		end
 	end)
-	Ride.OnClientEvent:Connect(function(on, capsule, out)
+	Ride.OnClientEvent:Connect(function(on, capsule, out, picking)
 		riding = on == true
+		dropButton.Visible = riding and picking == true
 		watch, normal = nil, nil
 		if riding and typeof(capsule) == "Instance" and typeof(out) == "Vector3" then
 			watch, normal = capsule, out
 		end
-		held.left, held.right = false, false
+		if not riding then
+			held.left, held.right = false, false
+		end
 		for _, b in buttons do
 			b.Visible = riding
 		end

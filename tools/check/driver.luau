@@ -859,7 +859,16 @@ do
 	for _, d in rides:GetChildren() do if d._props.Name == "RideCapsule" then n += 1 end end
 	check(n == 1, "you cannot get on twice")
 	pump(3)
-	check(capsule().Anchored == false and capsule().Position.Y > 140, "the spring shoots the capsule up the lane and over the top (" .. tostring(capsule().Position) .. ")")
+	local dropButton = find(hud, function(d) return d._props.Name == "LeanDrop" end)
+	check(capsule().Anchored == true and capsule().Position.Y > 140 and dropButton.Visible == true, "the spring shoots the capsule up the lane and out over the top, where it waits with a Drop button")
+	local z0 = capsule().Position.Z
+	find(hud, function(d) return d._props.Name == "Leanright" end).MouseButton1Down:Fire()
+	pump(1)
+	find(hud, function(d) return d._props.Name == "Leanright" end).MouseButton1Up:Fire()
+	check(capsule().Position.Z < z0 - 15 and capsule().Anchored == true, "the arrows slide it along the top (" .. tostring(z0 - capsule().Position.Z) .. " studs in a second)")
+	dropButton.MouseButton1Click:Fire()
+	pump(0.2)
+	check(capsule().Anchored == false and dropButton.Visible == false, "the Drop button lets it go")
 	lean().MouseButton1Down:Fire()
 	pump(0.1)
 	local force = find(capsule(), function(d) return d.ClassName == "VectorForce" end)
@@ -871,6 +880,8 @@ do
 	-- a cannon slot
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
+	dropButton.MouseButton1Click:Fire()
+	pump(0.2)
 	capsule().CFrame = CFrame.new(-111.5, 10, 8.57) -- slot 3, a cannon
 	pump(1.6)
 	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
@@ -882,6 +893,8 @@ do
 	-- the grand prize slot
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
+	dropButton.MouseButton1Click:Fire()
+	pump(0.2)
 	local freeBefore = state().free
 	capsule().CFrame = CFrame.new(-111.5, 10, 0)
 	pump(3.5)
@@ -889,12 +902,26 @@ do
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
+	dropButton.MouseButton1Click:Fire()
+	pump(0.2)
 	capsule().CFrame = CFrame.new(-111.5, 10, 0)
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
 	Data.get(me).free = freeBefore
+	do
+		local movers = {}
+		for _, d in rides:GetChildren() do if d._props.Name == "MovingPeg" then table.insert(movers, d) end end
+		local z0 = movers[1] and movers[1].Position.Z
+		pump(1)
+		check(#movers == 3 and math.abs(movers[1].Position.Z - z0) > 2, "one row of three pegs slides left and right")
+		local low, high = math.huge, -math.huge
+		for _ = 1, 50 do pump(0.1) for _, m in movers do low = math.min(low, m.Position.Z) high = math.max(high, m.Position.Z) end end
+		check(low > -19.5 and high < 19.5, "and never comes closer to a side wall than a capsule is wide (" .. low .. " to " .. high .. ")")
+	end
 	-- a capsule that never lands is ended for you
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
+	pump(14)
+	check(capsule() ~= nil and capsule().Anchored == false, "a capsule nobody drops lets go by itself after 10 seconds")
 	pump(50)
 	check(capsule() == nil and hum.PlatformStand == false, "a ride that goes on too long ends by itself")
 	if prompts["CAPSULE SPIN"] then
