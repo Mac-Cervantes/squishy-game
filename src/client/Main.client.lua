@@ -1308,6 +1308,27 @@ do
 		dropButton.Visible = false
 		RideDrop:FireServer()
 	end)
+	-- the cheer button: shown to everyone else while a player flies out of a cannon across the plaza
+	local RideCheer = Remotes:WaitForChild("RideCheer")
+	local cheerButton = Ui.button("👏", Ui.Pink, hud, { Name = "RideCheer", Size = UDim2.fromScale(0.17, 0.17), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.8), Visible = false })
+	local cheerShown = 0
+	cheerButton.MouseButton1Click:Connect(function()
+		cheerButton.Visible = false
+		RideCheer:FireServer()
+	end)
+	Remotes:WaitForChild("RideFly").OnClientEvent:Connect(function(flyer, seconds)
+		if flyer == Players.LocalPlayer or riding then
+			return
+		end
+		cheerShown += 1
+		local mine = cheerShown
+		cheerButton.Visible = true
+		task.delay(seconds + 0.8, function()
+			if cheerShown == mine then
+				cheerButton.Visible = false
+			end
+		end)
+	end)
 	local KEYS = { [Enum.KeyCode.A] = "left", [Enum.KeyCode.Left] = "left", [Enum.KeyCode.D] = "right", [Enum.KeyCode.Right] = "right" }
 	local function key(input, on)
 		local side = KEYS[input.KeyCode]

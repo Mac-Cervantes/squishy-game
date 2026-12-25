@@ -923,18 +923,46 @@ do
 	pump(2)
 	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-35, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
 	-- a cannon slot
+	local shoulder = Instance.new("Motor6D")
+	shoulder.Name = "RightShoulder"
+	shoulder.Part0 = me.Character:FindFirstChild("HumanoidRootPart")
+	shoulder.Part1 = me.Character:FindFirstChild("Head")
+	shoulder.Parent = shoulder.Part1
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
+	check(shoulder.Enabled == false and find(me.Character, function(d) return d.ClassName == "BallSocketConstraint" and d.LimitsEnabled end) ~= nil, "in the capsule the shoulders and hips go loose on a ball socket")
 	dropButton.MouseButton1Click:Fire()
 	pump(0.2)
 	capsule().CFrame = CFrame.new(-111.5, 10, 17) -- slot 3, a cannon
 	pump(1.6)
 	check(capsule() ~= nil and capsule().Transparency == 1, "a cannon slot loads you into the cannon")
-	pump(4)
+	do
+		local cheerButton = find(hud, function(d) return d._props.Name == "RideCheer" and d.ClassName == "TextButton" end)
+		check(cheerButton ~= nil and cheerButton.Visible == false, "the flyer gets no cheer button for their own flight")
+		check(find(capsule(), function(d) return d.ClassName == "Trail" end) ~= nil, "the flyer leaves a rainbow trail")
+		local nearest = math.huge
+		for _ = 1, 28 do
+			pump(0.05)
+			nearest = math.min(nearest, (capsule().Position - Vector3.new(0, 70, 0)).Magnitude)
+		end
+		check(nearest < 4, "half way, the shot passes through the hoop over the plaza (nearest " .. nearest .. ")")
+		local before = PLAYED.Sound or 0
+		R.RideCheer.OnServerEvent:Fire(me)
+		check((PLAYED.Sound or 0) == before, "you cannot cheer for yourself")
+		R.RideCheer.OnServerEvent:Fire(other)
+		check((PLAYED.Sound or 0) == before + 1 and find(other.Character, function(d) return d._props.Name == "Cheer" end) ~= nil, "another player's cheer plays the crowd and shows clapping hands over them")
+		R.RideCheer.OnServerEvent:Fire(other)
+		check((PLAYED.Sound or 0) == before + 1, "one cheer per flight")
+		local n = 0
+		for _, d in rides:GetChildren() do if d._props.Name == "Hoop" then n += 1 end end
+		check(n == 24, "the hoop is built")
+	end
+	pump(2.6)
 	check(capsule() ~= nil and math.abs(capsule().Position.X - 110.1) < 0.2 and capsule().Position.Y > 25, "the cannon fires you across the plaza onto the splat board (" .. tostring(capsule() and capsule().Position) .. ")")
 	check((PLAYED.Sound or 0) > 0, "with sounds")
 	pump(4.5)
 	check(capsule() == nil and near(Vector3.new(0, 3.6, 15), 1) and hum.PlatformStand == false, "you slide down and land back at the capsule machine (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	check(shoulder.Enabled == true and find(me.Character, function(d) return d._props.Name == "RideLoose" end) == nil, "and your joints are back as they were")
 	-- the grand prize slot
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)

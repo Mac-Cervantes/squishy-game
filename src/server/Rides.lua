@@ -37,6 +37,7 @@ local SOUNDS = { -- from Roblox's free sound library, picked by name; not heard 
 	pop = 9113263649, -- the game's own capsule pop
 	whoosh = 15675024286, -- the launch
 	bumper = 16480574637, -- Roblox_Pinball_Bumper_Full_01 (Roblox)
+	cheer = 9112766176, -- Crowd Cheer And Applause 1 (SFX), ProSoundEffects; only its first seconds are heard
 	boom = 9114447104, -- the game's fireworks sound, as the cannon
 	splat = 12222152, -- splat.wav (Roblox)
 	oof = 79348298352567, -- Official OOF Sound Effect (Roblox)
@@ -329,6 +330,17 @@ local function buildDrop()
 	b.launchVelocity = Vector3.new(0, 0, 0)
 	gate(b, Vector3.new(-44, 0, 0), "CAPSULE DROP")
 
+	-- (Mac said yes to "Fly through a hoop": "A big glowing ring hangs over the plaza, and passing through
+	-- it sets off fireworks for everyone") Every cannon shot is bent to pass through its middle.
+	b.hoop = Vector3.new(0, 70, 0) -- tune: over the middle of the plaza
+	b.hoopPart = block(Vector3.new(1, 1, 1), CFrame.new(b.hoop), GOLD, { Name = "HoopMiddle", Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	glow(b.hoopPart, rgb(255, 235, 210))
+	local HOOP_R, HOOP_N = 10, 24
+	for k = 1, HOOP_N do
+		local chord = 2 * HOOP_R * math.tan(math.pi / HOOP_N) + 0.3
+		block(Vector3.new(1.4, 1.4, chord), CFrame.new(b.hoop) * CFrame.Angles(k * 2 * math.pi / HOOP_N, 0, 0) * CFrame.new(0, HOOP_R, 0), BULBS[(k - 1) % #BULBS + 1], { Name = "Hoop", Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
+	end
+
 	-- the splat board
 	local t = b.target
 	block(Vector3.new(50, 62, 2), t * CFrame.new(0, 35, 0), PURPLE, { Name = "SplatBoard" })
@@ -583,8 +595,32 @@ local function seat(player, char, b)
 	weld.Part0 = capsule
 	weld.Part1 = char:FindFirstChild("HumanoidRootPart")
 	weld.Parent = capsule
-	local st = { ball = capsule, lean = 0, char = char }
+	local st = { ball = capsule, lean = 0, char = char, loose = {} }
 	riders[player] = st
+	-- (Mac: "maybe have the player ragdoll a little bit in the capsule", then "the small ragdoll effect")
+	-- Only the shoulders and hips go loose: each joint is switched off (not removed) and a ball socket
+	-- with a narrow swing holds the limb on, so arms and legs flop as the capsule is knocked about. The
+	-- neck and waist stay rigid, so nothing can come apart. finish() switches the joints back on.
+	if Config.RideRagdoll then
+		for _, m in char:GetDescendants() do
+			if m:IsA("Motor6D") and m.Part0 and m.Part1 and (string.find(m.Name, "Shoulder") or string.find(m.Name, "Hip")) then
+				local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+				a0.Name, a1.Name = "RideLoose", "RideLoose"
+				a0.CFrame, a1.CFrame = m.C0, m.C1
+				a0.Parent, a1.Parent = m.Part0, m.Part1
+				local socket = Instance.new("BallSocketConstraint")
+				socket.Name = "RideLoose"
+				socket.Attachment0, socket.Attachment1 = a0, a1
+				socket.LimitsEnabled = true
+				socket.UpperAngle = 45 -- tune: how far a limb swings from where it hangs
+				socket.TwistLimitsEnabled = true
+				socket.TwistLowerAngle, socket.TwistUpperAngle = -20, 20
+				socket.Parent = m.Part1
+				m.Enabled = false
+				table.insert(st.loose, { motor = m, made = { socket, a0, a1 } })
+			end
+		end
+	end
 	-- the client holds its camera out in front of the board, looking at the capsule
 	st.out = (b.cf * CFrame.new(0, 0, 1)).Position - b.cf.Position
 	RideRemote:FireClient(player, true, capsule, st.out)
@@ -603,6 +639,12 @@ local function finish(player, st, cf)
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum then
 			hum.PlatformStand = false
+		end
+		for _, l in st.loose do -- limbs back on their joints before the body is handed back
+			l.motor.Enabled = true
+			for _, made in l.made do
+				made:Destroy()
+			end
 		end
 		for _, d in char:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -783,6 +825,10 @@ local function launchAndFall(player, st, b)
 	end
 end
 
+local flying = {} -- players in the air out of a cannon: [player] = { ball, ends, cheered = { [who] = true } }
+local RideFly
+local RAINBOW = { rgb(255, 59, 87), rgb(255, 160, 40), rgb(255, 225, 60), rgb(73, 209, 125), rgb(74, 163, 255), rgb(170, 100, 255) }
+
 local function celebrate(player, st, at)
 	play(st.ball, "fanfare", 0.7)
 	confetti(at)
@@ -811,13 +857,52 @@ local function cannonShot(player, st, cannon)
 	confetti(CFrame.new(cannon.mouth))
 	local hit = (b.target * CFrame.new((math.random() - 0.5) * 24, 40 + (math.random() - 0.5) * 20, 1.9)).Position
 	local a = cannon.mouth
+	local bend = b.hoop - a:Lerp(hit, 0.5) -- the shot rises to the hoop and passes through its middle half way
 	local function arc(t)
-		return a:Lerp(hit, t) + Vector3.new(0, 180 * t * (1 - t), 0) -- tune: how high the shot goes
+		return a:Lerp(hit, t) + bend * (4 * t * (1 - t))
 	end
-	if not glide(player, st, 3.8, function(t) -- tune: about 215 studs, the same speed as the old 155-stud shot
+	-- (Mac said yes to "Sparkle trail and whoosh": "a rainbow trail and a loud wheee so the whole plaza
+	-- looks up") The trail hangs in the air for a moment behind the flyer.
+	local t0, t1 = Instance.new("Attachment"), Instance.new("Attachment")
+	t0.Position, t1.Position = Vector3.new(0, 0, 2.5), Vector3.new(0, 0, -2.5)
+	t0.Parent, t1.Parent = st.ball, st.ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = t0, t1
+	local keys = {}
+	for k, c in RAINBOW do
+		keys[k] = ColorSequenceKeypoint.new((k - 1) / (#RAINBOW - 1), c)
+	end
+	trail.Color = ColorSequence.new(keys)
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	trail.Lifetime = 1.6
+	trail.LightEmission = 0.8
+	trail.FaceCamera = true
+	trail.Parent = st.ball
+	play(st.ball, "slide", 1, 1.5) -- the "wheee": a slide whistle, with the rush of air under it
+	play(st.ball, "whoosh", 1)
+	-- everyone else gets a cheer button while this player is in the air
+	local FLIGHT = 3.8 -- tune: about 215 studs, the same speed as the old 155-stud shot
+	flying[player] = { ball = st.ball, ends = os.clock() + FLIGHT, cheered = {} }
+	RideFly:FireAllClients(player, FLIGHT)
+	local through = false
+	local ok = glide(player, st, FLIGHT, function(t)
+		if t >= 0.5 and not through then
+			through = true
+			-- fireworks round the hoop
+			play(b.hoopPart, "boom", 0.9, 1.3)
+			for k = 1, 6 do
+				task.delay((k - 1) * 0.12, function()
+					confetti(CFrame.new(b.hoop + Vector3.new(0, (math.random() - 0.5) * 34, (math.random() - 0.5) * 44)))
+				end)
+			end
+			task.delay(0.35, play, b.hoopPart, "boom", 0.7, 1.7)
+		end
 		local p = arc(t)
 		return CFrame.lookAt(p, arc(t + 0.02)) * CFrame.Angles(-math.pi / 2, 0, t * 6) -- head first, spinning
-	end) then
+	end)
+	flying[player] = nil
+	trail.Enabled = false
+	if not ok then
 		return false
 	end
 	local into = (b.target * CFrame.new(0, 0, -1)).Position - b.target.Position
@@ -952,6 +1037,39 @@ function Rides.start(world, remote)
 			task.spawn(ride, player, b)
 		end)
 	end
+	-- (Mac said yes to "Crowd cheer": "Players on the plaza get a quick cheer button as someone flies over,
+	-- and the flyer hears the crowd") One cheer per player per flight; the crowd sound plays from the flyer,
+	-- so the flyer and everyone near the path hear it, and clapping hands pop up over the one who cheered.
+	RideFly = remote("RemoteEvent", "RideFly") -- server to everyone: this player is in the air for this many seconds
+	local RideCheer = remote("RemoteEvent", "RideCheer") -- client: cheer for whoever is flying
+	RideCheer.OnServerEvent:Connect(function(player)
+		for flyer, f in flying do
+			if flyer ~= player and not f.cheered[player] and os.clock() < f.ends + 1 and f.ball.Parent then
+				f.cheered[player] = true
+				if not f.sound then
+					f.sound = true
+					play(f.ball, "cheer", 1)
+				end
+				local head = player.Character and player.Character:FindFirstChild("Head")
+				if head then
+					local gui = Instance.new("BillboardGui")
+					gui.Name = "Cheer"
+					gui.Size = UDim2.fromScale(3, 3)
+					gui.StudsOffset = Vector3.new(0, 3.5, 0)
+					local label = Instance.new("TextLabel")
+					label.BackgroundTransparency = 1
+					label.Size = UDim2.fromScale(1, 1)
+					label.TextScaled = true
+					label.Text = "👏"
+					label.Parent = gui
+					gui.Parent = head
+					task.delay(2, function()
+						gui:Destroy()
+					end)
+				end
+			end
+		end
+	end)
 	local RideDrop = remote("RemoteEvent", "RideDrop") -- client: let go of my capsule now
 	RideDrop.OnServerEvent:Connect(function(player)
 		local st = riders[player]

@@ -78,5 +78,6 @@ Config.RideGrandMinutes = 30
 
 -- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
 Config.RideSpin = false
+Config.RideRagdoll = true -- loose arms and legs inside a ride capsule (Mac: "the small ragdoll effect")
 
 return Config
