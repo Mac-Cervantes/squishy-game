@@ -470,13 +470,14 @@ local function openCapsule(kind)
 			break
 		end
 		setState(result.state)
+		local sq = Squishies.ById[result.id]
 		if first then
 			setControls(false)
 			first = false
-		end
-		local sq = Squishies.ById[result.id]
-		if not gold then
-			machineShow(sq and Config.SetColours[sq.set])
+			-- the coin and crank play for the first capsule only; "Open another" goes straight to the next one
+			if not gold then
+				machineShow(sq and Config.SetColours[sq.set])
+			end
 		end
 		local s = result.state
 		local againText
@@ -502,6 +503,7 @@ local function openCapsule(kind)
 			ShowOff:FireServer()
 		end
 	end
+	Opening.close() -- the stage stays up between capsules; this takes it down however the run ended
 	setControls(true)
 	opening = false
 	refresh()

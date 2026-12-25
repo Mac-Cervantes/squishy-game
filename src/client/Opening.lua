@@ -470,9 +470,18 @@ local function run(playerGui, info, opts)
 		rec.part:Destroy()
 	end
 	Builder.destroy(squishy)
-	gui.Enabled = false
+	-- "Open another" keeps the stage up so the next capsule comes straight on (Mac, 2026-12-25: "have the screen
+	-- go to the next capsule right away"). The caller closes it with Opening.close when the run of capsules ends.
+	card.Visible = false
+	gui.Enabled = choice == "again"
 	busy = false
 	return choice
+end
+
+function Opening.close()
+	if gui and not busy then
+		gui.Enabled = false
+	end
 end
 
 function Opening.isOpen()
