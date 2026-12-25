@@ -1159,6 +1159,11 @@ print("== the Squish Press")
 	local gui = me:FindFirstChild("PlayerGui")
 	local press = carnival:FindFirstChild("SquishPress")
 	check(press ~= nil and press:FindFirstChild("Ram") ~= nil and press:FindFirstChild("Bed") ~= nil, "the Squish Press is built")
+	do
+		local spots = 0
+		for _, d in press:GetDescendants() do if d.ClassName == "SpotLight" and d.Range <= 30 then spots += 1 end end
+		check(spots == 4, "four spotlights are aimed at the press, none reaching far across the plaza (" .. spots .. ")")
+	end
 	local Press = ReplicatedStorage.Remotes.PressSquishy
 	local d = Data.get(me)
 	local C = modules[Shared:FindFirstChild("Config")].value

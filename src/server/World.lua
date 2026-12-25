@@ -679,6 +679,28 @@ local function press()
 	m:SetAttribute("Drop", 6.1) -- how far the ram comes down
 	local lamp = ball(1, cf * CFrame.new(0, 9.9, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false, Transparency = 1, CanQuery = false })
 	light(lamp, rgb(255, 226, 180), 22, 0.6)
+	-- Spotlights (Mac, 2026-12-25: "brighten up the machine give it spot lights"). Each is a narrow cone aimed at
+	-- the press, so the machine is lit and the plaza around it is not washed out (the whole plaza once glared
+	-- white on a phone). Two stage lamps on the ground in front, and two under the beam shining on the bed.
+	local function spot(at, target, colour, angle, range, brightness, name)
+		local can = part({ Name = name, Size = Vector3.new(1.3, 1.3, 1.6), CFrame = CFrame.lookAt(at.Position, target.Position), Color = rgb(40, 34, 51), CanCollide = false }, m)
+		part({ Name = "Lens", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), CFrame = can.CFrame * CFrame.new(0, 0, -0.6), Color = colour, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false }, m)
+		local l = Instance.new("SpotLight")
+		l.Face = Enum.NormalId.Front
+		l.Color = colour
+		l.Angle = angle
+		l.Range = range
+		l.Brightness = brightness
+		l.Shadows = false
+		l.Parent = can
+		return can
+	end
+	for _, sx in { -1, 1 } do
+		local foot = cf * CFrame.new(sx * 9.5, 0.9, 7.5)
+		column(0.5, 1.2, cf * CFrame.new(sx * 9.5, 0.6, 7.5), rgb(40, 34, 51), m, { CanCollide = false })
+		spot(foot * CFrame.new(0, 0.6, 0), cf * CFrame.new(0, 8, 0), rgb(255, 240, 210), 50, 26, 2.2, "StageSpot")
+		spot(cf * CFrame.new(sx * 3.6, 10.4, 1.2), cf * CFrame.new(sx * 1.5, 1.9, 0.4), sx < 0 and rgb(255, 170, 210) or rgb(170, 220, 255), 55, 14, 2.4, "BedSpot")
+	end
 	local pad = part({ Name = "Pad", Size = Vector3.new(2, 2, 2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 3, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Press"
