@@ -533,6 +533,12 @@ function methods:LogOnboardingFunnelStepEvent(p, step, name)
 	assert(self.ClassName == "AnalyticsService" and p.ClassName == "Player" and type(step) == "number" and type(name) == "string", "LogOnboardingFunnelStepEvent(player, number, string)")
 	table.insert(FUNNEL_LOG, tostring(p._props.UserId) .. ":" .. tostring(step) .. ":" .. name)
 end
+ECONOMY_LOG = {}
+function methods:LogEconomyEvent(p, flow, currency, amount, balance, kind, sku)
+	assert(self.ClassName == "AnalyticsService" and p.ClassName == "Player" and typeOf(flow) == "EnumItem" and flow.EnumType == "AnalyticsEconomyFlowType", "LogEconomyEvent(player, Enum.AnalyticsEconomyFlowType, ...)")
+	assert(type(currency) == "string" and type(amount) == "number" and amount > 0 and type(balance) == "number" and balance >= 0 and type(kind) == "string" and (sku == nil or type(sku) == "string"), "LogEconomyEvent(player, flow, string, number, number, string, string?)")
+	table.insert(ECONOMY_LOG, { flow = flow.Name, amount = amount, balance = balance, kind = kind, sku = sku })
+end
 function methods:PromptProductPurchase(p, id) PROMPTED = id end
 function methods:GetProductInfo(id, kind) return { PriceInRobux = 25 } end
 function methods:GetPlayerByUserId(id)

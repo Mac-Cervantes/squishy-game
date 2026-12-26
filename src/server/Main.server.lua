@@ -53,6 +53,34 @@ Rides.start(world, remote) -- the two free capsule rides (Capsule Drop and Capsu
 remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
+
+-- Every Coin earned or spent, reported to Roblox's Economy page (Creator Dashboard > Monetization > Economy):
+-- top sources, top sinks and wallet balance. Called after data.coins has changed. Changes nothing in play.
+local function economy(player, data, earned, amount, kind, sku)
+	if amount <= 0 then
+		return
+	end
+	local flow = earned and Enum.AnalyticsEconomyFlowType.Source or Enum.AnalyticsEconomyFlowType.Sink
+	local balance = data.coins
+	task.spawn(function()
+		local ok, err = pcall(function()
+			AnalyticsService:LogEconomyEvent(player, flow, "Coins", amount, balance, kind.Name, sku)
+		end)
+		if not ok then
+			warn("economy event not sent:", err)
+		end
+	end)
+end
+-- The shelf pays every few seconds, so its Coins are added up and reported once a minute (and on leaving),
+-- which keeps well inside Roblox's limit on events per minute.
+local shelfEarned = {} -- [player] = Coins from the shelf not yet reported
+local function reportShelf(player, data)
+	local amount = shelfEarned[player]
+	shelfEarned[player] = nil
+	if amount and data then
+		economy(player, data, true, amount, Enum.AnalyticsEconomyTransactionType.Gameplay, "Shelf")
+	end
+end
 local lastOpen = {} -- [player] = time of the last capsule
 -- The first visit as steps on Roblox's onboarding funnel chart (Creator Dashboard > Analytics > Funnels), so
 -- Mac can see where new players leave. Each step is sent once per player, in order, and changes nothing in play.
@@ -412,6 +440,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		else
 			data.bought = boughtCount(data) + 1
 			data.coins -= price
+			economy(player, data, false, price, Enum.AnalyticsEconomyTransactionType.Shop, "Basic capsule")
 		end
 		data.opened += 1
 		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
@@ -686,7 +715,8 @@ CollectJar.OnServerEvent:Connect(function(player)
 	if not data or ((data.jar or 0) <= 0 and not data.gift) then
 		return
 	end
-	Away.collect(data)
+	local jar = Away.collect(data)
+	economy(player, data, true, jar, Enum.AnalyticsEconomyTransactionType.TimedReward, "Away jar")
 	push(player)
 end)
 
@@ -694,6 +724,9 @@ CollectDaily.OnServerEvent:Connect(function(player)
 	local data = Data.get(player)
 	local prize = data and Away.calCollect(data, os.time())
 	if prize then
+		if prize.coins then
+			economy(player, data, true, prize.coins, Enum.AnalyticsEconomyTransactionType.TimedReward, "Daily prize")
+		end
 		if prize.decor then
 			showDecor(player)
 		end
@@ -722,8 +755,13 @@ for _, tent in world.tents do
 end
 
 task.spawn(function()
+	local lastReport = os.clock()
 	while true do
 		task.wait(Config.PayoutSeconds)
+		local report = os.clock() - lastReport >= 60
+		if report then
+			lastReport = os.clock()
+		end
 		for _, player in Players:GetPlayers() do
 			local data = Data.get(player)
 			if data and tentOf[player] and #data.shelf > 0 then
@@ -732,8 +770,12 @@ task.spawn(function()
 					pay += Config.Rarities[item[2]].earn
 				end
 				data.coins += pay
+				shelfEarned[player] = (shelfEarned[player] or 0) + pay
 				CoinPop:FireClient(player, pay)
 				push(player)
+			end
+			if report then
+				reportShelf(player, data)
 			end
 		end
 	end
@@ -757,6 +799,7 @@ BuyDecor.OnServerInvoke = function(player, id)
 		return { error = "You need " .. tostring(item.coins - data.coins) .. " more Coins." }
 	end
 	data.coins -= item.coins
+	economy(player, data, false, item.coins, Enum.AnalyticsEconomyTransactionType.Shop, "Decor: " .. id)
 	data.decor[id] = true
 	showDecor(player)
 	return { ok = true, state = state(player) }
@@ -795,6 +838,7 @@ PressSquishy.OnServerInvoke = function(player, id, rarity)
 		data.pressPaid[rarity] -= 1
 	else
 		data.coins -= fee
+		economy(player, data, false, fee, Enum.AnalyticsEconomyTransactionType.Shop, "Squish Press " .. tostring(rarity) .. " star")
 	end
 	row[rarity] -= Config.PressNeed
 	local isNew = (row[rarity + 1] or 0) == 0
@@ -978,6 +1022,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	reportShelf(player, Data.get(player))
 	local tent = tentOf[player]
 	if tent then
 		tent.owner = nil

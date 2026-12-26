@@ -559,6 +559,7 @@ NOW += 2
 local paid
 task.spawn(function() paid = OpenCapsule.OnServerInvoke(me) end)
 check(paid and data.coins == 1000 - 100, "a capsule costs exactly 100 Coins")
+do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 100 and e.balance == 900 and e.kind == "Shop" and e.sku == "Basic capsule", "the capsule was reported as 100 Coins spent, 900 left") end
 ;(function() -- Mac, 2026-12-25 "Make the fixes": cheaper first buys, no Robux price for a new player, an arrow to the free ride
 	local C = modules[Shared:FindFirstChild("Config")].value
 	check(C.basicPrice(0) == 25 and C.basicPrice(1) == 50 and C.basicPrice(2) == 75 and C.basicPrice(3) == 100 and C.basicPrice(50) == 100, "the first three capsules bought with Coins cost 25, 50, 75, then 100")
@@ -1285,6 +1286,7 @@ print("== the Squish Press")
 	go.MouseButton1Click:Fire()
 	pump(0.2)
 	check(d.inv.Carrot[1] == 1 and d.inv.Carrot[2] == 6 and d.coins == 900, "five extras and 100 Coins went in, one 2-star came out, and you kept one (" .. d.inv.Carrot[1] .. ", " .. d.inv.Carrot[2] .. ", " .. d.coins .. ")")
+	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 100 and e.balance == 900 and e.sku == "Squish Press 1 star", "the press fee was reported as Coins spent") end
 	check(d.colours.Carrot[1] == 9 and d.colours.Carrot[2] == 1, "pressing never touches colours")
 	check(seen ~= nil and seen[2] == "Carrot" and seen[3] == 2, "everyone is told to play the slam")
 	check(panels.Enabled == false, "the screen closes so you can watch")
@@ -1464,4 +1466,16 @@ end
 print("== scene for the preview picture")
 DUMP(workspace)
 
+do
+	local seen, bad = {}, 0
+	for _, e in ECONOMY_LOG do
+		seen[(e.flow == "Source" and "+" or "-") .. string.match(e.sku, "^[^:]+")] = true
+		if e.amount % 1 ~= 0 then bad += 1 end
+	end
+	local names = {}
+	for k in seen do table.insert(names, k) end
+	table.sort(names)
+	print("economy events: " .. #ECONOMY_LOG .. " (" .. table.concat(names, ", ") .. ")")
+	check(bad == 0 and seen["-Basic capsule"] and seen["-Decor"] and seen["-Squish Press 1 star"] and seen["+Shelf"], "Coins spent on capsules, decorations and the press, and Coins earned on the shelf, were all reported")
+end
 print(string.format("== done: %d failures, %d warnings", FAILS, WARNED))
