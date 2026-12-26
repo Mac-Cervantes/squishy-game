@@ -1340,6 +1340,80 @@ print("== the Squish Press")
 	check(C.PressNeed == 5 and #C.PressFee == 4, "the press takes 5 and has four fees")
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end)()
+print("== coming back")
+;(function()
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local Away = modules[Server:FindFirstChild("Away")].value
+	local T = 1800000000
+	local fake = { coins = 0, gold = 0, shelf = {}, seen = 0, day = 0, jar = 0 }
+	for i = 1, 8 do fake.shelf[i] = { "Carrot", 1 } end
+	Away.arrive(fake, T)
+	check(fake.jar == 0 and fake.day == Away.day(T) and not fake.gift and fake.seen == T, "a first visit fills no jar and gives no Gold capsule")
+	Away.arrive(fake, T + 600)
+	check(fake.jar == 96, "ten minutes away with 8 Commons saves 96 Coins, a tenth of the playing speed (" .. fake.jar .. ")")
+	Away.arrive(fake, T + 600 + 7 * 86400)
+	check(fake.jar == C.JarMax and C.JarMax == 300, "a week away fills the jar to 300 and no further (" .. fake.jar .. ")")
+	check(fake.gift == true and fake.gifted == true and fake.gold == 0, "coming back on a later day puts one free Gold capsule on the card")
+	local coins, gift = Away.collect(fake)
+	check(coins == 300 and gift and fake.coins == 300 and fake.gold == 1 and fake.jar == 0 and fake.gift == false, "Collect gives the jar and the capsule once")
+	Away.collect(fake)
+	check(fake.coins == 300 and fake.gold == 1, "a second Collect gives nothing")
+	Away.arrive(fake, T + 30 * 86400)
+	check(fake.gift == false and fake.jar == 300, "the Gold capsule is never given a second time; the jar fills again")
+	local rich = { coins = 0, gold = 0, shelf = {}, seen = T, day = Away.day(T), jar = 0 }
+	for i = 1, 8 do rich.shelf[i] = { "Carrot", 5 } end
+	Away.arrive(rich, T + 3600)
+	check(rich.jar == 300 and not rich.gift, "an hour away with the best shelf still stops at 300, and the same day gives no capsule")
+	local day = { coins = 0, gold = 0, shelf = {}, seen = 0, day = 0 }
+	local midnight = (Away.day(T) + 1) * 86400 - C.DayOffsetHours * 3600 -- the next midnight US Central
+	Away.arrive(day, midnight - 60)
+	Away.arrive(day, midnight + 60)
+	check(day.gift == true, "the day turns over at midnight US Central")
+
+	-- the card, the button and the arrow
+	local d = Data.get(me)
+	local keep = { d.coins, d.gold, d.free, d.tut, me:GetAttribute("PaidRandomOk") }
+	local close = find(panels, function(c) return c.ClassName == "TextButton" and textOf(c) == "X" end)
+	if panels.Enabled then close.MouseButton1Click:Fire() pump(0.2) end
+	d.coins, d.gold, d.free, d.tut, d.jar, d.gift, d.giftGold = 1000, 0, 0, 2, 5, false, false
+	me:SetAttribute("PaidRandomOk", false) -- a player Roblox restricts from paid random items
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(panels.Enabled == false and state().goldOn == false, "a jar with under 10 Coins stays quiet")
+	d.jar, d.gift = 120, true
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	local n = find(panels, function(c) return c._props.Name == "Coins" end)
+	check(panels.Enabled and collect ~= nil and n ~= nil and textOf(n) == "+120 Coins" and find(panels, function(c) return c._props.Name == "Gift" end) ~= nil, "the welcome-back card shows the jar, its Coins and the free Gold capsule")
+	GUISHOT("6-welcome", gui)
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.coins >= 1120 and d.coins < 1400 and d.gold == 1 and d.jar == 0, "Collect adds the Coins and one Gold capsule (" .. d.coins .. ")")
+	local st = state()
+	check(st.goldOn == true and st.giftGold == true, "the free Gold capsule can be opened even by a player who may not buy one")
+	local label = find(workspace, function(x) return x.ClassName == "TextLabel" and textOf(x) == "Free Gold capsule!" end)
+	check(label ~= nil and label.Parent.Enabled == true, "the arrow points at the Gold machine")
+	d.jar = 200
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(panels.Enabled == false, "the card shows once a visit")
+	d.jar = 0
+	hrp._props.CFrame = CFrame.new(0, 3.6, -30)
+	pump(0.5)
+	local b = button(hud, "Open Gold capsule")
+	check(b ~= nil and b.Visible and textOf(b) == "Open Gold capsule (1)", "at the Gold machine the button opens it, with no price (" .. tostring(b and textOf(b)) .. ")")
+	NOW += 2
+	local r
+	task.spawn(function() r = OpenCapsule.OnServerInvoke(me, "gold") end)
+	st = state()
+	check(r and not r.error and r.rarity >= 2 and d.gold == 0 and st.goldOn == false and st.giftGold == false, "it opens as a Gold capsule, and the buy button stays hidden from that player afterwards")
+	d.coins, d.gold, d.free, d.tut = keep[1], keep[2], keep[3], keep[4]
+	me:SetAttribute("PaidRandomOk", keep[5])
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.3)
+end)()
 if SCENE_ROOM ~= "" then -- the first tent as asked for: base = bare room, full = all Coin furniture, floor2 = everything
 	local data = Data.get(me) -- (the player left and came back, so this is a new record)
 	for _, item in Decor.List do

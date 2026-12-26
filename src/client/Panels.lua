@@ -415,6 +415,57 @@ function Panels.showOffer(playerGui, item, onBuy)
 	end)
 end
 
+-- The welcome-back card: a jar with the Coins the shelf saved while you were away, and, once ever, a free
+-- Gold capsule. Drawn from plain shapes (emoji have shown as empty boxes on iPhone). One button.
+function Panels.showWelcome(playerGui, coins, gift, onCollect)
+	open(playerGui, "welcome", "Welcome back!")
+	local both = coins > 0 and gift
+	local function tile(x)
+		local t = Ui.new("Frame", { Size = UDim2.fromScale(0.3, 0.6), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.02), BackgroundTransparency = 1 }, body)
+		Ui.new("UIAspectRatioConstraint", { AspectRatio = 0.85 }, t)
+		return t
+	end
+	if coins > 0 then
+		local t = tile(both and 0.3 or 0.5)
+		t.Name = "Jar"
+		local lid = Ui.new("Frame", { Size = UDim2.fromScale(0.56, 0.09), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(205, 70, 80) }, t)
+		Ui.corner(lid, 0.4)
+		Ui.stroke(lid, Ui.Ink, 3)
+		local glass = Ui.new("Frame", { Size = UDim2.fromScale(0.78, 0.6), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), BackgroundColor3 = Color3.fromRGB(205, 235, 250), ClipsDescendants = true }, t)
+		Ui.corner(glass, 0.22)
+		Ui.stroke(glass, Ui.Ink, 3)
+		-- the jar is as full as its Coins
+		local fill = math.clamp(coins / Config.JarMax, 0.15, 1)
+		local spots = { { 0.2, 0.86 }, { 0.5, 0.9 }, { 0.8, 0.86 }, { 0.34, 0.7 }, { 0.66, 0.72 }, { 0.2, 0.56 }, { 0.52, 0.54 }, { 0.82, 0.58 }, { 0.36, 0.4 }, { 0.68, 0.4 }, { 0.2, 0.26 }, { 0.5, 0.24 }, { 0.8, 0.28 } }
+		for i = 1, math.max(2, math.floor(#spots * fill + 0.5)) do
+			local c = Ui.new("Frame", { Size = UDim2.fromScale(0.3, 0.3), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(spots[i][1], spots[i][2]), BackgroundColor3 = Ui.Gold }, glass)
+			Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, c)
+			Ui.corner(c, 0.5)
+			Ui.stroke(c, Color3.fromRGB(190, 120, 20), 2)
+		end
+		local n = Ui.new("TextLabel", { Name = "Coins", Size = UDim2.fromScale(1.3, 0.26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Text = "+" .. tostring(coins) .. " Coins", TextColor3 = Color3.fromRGB(215, 140, 20) }, t)
+		Ui.textStroke(n, Ui.Ink, 2)
+	end
+	if gift then
+		local t = tile(both and 0.7 or 0.5)
+		t.Name = "Gift"
+		local ball = Ui.new("Frame", { Size = UDim2.fromScale(0.7, 0.7), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1) }, t)
+		Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, ball)
+		Ui.corner(ball, 0.5)
+		Ui.stroke(ball, Ui.Ink, 3)
+		-- purple top fading to a gold bottom (a square half would poke out of the round shape)
+		Ui.gradient(ball, Color3.fromRGB(150, 90, 235), Ui.Gold)
+		Ui.new("Frame", { Size = UDim2.fromScale(1, 0.06), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = Ui.Ink }, ball)
+		local n = Ui.new("TextLabel", { Name = "Free", Size = UDim2.fromScale(1.3, 0.26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Text = "Free Gold capsule!", TextColor3 = Color3.fromRGB(150, 90, 235) }, t)
+		Ui.textStroke(n, Ui.Ink, 2)
+	end
+	local go = Ui.button("Collect", Ui.Green, body, { Name = "Collect", Size = UDim2.fromScale(0.42, 0.24), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7) })
+	go.MouseButton1Click:Connect(function()
+		onCollect()
+		Panels.close()
+	end)
+end
+
 function Panels.current()
 	return current
 end

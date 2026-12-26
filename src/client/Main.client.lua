@@ -708,6 +708,23 @@ function maybeOffer()
 		refresh()
 	end)
 end
+-- Coming back: the jar of Coins the shelf saved while you were away and, once ever, a free Gold capsule.
+-- Shown once per visit, when nothing else is on screen. Closing it without Collect keeps both for next time.
+local CollectJar = Remotes:WaitForChild("CollectJar")
+local welcomed = false
+local function maybeWelcome()
+	local coins = (state.jar or 0) >= Config.JarShow and state.jar or 0
+	if welcomed or state.tut < 2 or opening or Panels.isOpen() or player:GetAttribute("Riding") or (coins == 0 and not state.gift) then
+		return
+	end
+	welcomed = true
+	Audio.play("chime")
+	Panels.showWelcome(playerGui, coins, state.gift == true, function()
+		CollectJar:FireServer()
+		Audio.play("bell")
+	end)
+	refresh()
+end
 ---------------------------------------------------------------- the Squish Press
 
 -- Five extras go under the plate, it slams, and the new one pops up with confetti. The server says when
@@ -1073,6 +1090,9 @@ end
 local function guideTarget()
 	if opening or Panels.isOpen() or player:GetAttribute("Riding") then
 		return nil -- no arrow or line of light while you are on a ride
+	end
+	if state.giftGold and state.free == 0 then -- the free Gold capsule for coming back, until it is opened
+		return goldBase.Position + Vector3.new(0, 19.5 * S + 3, 0), "Free Gold capsule!", Vector3.new(goldBase.Position.X, 1, goldBase.Position.Z) + (goldMachine:GetAttribute("Front") or Vector3.new(0, 0, -1)) * (5 * S + 6)
 	end
 	if state.free > 0 then
 		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), state.opened == 0 and "Drop your coin!" or "Open another!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
@@ -1472,6 +1492,9 @@ RunService.RenderStepped:Connect(function(dt)
 		if hrp and shelfPart and state.unstocked > 0 and not opening and (hrp.Position - shelfPart.Position).Magnitude <= 16 and os.clock() - lastStock > 1.5 then
 			lastStock = os.clock()
 			StockShelf:FireServer()
+		end
+		if clock > 3 then
+			maybeWelcome()
 		end
 		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2 and inFront(machine, machineBase, hrp.Position)
 		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange and inFront(goldMachine, goldBase, hrp.Position)

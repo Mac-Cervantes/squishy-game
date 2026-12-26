@@ -64,6 +64,17 @@ Config.ShelfSlots = 8
 Config.PayoutSeconds = 5 -- shelves pay every 5 seconds
 Config.MachineRange = 30 -- studs: how close you must be to use the machine
 
+-- Coming back (Mac, 2026-12-26: "make the coins add up while the player is away too", "a free purple coin for
+-- the premium gumball machine"). While you are away your shelf drops Coins into a jar, slowly, and the jar is
+-- small, so Coins cannot run away: AwayRate is the share of the playing speed, JarMax the most the jar holds.
+-- The numbers are first picks.
+Config.AwayRate = 0.1 -- one tenth of what the shelf pays while you play
+Config.JarMax = 300 -- Coins: three full-price capsules
+Config.JarShow = 10 -- a jar with fewer Coins than this waits quietly for a later visit
+-- One free Gold capsule, once ever, the first time a player comes back on a later day than their first. It
+-- costs no Robux, so it is not a paid random item. Days turn over at midnight US Central (UTC-6).
+Config.DayOffsetHours = -6
+
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
 -- Squishy colours. Every capsule also rolls a colour, apart from rarity: Rainbow, else Gold, else one of the
