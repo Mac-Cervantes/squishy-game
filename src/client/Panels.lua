@@ -466,6 +466,103 @@ function Panels.showWelcome(playerGui, coins, gift, onCollect)
 	end)
 end
 
+-- Daily Prizes: seven tiles in a row, today's lit green, the ones still to come with a small padlock. All
+-- pictures and numbers, drawn from plain shapes (emoji have shown as empty boxes on iPhone). One button.
+-- day = the prize that Collect hands over now (1 to 7).
+function Panels.showCalendar(playerGui, day, onCollect)
+	open(playerGui, "calendar", "Daily Prizes")
+	local PURPLE, BROWN, PALE, COIN = Color3.fromRGB(150, 90, 235), Color3.fromRGB(201, 138, 85), Color3.fromRGB(243, 207, 165), Color3.fromRGB(215, 140, 20)
+	local function dot(parent, x, y, size, colour, outline)
+		local c = Ui.new("Frame", { Size = UDim2.fromScale(size, size), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), BackgroundColor3 = colour }, parent)
+		Ui.corner(c, 0.5)
+		if outline then
+			Ui.stroke(c, outline == true and Ui.Ink or outline, 2)
+		end
+		return c
+	end
+	local COINS = { [50] = { { 0.5, 0.5 } }, [75] = { { 0.36, 0.56 }, { 0.64, 0.46 } }, [100] = { { 0.3, 0.64 }, { 0.7, 0.64 }, { 0.5, 0.38 } }, [150] = { { 0.26, 0.7 }, { 0.74, 0.7 }, { 0.5, 0.62 }, { 0.36, 0.36 }, { 0.66, 0.32 } } }
+	local count = #Config.Calendar
+	local width = 0.128
+	local gap = (1 - 0.02 - count * width) / (count - 1)
+	for i, prize in Config.Calendar do
+		local today, done = i == day, i < day
+		local tile = Ui.new("Frame", {
+			Name = "Day_" .. tostring(i), Size = UDim2.fromScale(width, 0.6), Position = UDim2.fromScale(0.01 + (i - 1) * (width + gap), 0.035),
+			BackgroundColor3 = today and Color3.fromRGB(226, 248, 232) or i == count and Color3.fromRGB(255, 243, 207) or Color3.fromRGB(243, 233, 247),
+		}, body)
+		Ui.corner(tile, 0.12)
+		Ui.stroke(tile, today and Ui.Green or i == count and Ui.Gold or Ui.Ink, (today or i == count) and 5 or 3)
+		local head = Ui.new("TextLabel", {
+			Name = "Head", Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), BackgroundTransparency = 0,
+			BackgroundColor3 = today and Ui.Green or i == day + 1 and PURPLE or i == count and Ui.Gold or Color3.fromRGB(217, 201, 234),
+			Text = today and "Today" or i == day + 1 and "Tomorrow" or "Day " .. tostring(i), TextColor3 = (today or i == day + 1) and Color3.new(1, 1, 1) or Ui.Ink,
+		}, tile)
+		Ui.corner(head, 0.4)
+		Ui.pad(head, 0.12)
+		local pic = Ui.new("Frame", { Name = "Picture", Size = UDim2.fromScale(0.8, 0.5), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), BackgroundTransparency = 1 }, tile)
+		Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, pic)
+		local big, small, colour
+		if prize.coins then
+			for _, at in COINS[prize.coins] or COINS[50] do
+				local c = dot(pic, at[1], at[2], 0.4, Ui.Gold, Color3.fromRGB(190, 120, 20))
+				dot(c, 0.5, 0.5, 0.55, Color3.fromRGB(255, 218, 120))
+			end
+			big, colour = "+" .. tostring(prize.coins), COIN
+		elseif prize.gold then
+			local cap = dot(pic, 0.5, 0.5, 0.8, Color3.new(1, 1, 1), true)
+			Ui.gradient(cap, PURPLE, Ui.Gold) -- the Gold capsule: purple top fading to a gold bottom
+			Ui.new("Frame", { Size = UDim2.fromScale(1, 0.07), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = Ui.Ink }, cap)
+			big, small, colour = "Gold", "capsule", PURPLE
+		elseif prize.decor == "StarBalloon" then
+			Ui.new("Frame", { Size = UDim2.fromScale(0.03, 0.34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), BackgroundColor3 = Ui.Ink }, pic)
+			local star = Ui.new("TextLabel", { Size = UDim2.fromScale(0.9, 0.8), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Text = "★", TextColor3 = Ui.Pink }, pic)
+			Ui.textStroke(star, Ui.Ink, 2)
+			big, small = "Star", "balloon"
+		else -- the giant teddy, from circles
+			dot(pic, 0.24, 0.2, 0.28, BROWN, true)
+			dot(pic, 0.76, 0.2, 0.28, BROWN, true)
+			dot(pic, 0.2, 0.72, 0.26, BROWN, true)
+			dot(pic, 0.8, 0.72, 0.26, BROWN, true)
+			dot(pic, 0.5, 0.76, 0.5, BROWN, true)
+			dot(pic, 0.5, 0.78, 0.28, PALE)
+			dot(pic, 0.5, 0.38, 0.58, BROWN, true)
+			dot(pic, 0.5, 0.47, 0.24, PALE)
+			dot(pic, 0.39, 0.34, 0.07, Ui.Ink)
+			dot(pic, 0.61, 0.34, 0.07, Ui.Ink)
+			dot(pic, 0.5, 0.43, 0.08, Ui.Ink)
+			dot(pic, 0.5, 0.66, 0.12, Ui.Pink, true)
+			big, small = "Giant", "teddy"
+		end
+		local name = Ui.new("TextLabel", { Name = "Prize", Size = UDim2.fromScale(0.9, small and 0.13 or 0.16), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, small and 0.71 or 0.76), Text = big, TextColor3 = colour or Ui.Ink }, tile)
+		if prize.coins then
+			Ui.textStroke(name, Ui.Ink, 1.5)
+		end
+		if small then
+			Ui.new("TextLabel", { Size = UDim2.fromScale(0.9, 0.1), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.85), Text = small, TextColor3 = colour or Ui.Ink }, tile)
+		end
+		if today or done then -- a green tick on what you have (or are being handed now)
+			local tick = Ui.new("TextLabel", { Name = "Tick", Size = UDim2.fromScale(0.26, 0.26), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.2), BackgroundTransparency = 0, BackgroundColor3 = Ui.Green, Text = "✓", TextColor3 = Color3.new(1, 1, 1) }, tile)
+			Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, tick)
+			Ui.corner(tick, 0.5)
+			Ui.stroke(tick, Ui.Ink, 2)
+		else -- a small padlock on what is still to come
+			local lock = Ui.new("Frame", { Name = "Lock", Size = UDim2.fromScale(0.2, 0.2), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.95, 0.2), BackgroundTransparency = 1 }, tile)
+			Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, lock)
+			local ring = Ui.new("Frame", { Size = UDim2.fromScale(0.5, 0.6), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), BackgroundTransparency = 1 }, lock)
+			Ui.corner(ring, 0.5)
+			Ui.stroke(ring, Ui.Ink, 3)
+			local box = Ui.new("Frame", { Size = UDim2.fromScale(0.8, 0.5), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(143, 130, 166) }, lock)
+			Ui.corner(box, 0.25)
+			Ui.stroke(box, Ui.Ink, 2)
+		end
+	end
+	local go = Ui.button("Collect", Ui.Green, body, { Name = "Collect", Size = UDim2.fromScale(0.42, 0.24), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7) })
+	go.MouseButton1Click:Connect(function()
+		onCollect()
+		Panels.close()
+	end)
+end
+
 function Panels.current()
 	return current
 end

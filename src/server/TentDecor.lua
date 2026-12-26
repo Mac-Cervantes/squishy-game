@@ -313,6 +313,47 @@ function build.Balloons(f, cf, ctx)
 	column(f, 0.9, 0.5, at * CFrame.new(0, 0.25, 0), rgb(120, 85, 55))
 end
 
+-- Daily Prizes, day 4: a puffy star balloon flying from the top of the front left post, where the whole plaza
+-- can see it. Roblox has no star shape, so it is five stretched balls around a middle one.
+function build.StarBalloon(f, cf, ctx)
+	local PINK = rgb(255, 110, 150)
+	local tie = (cf * CFrame.new(-9.4, 10.6 + RAISE, -7.5)).Position
+	local star = cf * CFrame.new(-9, 14.4 + RAISE, -9.8)
+	local foot = (star * CFrame.new(0, -1.9, 0)).Position
+	block(f, Vector3.new(0.1, 0.1, (foot - tie).Magnitude), CFrame.lookAt((tie + foot) / 2, foot), CREAM) -- the string
+	soft(f, Vector3.new(2, 2, 1.1), star, PINK)
+	for i = 0, 4 do
+		local spin = star * CFrame.Angles(0, 0, i / 5 * math.pi * 2)
+		soft(f, Vector3.new(1.05, 2.1, 0.8), spin * CFrame.new(0, 1.05, 0), PINK)
+	end
+	soft(f, Vector3.new(0.5, 0.28, 0.2), star * CFrame.new(-0.45, 0.4, -0.52) * CFrame.Angles(0, 0, 0.5), WHITE) -- a shine
+end
+
+-- Daily Prizes, day 7: a giant teddy bear, as tall sitting down as a player standing up. It sits on the left
+-- of the floor facing the door (the front is -Z).
+function build.Teddy(f, cf, ctx)
+	local at = cf * CFrame.new(-4.2, 0.4, 0.8)
+	local FUR, PALE, DARK, BOW = rgb(201, 138, 85), rgb(243, 207, 165), rgb(58, 42, 84), rgb(255, 110, 150)
+	local F = Enum.Material.Fabric
+	soft(f, Vector3.new(3.5, 3.7, 3), at * CFrame.new(0, 2.05, 0), FUR, F) -- body
+	soft(f, Vector3.new(2.2, 2.4, 0.8), at * CFrame.new(0, 2, -1.2), PALE, F) -- tummy
+	ball(f, 3, at * CFrame.new(0, 4.9, -0.1), FUR, F) -- head
+	for _, sx in { -1, 1 } do
+		ball(f, 1.2, at * CFrame.new(sx * 1.15, 6.15, 0), FUR, F) -- ears
+		soft(f, Vector3.new(0.7, 0.7, 0.3), at * CFrame.new(sx * 1.15, 6.15, -0.5), PALE, F)
+		ball(f, 0.34, at * CFrame.new(sx * 0.6, 5.2, -1.48), DARK) -- eyes
+		soft(f, Vector3.new(1.15, 2.3, 1.15), at * CFrame.new(sx * 1.95, 2.7, -0.5) * CFrame.Angles(0.5, 0, sx * 0.45), FUR, F) -- arms
+		soft(f, Vector3.new(1.4, 1.4, 2.6), at * CFrame.new(sx * 1.25, 0.75, -1.9) * CFrame.Angles(0, -sx * 0.3, 0), FUR, F) -- legs, out in front
+		soft(f, Vector3.new(1, 1, 0.3), at * CFrame.new(sx * 1.63, 0.75, -3.1) * CFrame.Angles(0, -sx * 0.3, 0), PALE, F) -- paw pads
+	end
+	soft(f, Vector3.new(1.4, 1.1, 0.9), at * CFrame.new(0, 4.5, -1.3), PALE, F) -- muzzle
+	soft(f, Vector3.new(0.5, 0.36, 0.3), at * CFrame.new(0, 4.75, -1.72), DARK) -- nose
+	for _, sx in { -1, 1 } do -- a bow under the chin
+		soft(f, Vector3.new(0.9, 0.7, 0.4), at * CFrame.new(sx * 0.5, 3.5, -1.45) * CFrame.Angles(0, 0, sx * 0.3), BOW, F)
+	end
+	ball(f, 0.42, at * CFrame.new(0, 3.5, -1.55), BOW, F)
+end
+
 function build.Banner(f, cf, ctx)
 	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2 + RAISE, -7.7), CREAM)
 	for i = 0, 10 do

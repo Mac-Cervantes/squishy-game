@@ -1,5 +1,5 @@
--- Coming back: the jar of Coins a shelf fills while its owner is away, and the one free Gold capsule on a
--- player's first return on a later day. Plain sums on the saved data, with the time passed in.
+-- Coming back: the jar of Coins a shelf fills while its owner is away, and the seven Daily Prizes (day 2 is a
+-- free Gold capsule). Plain sums on the saved data, with the time passed in.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local Away = {}
@@ -19,13 +19,11 @@ function Away.arrive(data, now)
 		local add = math.floor((now - seen) / Config.PayoutSeconds * earn * Config.AwayRate)
 		data.jar = math.min(Config.JarMax, (data.jar or 0) + add)
 	end
-	local today = Away.day(now)
 	if (data.day or 0) == 0 then
-		data.day = today -- the first day we saw them (players from before this was built: the day they next join)
-	elseif today > data.day and not data.gifted then
-		data.gifted = true
-		data.gift = true -- still to be handed over on the welcome card
+		data.day = Away.day(now) -- the first day we saw them
 	end
+	-- (the free Gold capsule for coming back on a later day is now day 2 of the Daily Prizes below; one that
+	-- was already waiting on the welcome card, data.gift, can still be collected there)
 	data.seen = now
 end
 
@@ -41,6 +39,40 @@ function Away.collect(data)
 		data.giftGold = true -- the arrow points at the Gold machine until a Gold capsule is opened
 	end
 	return coins, gift
+end
+
+-- Daily Prizes. data.cal is how many of the seven have been collected, data.calDay the day the last one was.
+-- Returns the prize number waiting to be collected now, or 0: one a day, and a missed day loses nothing.
+function Away.calReady(data, now)
+	local n = data.cal or 0
+	if n >= #Config.Calendar or Away.day(now) <= (data.calDay or 0) then
+		return 0
+	end
+	return n + 1
+end
+
+-- The card's Collect button. Returns the prize row that was given, or nil.
+function Away.calCollect(data, now)
+	local n = Away.calReady(data, now)
+	local prize = Config.Calendar[n]
+	if not prize then
+		return nil
+	end
+	data.cal = n
+	data.calDay = Away.day(now)
+	if prize.coins then
+		data.coins += prize.coins
+	end
+	if prize.gold then
+		data.gold = (data.gold or 0) + 1
+		data.gifted = true
+		data.giftGold = true -- the arrow points at the Gold machine until a Gold capsule is opened
+	end
+	if prize.decor then
+		data.decor = data.decor or {}
+		data.decor[prize.decor] = true
+	end
+	return prize
 end
 
 return Away

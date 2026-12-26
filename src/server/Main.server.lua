@@ -45,6 +45,7 @@ local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squi
 local PressSquishy = remote("RemoteFunction", "PressSquishy") -- client: press five extras of this squishy at these stars into one at the next
 local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press just made this (userId, id, new rarity); every client plays the slam
 local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Collect on the welcome-back card
+local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -104,6 +105,7 @@ local function state(player, full)
 		jar = data.jar or 0,
 		gift = data.gift == true,
 		giftGold = data.giftGold == true and (data.gold or 0) > 0,
+		cal = Away.calReady(data, os.time()), -- the Daily Prize waiting to be collected (0 = none today)
 		free = data.free,
 		opened = data.opened,
 		pityLeft = Config.PityEvery - data.pity,
@@ -585,7 +587,7 @@ local function stock(player)
 		ShowDex:FireClient(player)
 		-- said once, a little after the first stocking, so a new player knows what tomorrow brings
 		task.delay(25, function()
-			if player.Parent and Data.get(player) == data and not data.gifted then
+			if player.Parent and Data.get(player) == data and (data.cal or 0) == 1 then
 				Toast:FireClient(player, "Come back tomorrow for a free Gold capsule!")
 			end
 		end)
@@ -686,6 +688,17 @@ CollectJar.OnServerEvent:Connect(function(player)
 	end
 	Away.collect(data)
 	push(player)
+end)
+
+CollectDaily.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	local prize = data and Away.calCollect(data, os.time())
+	if prize then
+		if prize.decor then
+			showDecor(player)
+		end
+		push(player, prize.decor ~= nil)
+	end
 end)
 
 local function giveTent(player)

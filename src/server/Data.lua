@@ -36,6 +36,8 @@ local function fresh()
 		gifted = false, -- true once the one free Gold capsule for coming back has been given
 		gift = false, -- true while that capsule waits on the welcome card
 		giftGold = false, -- true from collecting it until a Gold capsule is opened
+		cal = 0, -- Daily Prizes collected so far, 0 to 7 (Config.Calendar)
+		calDay = 0, -- the day (Away.day) the last one was collected
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end

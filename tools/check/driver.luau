@@ -223,6 +223,30 @@ button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 check(panels.Enabled == false, "the Dex closes")
 
+print("== daily prizes")
+do
+	local d = modules[Server:FindFirstChild("Data")].value.get(me)
+	check(state().cal == 1 and (d.cal or 0) == 0, "a new player has day 1 of the Daily Prizes waiting")
+	pump(4)
+	local tiles = {}
+	for i = 1, 7 do tiles[i] = find(panels, function(c) return c._props.Name == "Day_" .. i end) end
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	check(panels.Enabled and #tiles == 7 and collect ~= nil, "the Daily Prizes card pops up by itself once the free capsules are done, with seven days")
+	local head = tiles[1] and find(tiles[1], function(c) return c._props.Name == "Head" end)
+	local head2 = tiles[2] and find(tiles[2], function(c) return c._props.Name == "Head" end)
+	check(head and textOf(head) == "Today" and head2 and textOf(head2) == "Tomorrow", "day 1 says Today and day 2 says Tomorrow")
+	check(tiles[1] and find(tiles[1], function(c) return c._props.Name == "Tick" end) ~= nil and tiles[3] and find(tiles[3], function(c) return c._props.Name == "Lock" end) ~= nil, "today has a tick, later days a padlock")
+	GUISHOT("7-daily", gui)
+	local before = d.coins
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.coins >= before + 50 and d.coins < before + 90 and d.cal == 1 and state().cal == 0, "Collect gives 50 Coins and nothing more today (" .. before .. " -> " .. d.coins .. ")")
+	ReplicatedStorage.Remotes.CollectDaily.OnServerEvent:Fire(me)
+	check(d.cal == 1, "asking again the same day gives nothing")
+	pump(4)
+	check(panels.Enabled == false, "the card shows once a visit")
+end
+
 print("== shelf earnings")
 local c0 = state().coins
 pump(21, 15)
@@ -1353,22 +1377,36 @@ print("== coming back")
 	check(fake.jar == 96, "ten minutes away with 8 Commons saves 96 Coins, a tenth of the playing speed (" .. fake.jar .. ")")
 	Away.arrive(fake, T + 600 + 7 * 86400)
 	check(fake.jar == C.JarMax and C.JarMax == 300, "a week away fills the jar to 300 and no further (" .. fake.jar .. ")")
-	check(fake.gift == true and fake.gifted == true and fake.gold == 0, "coming back on a later day puts one free Gold capsule on the card")
-	local coins, gift = Away.collect(fake)
-	check(coins == 300 and gift and fake.coins == 300 and fake.gold == 1 and fake.jar == 0 and fake.gift == false, "Collect gives the jar and the capsule once")
+	check(not fake.gift and not fake.gifted and fake.gold == 0, "coming back on a later day no longer gives a Gold capsule by itself (it is day 2 of the Daily Prizes)")
+	local coins = Away.collect(fake)
+	check(coins == 300 and fake.coins == 300 and fake.gold == 0 and fake.jar == 0, "Collect gives the jar once")
 	Away.collect(fake)
-	check(fake.coins == 300 and fake.gold == 1, "a second Collect gives nothing")
-	Away.arrive(fake, T + 30 * 86400)
-	check(fake.gift == false and fake.jar == 300, "the Gold capsule is never given a second time; the jar fills again")
+	check(fake.coins == 300, "a second Collect gives nothing")
+	local old = { coins = 0, gold = 0, jar = 0, gift = true, gifted = true }
+	Away.collect(old)
+	check(old.gold == 1 and old.gift == false, "a Gold capsule that was already waiting on the welcome card can still be collected")
 	local rich = { coins = 0, gold = 0, shelf = {}, seen = T, day = Away.day(T), jar = 0 }
 	for i = 1, 8 do rich.shelf[i] = { "Carrot", 5 } end
 	Away.arrive(rich, T + 3600)
 	check(rich.jar == 300 and not rich.gift, "an hour away with the best shelf still stops at 300, and the same day gives no capsule")
-	local day = { coins = 0, gold = 0, shelf = {}, seen = 0, day = 0 }
+	-- the seven Daily Prizes, one a day
+	local cal = { coins = 0, gold = 0, decor = {} }
 	local midnight = (Away.day(T) + 1) * 86400 - C.DayOffsetHours * 3600 -- the next midnight US Central
-	Away.arrive(day, midnight - 60)
-	Away.arrive(day, midnight + 60)
-	check(day.gift == true, "the day turns over at midnight US Central")
+	check(Away.calReady(cal, T) == 1, "day 1 is ready at once")
+	local p1 = Away.calCollect(cal, T)
+	check(p1 and p1.coins == 50 and cal.coins == 50 and Away.calReady(cal, T + 60) == 0 and Away.calCollect(cal, T + 60) == nil, "day 1 gives 50 Coins, and nothing more that day")
+	check(Away.calReady(cal, midnight - 60) == 0 and Away.calReady(cal, midnight + 60) == 2, "the day turns over at midnight US Central")
+	Away.calCollect(cal, midnight + 60)
+	check(cal.gold == 1 and cal.giftGold == true and cal.gifted == true and cal.coins == 50, "day 2 gives one Gold capsule and no Coins")
+	check(Away.calReady(cal, midnight + 20 * 86400) == 3, "missing days loses nothing: the next visit gives day 3")
+	local when = midnight + 20 * 86400
+	for i = 3, 7 do
+		Away.calCollect(cal, when)
+		when += 86400
+	end
+	check(cal.coins == 375 and cal.gold == 1 and cal.decor.StarBalloon == true and cal.decor.Teddy == true and cal.cal == 7, "the whole week gives 375 Coins, one Gold capsule, the Star Balloon and the Giant Teddy (" .. cal.coins .. ")")
+	check(Away.calReady(cal, when + 86400) == 0 and Away.calCollect(cal, when + 86400) == nil, "after day 7 there is nothing more")
+	check(#C.Calendar == 7 and Decor.ById.StarBalloon ~= nil and Decor.ById.Teddy ~= nil and Decor.ById.Teddy.coins == nil and Decor.ById.Teddy.robux == nil and Decor.ById.StarBalloon.coins == nil and Decor.ById.StarBalloon.robux == nil, "the two calendar decorations exist and have no price")
 
 	-- the card, the button and the arrow
 	local d = Data.get(me)

@@ -75,6 +75,21 @@ Config.JarShow = 10 -- a jar with fewer Coins than this waits quietly for a late
 -- costs no Robux, so it is not a paid random item. Days turn over at midnight US Central (UTC-6).
 Config.DayOffsetHours = -6
 
+-- Daily Prizes (Mac, 2026-12-26: "We need a daily login that pops around the time people start leaving").
+-- A seven-day card. It first shows right after the last free capsule, with day 1 handed over on the spot, and
+-- after that once a day on joining. A missed day loses nothing: the next visit just gives the next prize.
+-- Day 2 is the free Gold capsule that coming back on a later day used to give by itself. Kept stingy: 375
+-- Coins in the whole week, and the two decorations can be had no other way. The prizes are first picks.
+Config.Calendar = {
+	{ coins = 50 },
+	{ gold = true },
+	{ coins = 75 },
+	{ decor = "StarBalloon" },
+	{ coins = 100 },
+	{ coins = 150 },
+	{ decor = "Teddy" },
+}
+
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
 -- Squishy colours. Every capsule also rolls a colour, apart from rarity: Rainbow, else Gold, else one of the

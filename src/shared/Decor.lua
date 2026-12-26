@@ -24,6 +24,9 @@ Decor.List = {
 	{ id = "TeaSet", name = "Tea Party Set", about = "A table with tea, cake and two soft seats.", coins = 10000 },
 	{ id = "Bed", name = "Daybed", about = "A comfy daybed heaped with cushions.", coins = 20000 },
 	-- the prize for the four first-visit jobs (quest = true): never bought
+	-- Daily Prizes only (Config.Calendar): not for sale, listed in the shop once you have them
+	{ id = "StarBalloon", name = "Star Balloon", about = "A shiny star balloon from your Daily Prizes.", calendar = 4 },
+	{ id = "Teddy", name = "Giant Teddy", about = "A huge cuddly bear from your Daily Prizes.", calendar = 7 },
 	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },

@@ -725,6 +725,28 @@ local function maybeWelcome()
 	end)
 	refresh()
 end
+-- Daily Prizes: the seven-day card. For a new player it pops right after the last free capsule (where the
+-- funnel shows them drifting away); after that once a day, a little after joining. Shown once per visit;
+-- closing it without Collect keeps the prize for next time.
+local CollectDaily = Remotes:WaitForChild("CollectDaily")
+local dailyShown = false
+local quietSince = os.clock()
+local function maybeDaily()
+	if opening or Panels.isOpen() or player:GetAttribute("Riding") then
+		quietSince = os.clock() -- wait for a calm moment: the new squishy is held up first
+		return
+	end
+	if dailyShown or (state.cal or 0) == 0 or state.free > 0 or os.clock() - quietSince < 2.5 then
+		return
+	end
+	dailyShown = true
+	Audio.play("chime")
+	Panels.showCalendar(playerGui, state.cal, function()
+		CollectDaily:FireServer()
+		Audio.play("bell")
+	end)
+	refresh()
+end
 ---------------------------------------------------------------- the Squish Press
 
 -- Five extras go under the plate, it slams, and the new one pops up with confetti. The server says when
@@ -1495,6 +1517,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		if clock > 3 then
 			maybeWelcome()
+			maybeDaily()
 		end
 		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2 and inFront(machine, machineBase, hrp.Position)
 		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange and inFront(goldMachine, goldBase, hrp.Position)
