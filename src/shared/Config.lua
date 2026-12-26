@@ -109,6 +109,7 @@ Config.PressRange = 26 -- studs from the press at which the server lets you use 
 Config.PressSeconds = 3 -- the press is busy this long after a slam, so two shows never overlap
 -- (The press stands at x 42, where Capsule Spin's gate would go: move one of them before turning RideSpin on.)
 
+Config.RidePrizeSeconds = 60 -- how long a smiley slot's show-off effect lasts
 Config.RideRagdoll = true -- loose arms and legs inside a ride capsule (Mac: "the small ragdoll effect")
 
 return Config

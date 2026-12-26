@@ -229,6 +229,9 @@ Rides.onRide = function(player)
 		push(player)
 	end
 end
+Rides.onFun = function(player, text) -- a smiley slot's show-off effect: only tell the player
+	Toast:FireClient(player, text)
+end
 Rides.onGrand = function(player)
 	local data = Data.get(player)
 	if not data then
