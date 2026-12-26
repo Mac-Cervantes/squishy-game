@@ -243,8 +243,32 @@ Rides.onGrand = function(player)
 	end
 	data.grandAt = now
 	data.free += 1
-	push(player)
-	Toast:FireClient(player, "Grand prize! You won a free capsule!")
+	-- (Mac, 2026-12-26: "Chicken dinner should be a bucket of fried chicken", "Add them plz") the grand prize also
+	-- gives the Chicken Dinner squishy, which no capsule holds: one Common, in its one colour.
+	local id = Config.RidePrize
+	local row = data.inv[id]
+	if not row then
+		row = { 0, 0, 0, 0, 0 }
+		data.inv[id] = row
+	end
+	local isNew = row[1] == 0
+	row[1] += 1
+	local cols = data.colours[id]
+	if not cols then
+		cols = {}
+		data.colours[id] = cols
+	end
+	cols[1] = (cols[1] or 0) + 1
+	data.unstocked += 1
+	if data.buddy == "" then
+		data.buddy = id
+		showBuddy(player)
+	end
+	if isNew then
+		showDecor(player) -- a new Dex entry can earn the Trophy Case
+	end
+	push(player, true)
+	Toast:FireClient(player, "Winner winner, Chicken Dinner! You won the bucket and a free capsule!")
 	return true
 end
 

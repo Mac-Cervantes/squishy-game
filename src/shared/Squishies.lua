@@ -47,6 +47,20 @@ Squishies.List = {
 	{ id = "Santa", set = "Christmas", squeak = 4, pitch = 0.8, min = 3 },
 	{ id = "Elf", set = "Christmas", squeak = 2, pitch = 1.4 },
 	{ id = "Sleigh", set = "Christmas", squeak = 1, pitch = 0.7, min = 2 },
+	-- Farm Friends, approved by Mac from pictures on 2026-12-26 ("They look great", "Add them plz"). All eight come
+	-- in every rarity (Mac chose "Capsules only" for the Chicken, so it is a normal capsule squishy).
+	{ id = "Chicken", set = "Farm Friends", squeak = 2, pitch = 1.35 },
+	{ id = "Cow", set = "Farm Friends", squeak = 4, pitch = 0.75 },
+	{ id = "Pig", set = "Farm Friends", squeak = 5, pitch = 0.95 },
+	{ id = "Sheep", set = "Farm Friends", squeak = 3, pitch = 1.15 },
+	{ id = "Donkey", set = "Farm Friends", squeak = 4, pitch = 0.9 },
+	{ id = "Horse", set = "Farm Friends", squeak = 1, pitch = 0.85 },
+	{ id = "Duckling", set = "Farm Friends", squeak = 2, pitch = 1.45 },
+	{ id = "Turkey", set = "Farm Friends", squeak = 5, pitch = 0.8 },
+	-- prize = true: never in a capsule. The Chicken Dinner (Mac: "Chicken dinner should be a bucket of fried
+	-- chicken") is won only as the Capsule Drop ride's grand prize, as a Common in its one colour. Higher levels
+	-- of it can only be made at the Squish Press.
+	{ id = "Chicken Dinner", set = "Ride Prize", squeak = 3, pitch = 1.0, prize = true, oneColour = true },
 }
 
 Squishies.ById = {}
@@ -59,7 +73,7 @@ end
 function Squishies.pool(rarity)
 	local out = {}
 	for _, s in Squishies.List do
-		if (s.min or 1) <= rarity then
+		if (s.min or 1) <= rarity and not s.prize then
 			table.insert(out, s)
 		end
 	end
@@ -69,6 +83,11 @@ end
 Squishies.Total = 0
 for r = 1, #Config.Rarities do
 	Squishies.Total += #Squishies.pool(r)
+end
+for _, s in Squishies.List do
+	if s.prize then
+		Squishies.Total += #Config.Rarities -- a prize squishy has every level in the Dex too
+	end
 end
 
 -- How many different squishies (shape + rarity) an inventory holds.
@@ -97,7 +116,7 @@ function Squishies.basicOdds(chances)
 		local pool = Squishies.pool(r)
 		local missing = {}
 		for _, s in Squishies.List do
-			if (s.min or 1) > r then
+			if (s.min or 1) > r and not s.prize then
 				table.insert(missing, s.id)
 			end
 		end

@@ -27,6 +27,7 @@ Config.SetColours = {
 	["Nature Nook"] = Color3.fromRGB(100, 205, 115), -- green
 	["Dessert Cart"] = Color3.fromRGB(255, 120, 175), -- pink
 	["Christmas"] = Color3.fromRGB(235, 245, 255), -- snow white (my pick)
+	["Farm Friends"] = Color3.fromRGB(190, 125, 75), -- barn brown (my pick)
 }
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule
@@ -91,6 +92,8 @@ Config.TentColours = {
 -- Capsule Drop's middle slot gives one free capsule, at most once per player in this many minutes
 -- (30 is the coordinator's number, told to Mac).
 Config.RideGrandMinutes = 30
+-- The squishy the grand prize gives with that capsule (Squishies: prize = true, never in a capsule).
+Config.RidePrize = "Chicken Dinner"
 
 -- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
 Config.RideSpin = false

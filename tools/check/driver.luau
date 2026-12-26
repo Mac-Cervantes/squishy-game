@@ -217,7 +217,7 @@ do
 end
 local views = 0
 for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
-check(views == 32, "the Dex shows all 32 squishies (" .. views .. ")")
+check(views == 41, "the Dex shows all 41 squishies (" .. views .. ")")
 GUISHOT("5-dex", gui)
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
@@ -458,7 +458,7 @@ do
 	local S = modules[Shared:FindFirstChild("Squishies")].value
 	local sum = 0
 	for _, o in S.basicOdds() do sum += o.each * o.count end
-	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 32 and S.Total == 131 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+	check(#S.pool(1) == 30 and #S.pool(2) == 33 and #S.pool(4) == 34 and #S.pool(5) == 40 and S.Total == 176 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
 end
 print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
 print("      Glow " .. tostring(glows))
@@ -1072,6 +1072,8 @@ print("== the two capsule rides")
 	pump(3.5)
 	check(capsule() == nil and near(Vector3.new(-54, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
+	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and one Chicken Dinner squishy, which no capsule holds")
+	for r = 1, 5 do for _, sq in Squishies.pool(r) do check(sq.id ~= "Chicken Dinner", "the Chicken Dinner is in no capsule pool") end end
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
 	dropButton.MouseButton1Click:Fire()
@@ -1079,6 +1081,7 @@ print("== the two capsule rides")
 	capsule().CFrame = CFrame.new(-111.5, 10, 7)
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
+	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and no second Chicken Dinner")
 	Data.get(me).free = freeBefore
 	;(function()
 		local movers = {}

@@ -274,7 +274,9 @@ function Panels.showOdds(playerGui, state)
 	end
 	local names = {}
 	for _, sq in Squishies.List do
-		table.insert(names, sq.id)
+		if not sq.prize then -- a prize squishy is never in a capsule
+			table.insert(names, sq.id)
+		end
 	end
 	local function oddsRows(chances)
 		for _, o in Squishies.basicOdds(chances) do
@@ -302,7 +304,8 @@ function Panels.showOdds(playerGui, state)
 	end
 	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins (the first three you buy cost " .. table.concat(Config.BasicSteps, ", ") .. ")" .. (state and state.basicOn and (", or " .. tostring(Config.BasicRobux) .. " Robux when you are short of Coins. Same odds either way") or "") .. ". What can come out:", nil, state and state.basicOn and 1.8 or 1)
 	oddsRows(nil)
-	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 3.4)
+	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 4.2)
+	row("The Chicken Dinner is never in a capsule. It is the Capsule Drop ride's grand prize.", nil, 1.6)
 	-- colour is a second roll, separate from the stars
 	local everyday = 100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance
 	row("Special levels. Every capsule but a dragon's can also come out as one of these, whatever its stars would have been:", nil, 2)
