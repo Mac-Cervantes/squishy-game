@@ -284,6 +284,12 @@ function refresh()
 		-- the paint-and-upgrade sign works on your own tent only
 		local plaque = t and t:FindFirstChild("UpgradeSign")
 		local up = plaque and plaque:FindFirstChildOfClass("ProximityPrompt")
+		-- shop names show from close by only; your own shop's name shows from anywhere, so you can find it
+		local board = t and t:FindFirstChild("Sign")
+		local name = board and board:FindFirstChildOfClass("SurfaceGui")
+		if name then
+			name.MaxDistance = i == state.tent and 1000 or 45
+		end
 		if up then
 			up.Enabled = i == state.tent and state.tut >= 2 and not opening and not Panels.isOpen()
 		end
@@ -1665,4 +1671,47 @@ task.spawn(function()
 			refresh()
 		end
 	end
+end)
+
+-- The Capsule Drop gate: its bulbs chase round the name board and its two searchlight beams sweep the sky, so
+-- the ride is easy to find from anywhere in the plaza. Run here, on each phone, so the server sends nothing.
+task.spawn(function()
+	local rides = workspace:WaitForChild("Carnival"):WaitForChild("Rides", 30)
+	local folder = rides and rides:WaitForChild("GateBulbs", 30)
+	if not folder then
+		return
+	end
+	local list = folder:GetChildren()
+	table.sort(list, function(a, b)
+		return (a:GetAttribute("Order") or 0) < (b:GetAttribute("Order") or 0)
+	end)
+	local lit = {}
+	for _, b in list do
+		lit[b] = b.Color
+	end
+	local beams = {}
+	for _, d in rides:GetChildren() do
+		if d.Name == "Searchlight" and typeof(d:GetAttribute("Base")) == "CFrame" then
+			table.insert(beams, d)
+		end
+	end
+	local step = -1
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local t = os.clock()
+		local s = math.floor(t * 6)
+		if s ~= step then -- every third bulb lit, moving one place six times a second
+			step = s
+			for i, b in list do
+				local on = (i - s) % 3 == 0
+				b.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				b.Color = on and lit[b] or lit[b]:Lerp(Color3.new(0, 0, 0), 0.4)
+			end
+		end
+		for _, beam in beams do
+			local side = beam:GetAttribute("Side") or 1
+			local swing = math.rad(-side * 16 + 26 * math.sin(t * 0.6 + side)) -- left and right, across the sky
+			local nod = math.rad(10 * math.sin(t * 0.43 + side * 2)) -- a little toward and away from the plaza
+			beam.CFrame = beam:GetAttribute("Base") * CFrame.Angles(nod, 0, swing) * CFrame.new(0, beam.Size.X / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		end
+	end)
 end)

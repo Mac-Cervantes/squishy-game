@@ -26,6 +26,18 @@ do
 	end
 end
 local TENT_RADIUS = 68 -- far enough out that 16 tents, 22 studs wide, stand side by side
+-- The tents leave a doorway on the west side, where the Capsule Drop gate stands (Mac, 2026-12-25: "move the
+-- entrance between two tents"). The other gaps close up a little to make the room.
+local GATE_GAP = math.rad(16)
+local function tentAngle(i)
+	local n = Config.TentCount
+	local step = (math.pi * 2 - GATE_GAP) / n
+	local last = math.floor(n * 3 / 4) -- the last tent before due west
+	if i <= last then
+		return math.pi * 1.5 - GATE_GAP / 2 - (last - i + 0.5) * step
+	end
+	return math.pi * 1.5 + GATE_GAP / 2 + (i - last - 0.5) * step
+end
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
 
 local root
@@ -275,10 +287,15 @@ local function lightPoles()
 		local a = (i - 0.5) / n * math.pi * 2
 		-- The four poles beside the ride gate (west) and the Squish Press (east) stand further apart, so each has
 		-- an open front (Mac, 2026-12-25: "give the machine and ride some space").
-		if i == 3 or i == 9 then
+		-- The two on the west stand further aside again, clear of the paved walk to the gate.
+		if i == 3 then
 			a -= math.rad(10)
-		elseif i == 4 or i == 10 then
+		elseif i == 4 then
 			a += math.rad(10)
+		elseif i == 9 then
+			a -= math.rad(13)
+		elseif i == 10 then
+			a += math.rad(13)
 		end
 		local at = CFrame.new(math.sin(a) * 34, 0, math.cos(a) * 34)
 		column(0.8, 14, at * CFrame.new(0, 7, 0), rgb(250, 240, 225), nil, { Name = "Pole" })
@@ -289,16 +306,20 @@ local function lightPoles()
 	end
 	-- strings of bulbs sagging between the poles, and across the plaza to the machine
 	local k = 0
-	local function strand(a, b, count, sag)
+	local function strand(a, b, count, sag, d)
 		for j = 1, count do
 			local t = j / (count + 1)
 			local p = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
 			k += 1
-			bulb(CFrame.new(p), k)
+			bulb(CFrame.new(p), k, nil, d)
 		end
 	end
 	for i = 1, n do
-		strand(tops[i], tops[i % n + 1], 6, 2.2)
+		-- No string across the front of the ride gate (poles 9 to 10), and smaller bulbs on the strings either
+		-- side of it, so the gate is the brightest thing on that side.
+		if i ~= 9 then
+			strand(tops[i], tops[i % n + 1], 6, 2.2, (i == 8 or i == 10) and 0.4 or nil)
+		end
 	end
 	for i = 1, n, 2 do
 		strand(tops[i], Vector3.new(0, 22.4 * World.MachineScale, -4), 9, 2.5)
@@ -306,7 +327,7 @@ local function lightPoles()
 end
 
 local function tent(i)
-	local a = (i - 0.5) / Config.TentCount * math.pi * 2
+	local a = tentAngle(i)
 	local pos = Vector3.new(math.sin(a) * TENT_RADIUS, 0, math.cos(a) * TENT_RADIUS)
 	local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0)) -- -Z is the open front, facing the plaza
 	local colour = TENTS[(i - 1) % #TENTS + 1]
@@ -401,12 +422,15 @@ local function tent(i)
 
 	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
 	local label = sign(board, Enum.NormalId.Front, "Open shop", rgb(255, 232, 150))
+	-- Shop names show only from close by, so the ride sign is the one thing you can read from across the plaza
+	-- (Mac: "the ride entrance gets lost in the background tents"). Each client keeps its own tent's name on.
+	label.Parent.MaxDistance = 45
 	onRoof(board) -- the name board goes up with the roof
 
 	-- the owner's sign on the front right post: paint the tent and buy upgrades. Each client switches the prompt
 	-- on for its own tent only, and the server checks who is asking.
 	local plaque = block(Vector3.new(2.6, 2.6, 0.3), cf * CFrame.new(10.4, 4.6, -7.6), rgb(60, 36, 80), m, { Name = "UpgradeSign", CanCollide = false })
-	sign(plaque, Enum.NormalId.Front, "🔨", rgb(255, 232, 150))
+	sign(plaque, Enum.NormalId.Front, "🔨", rgb(255, 232, 150)).Parent.MaxDistance = 45
 	local upgrade = Instance.new("ProximityPrompt")
 	upgrade.ActionText = "My tent"
 	upgrade.ObjectText = "Paint and upgrade"

@@ -963,6 +963,17 @@ print("== the two capsule rides")
 		if d.ClassName == "ProximityPrompt" then prompts[d.ObjectText] = d end
 	end
 	check(prompts["CAPSULE DROP"] ~= nil, "Capsule Drop has a gate with a prompt in the plaza")
+	-- the gate stands in the doorway between the two west tents, and its name is above the tent roofs
+	check(math.abs(prompts["CAPSULE DROP"].Parent.Position.X + 61) < 0.5 and math.abs(prompts["CAPSULE DROP"].Parent.Position.Z) < 0.5, "the gate's pad is on the west edge of the plaza")
+	check(rides:FindFirstChild("RideSign").Position.Y > 22, "the ride's name board is above the tent roofs")
+	check(#rides:FindFirstChild("GateBulbs"):GetChildren() == 32, "32 chasing bulbs round the name board")
+	for _, name in { "Tent12", "Tent13" } do
+		local clear = true
+		for _, d in carnival:FindFirstChild(name):GetDescendants() do
+			if d.ClassName == "Part" and d.Position.X < -50 and math.abs(d.Position.Z) < 8.5 then clear = false end
+		end
+		check(clear, name .. " leaves the gate's doorway clear")
+	end
 	local hrp = me.Character:FindFirstChild("HumanoidRootPart")
 	local hum = me.Character:FindFirstChildOfClass("Humanoid")
 	local function capsule() return rides:FindFirstChild("RideCapsule") end
@@ -1008,7 +1019,7 @@ print("== the two capsule rides")
 	lean().MouseButton1Up:Fire()
 	capsule().CFrame = CFrame.new(-111.5, 10, 38.6) -- slot 1
 	pump(2)
-	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-35, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-54, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
 	-- a cannon slot
 	local shoulder = Instance.new("Motor6D")
 	shoulder.Name = "RightShoulder"
@@ -1058,7 +1069,7 @@ print("== the two capsule rides")
 	local freeBefore = state().free
 	capsule().CFrame = CFrame.new(-111.5, 10, 7)
 	pump(3.5)
-	check(capsule() == nil and near(Vector3.new(-35, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
+	check(capsule() == nil and near(Vector3.new(-54, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
@@ -1175,10 +1186,13 @@ print("== the Squish Press")
 	end
 	-- nothing stands where the press is
 	do
+		-- half of a part's real width along the world's X and Z, however it is turned
+		local function halfX(p) return (math.abs(p.CFrame.RightVector.X) * p.Size.X + math.abs(p.CFrame.UpVector.X) * p.Size.Y + math.abs(p.CFrame.LookVector.X) * p.Size.Z) / 2 end
+		local function halfZ(p) return (math.abs(p.CFrame.RightVector.Z) * p.Size.X + math.abs(p.CFrame.UpVector.Z) * p.Size.Y + math.abs(p.CFrame.LookVector.Z) * p.Size.Z) / 2 end
 		local bad
 		for _, p in carnival:GetDescendants() do
 			if isA(p.ClassName, "BasePart") and p.Transparency < 1 and not p:IsDescendantOf(press) and p.Position.Y > 0.5 and p.Position.Y < 16
-				and math.abs(p.Position.X - 42) < 10 + p.Size.X / 2 and math.abs(p.Position.Z) < 11 + p.Size.Z / 2 and p.Size.X < 60 then
+				and math.abs(p.Position.X - 42) < 10 + halfX(p) and math.abs(p.Position.Z) < 11 + halfZ(p) and p.Size.X < 60 then
 				bad = p.Name .. " at " .. tostring(p.Position)
 			end
 		end
