@@ -26,7 +26,8 @@ local function part(parent, props)
 	p.Parent = parent
 	return p
 end
-local UPSTAIRS = 10.8 -- top of a second floor
+local RAISE = Config.TentRaise -- tents are this much taller than the numbers below were first written for
+local UPSTAIRS = 10.8 + RAISE -- top of a second floor
 local LIFT = 9 -- how far the roof goes up for it
 local function solid(p)
 	p.CanCollide = true
@@ -111,15 +112,21 @@ function TentDecor.room(m, cf, colour)
 			return block(f, Vector3.new(d, h, w), cf * CFrame.new(side * (9.6 - d / 2), y, u - 0.25), colour)
 		end
 		put(0, 1.9, len, 3, 0.1, T.panel)
-		tint("wall", put(0, 6.1, len, 5.4, 0.08, T.wall))
+		tint("wall", put(0, 6.1 + RAISE / 2, len, 5.4 + RAISE, 0.08, T.wall))
 		put(0, 3.45, len, 0.22, 0.2, T.trim)
 		put(0, 0.7, len, 0.5, 0.18, T.trim)
-		put(0, 8.85, len, 0.2, 0.2, T.trim)
-		if not back then -- little cream dots on the wallpaper (the back wall is behind the shelf)
-			for r = 0, 2 do
+		put(0, 8.85 + RAISE, len, 0.2, 0.2, T.trim)
+		-- little cream dots on the wallpaper (on the back wall only above the shelf, the rest is behind it)
+		for r = 0, math.floor((RAISE + 3.4) / 1.5) do
+			local y = 4.5 + r * 1.5
+			if not back then
 				for i = 0, 6 do
 					local u = -6.2 + (r % 2) + i * 2
-					column(f, 0.24, 0.06, cf * CFrame.new(side * 9.5, 4.5 + r * 1.5, u - 0.25) * CFrame.Angles(0, 0, math.pi / 2), T.panel)
+					column(f, 0.24, 0.06, cf * CFrame.new(side * 9.5, y, u - 0.25) * CFrame.Angles(0, 0, math.pi / 2), T.panel)
+				end
+			elseif y > 10 then
+				for i = 0, 8 do
+					column(f, 0.24, 0.06, cf * CFrame.new(-8.5 + (r % 2) + i * 2, y, 6.9) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), T.panel)
 				end
 			end
 		end
@@ -127,7 +134,7 @@ function TentDecor.room(m, cf, colour)
 	wall(0)
 	wall(-1)
 	wall(1)
-	local ceiling = block(f, Vector3.new(19.2, 0.1, 14.4), cf * CFrame.new(0, 10.33, -0.25), T.panel)
+	local ceiling = block(f, Vector3.new(19.2, 0.1, 14.4), cf * CFrame.new(0, 10.33 + RAISE, -0.25), T.panel)
 	ceiling.Name = "Ceiling"
 
 	-- the cubby shelf
@@ -147,7 +154,7 @@ function TentDecor.room(m, cf, colour)
 	end
 
 	-- the window in the right wall: night sky, a moon, tied-back curtains and a flower box
-	local w = cf * CFrame.new(9.5, 6, -1.6)
+	local w = cf * CFrame.new(9.5, 6.4, -1.6)
 	block(f, Vector3.new(0.1, 3.6, 3.6), w, rgb(42, 47, 102))
 	column(f, 0.8, 0.06, w * CFrame.new(-0.06, 0.7, -0.3) * CFrame.Angles(0, 0, math.pi / 2), rgb(255, 247, 214), Enum.Material.Neon)
 	for _, o in { { 0.9, -0.9 }, { -0.4, 0.7 }, { 0.6, 0.5 }, { -0.8, -0.7 }, { -0.2, -1.2 } } do
@@ -222,7 +229,7 @@ function build.Pictures(f, cf, ctx)
 	local T = themeFor(ctx.colour)
 	local at, s = byWall(cf, ctx)
 	for i, c in { T.soft[4], T.soft[3], T.soft[1] } do
-		local p = at * CFrame.new(s * 9.42, 6.3, -6.3 + i * 2.8)
+		local p = at * CFrame.new(s * 9.42, 6.8, -6.3 + i * 2.8)
 		block(f, Vector3.new(0.14, 2.1, 2.1), p, T.trim)
 		block(f, Vector3.new(0.1, 1.7, 1.7), p * CFrame.new(-s * 0.06, 0, 0), c)
 		column(f, 0.95, 0.06, p * CFrame.new(-s * 0.11, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), T.accent)
@@ -267,11 +274,11 @@ function build.FloorLamp(f, cf, ctx)
 end
 
 function build.Lanterns(f, cf, ctx)
-	for _, o in { { 0.6, -2.4, 1.6, rgb(255, 243, 214), 0.9 }, { -1.8, -3.4, 1.1, rgb(255, 219, 230), 1.2 }, { 2.8, -3, 1.2, rgb(223, 245, 234), 1.3 } } do
+	for _, o in { { 0.6, -2.4, 1.6, rgb(255, 243, 214), 1.6 }, { -1.8, -3.4, 1.1, rgb(255, 219, 230), 2.6 }, { 2.8, -3, 1.2, rgb(223, 245, 234), 3.1 } } do
 		local drop = o[5]
-		local lantern = ball(f, o[3], cf * CFrame.new(o[1], 10.3 - drop, o[2]), o[4], Enum.Material.Neon)
+		local lantern = ball(f, o[3], cf * CFrame.new(o[1], 10.3 + RAISE - drop, o[2]), o[4], Enum.Material.Neon)
 		lantern.Transparency = 0.1
-		column(f, 0.06, drop, cf * CFrame.new(o[1], 10.3 - drop / 2, o[2]), CREAM)
+		column(f, 0.06, drop, cf * CFrame.new(o[1], 10.3 + RAISE - drop / 2, o[2]), CREAM)
 	end
 end
 
@@ -307,17 +314,17 @@ function build.Balloons(f, cf, ctx)
 end
 
 function build.Banner(f, cf, ctx)
-	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2, -7.7), CREAM)
+	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2 + RAISE, -7.7), CREAM)
 	for i = 0, 10 do
-		block(f, Vector3.new(1.05, 1.05, 0.1), cf * CFrame.new(-8.5 + i * 1.7, 8.55, -7.7) * CFrame.Angles(0, 0, math.pi / 4), BRIGHT[i % #BRIGHT + 1])
+		block(f, Vector3.new(1.05, 1.05, 0.1), cf * CFrame.new(-8.5 + i * 1.7, 8.55 + RAISE, -7.7) * CFrame.Angles(0, 0, math.pi / 4), BRIGHT[i % #BRIGHT + 1])
 	end
 end
 
 function build.Lights(f, cf, ctx)
 	for _, sx in { -1, 1 } do
-		block(f, Vector3.new(0.1, 0.1, 13), cf * CFrame.new(sx * 9.45, 8.9, 0.4), rgb(60, 45, 70))
+		block(f, Vector3.new(0.1, 0.1, 13), cf * CFrame.new(sx * 9.45, 8.9 + RAISE, 0.4), rgb(60, 45, 70))
 		for i = 0, 7 do
-			ball(f, 0.55, cf * CFrame.new(sx * 9.4, 8.6, -5.6 + i * 1.7), BRIGHT[(i + (sx > 0 and 3 or 0)) % #BRIGHT + 1], Enum.Material.Neon)
+			ball(f, 0.55, cf * CFrame.new(sx * 9.4, 8.6 + RAISE, -5.6 + i * 1.7), BRIGHT[(i + (sx > 0 and 3 or 0)) % #BRIGHT + 1], Enum.Material.Neon)
 		end
 	end
 end
@@ -340,14 +347,15 @@ function build.Lamp(f, cf, ctx)
 end
 
 function build.Neon(f, cf, ctx)
-	-- on the front of the shelf's top board, over the squishies
-	local board = block(f, Vector3.new(8, 1.2, 0.2), cf * CFrame.new(0, 9.62, 4.2), rgb(40, 30, 60))
+	-- on the back wall, above the shelf
+	local y = 11.6
+	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, y, 6.8), rgb(40, 30, 60))
 	words(board, Enum.NormalId.Front, "SQUISHY!", rgb(255, 120, 200))
 	for _, sx in { -1, 1 } do
-		ball(f, 0.7, cf * CFrame.new(sx * 4.5, 9.62, 4.2), rgb(120, 220, 255), Enum.Material.Neon)
+		ball(f, 0.7, cf * CFrame.new(sx * 4.5, y, 6.75), rgb(120, 220, 255), Enum.Material.Neon)
 	end
-	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 10.24, 4.2), rgb(255, 120, 200), Enum.Material.Neon)
-	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 9, 4.2), rgb(255, 120, 200), Enum.Material.Neon)
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, y + 0.95, 6.75), rgb(255, 120, 200), Enum.Material.Neon)
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, y - 0.95, 6.75), rgb(255, 120, 200), Enum.Material.Neon)
 end
 
 function build.Trophy(f, cf, ctx)
@@ -365,7 +373,7 @@ function build.Starter(f, cf, ctx)
 	-- a balloon arch over the way in (the welcome mat is gone: Mac "Do we need the mat? Let's just remove it")
 	for i = 0, 20 do
 		local t = i / 20 * math.pi
-		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * 8.6, -8.7), BRIGHT[i % #BRIGHT + 1])
+		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * (8.6 + RAISE), -8.7), BRIGHT[i % #BRIGHT + 1])
 	end
 end
 
@@ -378,10 +386,10 @@ function build.VIP(f, cf, ctx)
 			ball(f, 0.6, cf * CFrame.new(sx * 3.9, 2.75, z), GOLD, Enum.Material.Metal)
 		end
 		block(f, Vector3.new(0.3, 0.3, 6.4), cf * CFrame.new(sx * 3.9, 2.2, -11.8), RED)
-		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6, -6.9), GOLD, Enum.Material.Metal)
+		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6 + RAISE, -6.9), GOLD, Enum.Material.Metal)
 	end
 	-- crown on the roof
-	local top = cf * CFrame.new(0, 18.6 + ctx.lift, 0)
+	local top = cf * CFrame.new(0, 18.6 + RAISE + ctx.lift, 0)
 	column(f, 2.6, 0.9, top, GOLD, Enum.Material.Metal)
 	for i = 0, 4 do
 		local a = i / 5 * math.pi * 2
@@ -414,7 +422,7 @@ end
 
 function build.GoldCase(f, cf, ctx)
 	-- a golden squishy statue on the roof's front edge, for everyone to see
-	local at = cf * CFrame.new(0, 13.6 + ctx.lift, -9.4)
+	local at = cf * CFrame.new(0, 13.6 + RAISE + ctx.lift, -9.4)
 	column(f, 2.4, 0.5, at * CFrame.new(0, 0.25, 0), GOLD, Enum.Material.Metal)
 	ball(f, 2.6, at * CFrame.new(0, 1.7, 0), GOLD, Enum.Material.Metal)
 	ball(f, 1.7, at * CFrame.new(0, 3.4, 0), GOLD, Enum.Material.Metal)
@@ -467,17 +475,20 @@ function build.Floor2(f, cf, ctx)
 	local WOOD, PLANK = rgb(150, 100, 70), rgb(196, 150, 110)
 	local top = UPSTAIRS -- height of the upstairs floor
 	-- stairs: a smooth ramp to walk on, with steps drawn over it
-	local run = top - 0.4
+	local run = top - 0.4 -- how far up
+	local long = 10.4 -- how far along the wall: the tent is only so deep, so a taller room has steeper stairs
 	local z0 = -6.6
-	solid(part(f, { Name = "Ramp", Size = Vector3.new(2.6, 0.4, run * math.sqrt(2)), Transparency = 1,
-		CFrame = cf * CFrame.new(-8.2, 0.4 + run / 2 - 0.25, z0 + run / 2) * CFrame.Angles(-math.pi / 4, 0, 0) }))
-	local steps = 13
+	local slope = math.atan2(run, long)
+	local length = math.sqrt(run * run + long * long)
+	solid(part(f, { Name = "Ramp", Size = Vector3.new(2.6, 0.4, length), Transparency = 1,
+		CFrame = cf * CFrame.new(-8.2, 0.4 + run / 2 - 0.25, z0 + long / 2) * CFrame.Angles(-slope, 0, 0) }))
+	local steps = 16
 	for i = 1, steps do
-		block(f, Vector3.new(2.6, 0.3, run / steps + 0.1), cf * CFrame.new(-8.2, 0.4 + i * run / steps - 0.15, z0 + (i - 0.5) * run / steps), i % 2 == 0 and WOOD or PLANK, Enum.Material.WoodPlanks)
+		block(f, Vector3.new(2.6, 0.3, long / steps + 0.1), cf * CFrame.new(-8.2, 0.4 + i * run / steps - 0.15, z0 + (i - 0.5) * long / steps), i % 2 == 0 and WOOD or PLANK, Enum.Material.WoodPlanks)
 	end
-	block(f, Vector3.new(0.25, 0.25, run * math.sqrt(2)), cf * CFrame.new(-6.85, 0.4 + run / 2 + 2.6, z0 + run / 2) * CFrame.Angles(-math.pi / 4, 0, 0), GOLD, Enum.Material.Metal)
+	block(f, Vector3.new(0.25, 0.25, length), cf * CFrame.new(-6.85, 0.4 + run / 2 + 2.6, z0 + long / 2) * CFrame.Angles(-slope, 0, 0), GOLD, Enum.Material.Metal)
 	-- the floor, with a hole over the stairs
-	local zTop = z0 + run
+	local zTop = z0 + long
 	solid(block(f, Vector3.new(16.8, 0.4, 15), cf * CFrame.new(1.6, top - 0.2, 0), PLANK, Enum.Material.WoodPlanks))
 	solid(block(f, Vector3.new(3.2, 0.4, 7.5 - zTop), cf * CFrame.new(-8.4, top - 0.2, (7.5 + zTop) / 2), PLANK, Enum.Material.WoodPlanks))
 	-- rails along the open front and round the stair hole

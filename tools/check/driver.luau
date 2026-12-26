@@ -765,7 +765,7 @@ local pot = find(panels, function(d) return d._props.Name == "Colour_6" end)
 check(pot ~= nil, "it shows paint pots")
 GUISHOT("11-mytent", gui)
 local Config = modules[Shared:FindFirstChild("Config")].value
-local wall = find(tent, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(2, 10, 0.4) end)
+local wall = find(tent, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(2, 10 + Config.TentRaise, 0.4) end)
 local coinsBefore = data.coins
 pot.MouseButton1Click:Fire()
 pump(1)
@@ -790,7 +790,7 @@ check(find(decorNow:FindFirstChild("Floor2"), function(d) return d.ClassName == 
 do -- the cozy room (2026-12-26)
 	local room = tent:FindFirstChild("Room")
 	local ceiling = room and room:FindFirstChild("Ceiling")
-	local paper = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(19.2, 5.4, 0.08) end)
+	local paper = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(19.2, 5.4 + Config.TentRaise, 0.08) end)
 	local curtain = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(0.2, 2.6, 1.1) end)
 	local function same(a, b) return a ~= nil and math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.001 end
 	check(room ~= nil and paper ~= nil and same(paper._props.Color, Color3.new(1, 1, 1)), "every tent has a room inside, with white walls to start")

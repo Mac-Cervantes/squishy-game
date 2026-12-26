@@ -106,6 +106,10 @@ Config.TentColours = {
 -- shades of the tent's own paint colour.
 -- wallMix, backMix, accentMix = how far the tent's colour is faded toward white for each. Mac's idea is that a vendor
 -- sells other themes later; a theme would be another entry here.
+-- How much taller tents are than they were at first (walls were 10 studs). Mac, on the room pictures:
+-- "Can you make the room taller" (2026-12-26). 4 is my number.
+Config.TentRaise = 4
+
 Config.RoomThemes = {
 	{
 		id = "Cozy",

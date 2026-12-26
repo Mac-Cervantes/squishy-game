@@ -349,36 +349,37 @@ local function tent(i)
 		return p
 	end
 
+	local R = Config.TentRaise -- taller walls: everything from the wall tops up sits this much higher
 	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), Config.RoomThemes[1].floor, m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			column(0.7, 10, cf * CFrame.new(sx * 9.4, 5.2, sz * 6.9), CREAM, m)
+			column(0.7, 10 + R, cf * CFrame.new(sx * 9.4, 5.2 + R / 2, sz * 6.9), CREAM, m)
 		end
 	end
 	-- striped roof, stepped up to a point
 	local sizes = { { 22, 17 }, { 17, 13 }, { 12, 9 }, { 7, 5 }, { 2.5, 2 } }
 	for j, s in sizes do
-		onRoof(tinted(block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false }), j % 2 == 1))
+		onRoof(tinted(block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + R + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false }), j % 2 == 1))
 	end
-	onRoof(ball(1.2, cf * CFrame.new(0, 17.6, 0), GOLD, m, { CanCollide = false }))
+	onRoof(ball(1.2, cf * CFrame.new(0, 17.6 + R, 0), GOLD, m, { CanCollide = false }))
 	-- scalloped edge along the front
 	for j = 0, 10 do
-		tinted(ball(2, cf * CFrame.new(-10 + j * 2, 10.4, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false }), j % 2 == 1)
+		tinted(ball(2, cf * CFrame.new(-10 + j * 2, 10.4 + R, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false }), j % 2 == 1)
 	end
 	-- striped back wall
 	for j = 0, 9 do
-		tinted(block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m), j % 2 == 0)
+		tinted(block(Vector3.new(2, 10 + R, 0.4), cf * CFrame.new(-9 + j * 2, 5.4 + R / 2, 7.2), j % 2 == 0 and colour or CREAM, m), j % 2 == 0)
 	end
 	-- striped side walls, so the only way in is the open front
 	for _, sx in { -1, 1 } do
 		for j = 0, 6 do
-			tinted(block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 9.8, 5.4, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m), j % 2 == 1)
+			tinted(block(Vector3.new(0.4, 10 + R, 2), cf * CFrame.new(sx * 9.8, 5.4 + R / 2, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m), j % 2 == 1)
 		end
 	end
-	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
+	local lamp = ball(1.2, cf * CFrame.new(0, 9.6 + R, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
 	light(lamp, rgb(255, 228, 190), 22, 0.6)
 	for j = 0, 8 do
-		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3, -7.6), i + j, m, 0.6)
+		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3 + R, -7.6), i + j, m, 0.6)
 	end
 
 	-- the inside is a cozy room: wallpaper, panelling, a window and a white cubby shelf with two boards, four
@@ -416,7 +417,7 @@ local function tent(i)
 	prompt.Enabled = false
 	prompt.Parent = till
 
-	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
+	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2 + R, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
 	local label = sign(board, Enum.NormalId.Front, "Open shop", rgb(255, 232, 150))
 	-- Shop names show only from close by, so the ride sign is the one thing you can read from across the plaza
 	-- (Mac: "the ride entrance gets lost in the background tents"). Each client keeps its own tent's name on.
