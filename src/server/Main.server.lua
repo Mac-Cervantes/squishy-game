@@ -14,6 +14,7 @@ local Decor = require(Shared.Decor)
 local Builder = require(Shared.SquishyBuilder)
 local World = require(script.Parent.World)
 local Data = require(script.Parent.Data)
+local Away = require(script.Parent.Away)
 local TentDecor = require(script.Parent.TentDecor)
 local Rides = require(script.Parent.Rides)
 
@@ -43,6 +44,7 @@ local DevPull = remote("RemoteFunction", "DevPull") -- creator only: preview a r
 local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squishy (userId, id, rarity, look); drawn as a line in the top right
 local PressSquishy = remote("RemoteFunction", "PressSquishy") -- client: press five extras of this squishy at these stars into one at the next
 local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press just made this (userId, id, new rarity); every client plays the slam
+local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Collect on the welcome-back card
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -96,7 +98,12 @@ local function state(player, full)
 		price = Config.basicPrice(boughtCount(data)),
 		rode = data.rode == true,
 		goldSoon = Config.GoldProductId == 0, -- the machine is built but not selling yet
-		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
+		-- a Gold capsule already in hand can always be opened: the free one for coming back costs no Robux, so
+		-- it is not a paid random item, and a player Roblox restricts still never sees the buy button
+		goldOn = (Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true) or (data.gold or 0) > 0,
+		jar = data.jar or 0,
+		gift = data.gift == true,
+		giftGold = data.giftGold == true and (data.gold or 0) > 0,
 		free = data.free,
 		opened = data.opened,
 		pityLeft = Config.PityEvery - data.pity,
@@ -384,6 +391,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		lastOpen[player] = now
 		id, rarity = rollGold()
 		data.gold -= 1
+		data.giftGold = false
 		data.opened += 1
 	else
 		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
@@ -574,6 +582,12 @@ local function stock(player)
 	push(player)
 	if first then
 		ShowDex:FireClient(player)
+		-- said once, a little after the first stocking, so a new player knows what tomorrow brings
+		task.delay(25, function()
+			if player.Parent and Data.get(player) == data and not data.gifted then
+				Toast:FireClient(player, "Come back tomorrow for a free Gold capsule!")
+			end
+		end)
 	end
 end
 
@@ -662,6 +676,15 @@ SeenOffer.OnServerEvent:Connect(function(player)
 	if data then
 		data.offered = true
 	end
+end)
+
+CollectJar.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	if not data or ((data.jar or 0) <= 0 and not data.gift) then
+		return
+	end
+	Away.collect(data)
+	push(player)
 end)
 
 local function giveTent(player)
@@ -905,6 +928,7 @@ end
 
 local function onJoin(player)
 	local data = Data.load(player)
+	Away.arrive(data, os.time())
 	if isDev(player) then
 		player:SetAttribute("Dev", true)
 	end

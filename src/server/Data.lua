@@ -30,6 +30,12 @@ local function fresh()
 		look = {}, -- look[id] = the colour of that squishy you show on shelves, as a buddy and in the Dex
 		funnel = 0, -- the last first-visit step sent to Roblox's onboarding funnel chart (Main: FUNNEL)
 		pressPaid = { 0, 0, 0, 0 }, -- Squish Press fees paid for with Robux and not used yet, by the stars you put in
+		jar = 0, -- Coins the shelf dropped in the jar while you were away, waiting to be collected (Away)
+		seen = 0, -- when this save was last written (os.time)
+		day = 0, -- the first day you played (Away.day); 0 = not set yet
+		gifted = false, -- true once the one free Gold capsule for coming back has been given
+		gift = false, -- true while that capsule waits on the welcome card
+		giftGold = false, -- true from collecting it until a Gold capsule is opened
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
 	}
 end
@@ -85,6 +91,7 @@ function Data.save(player)
 	if not session or not session.loaded or not s then
 		return
 	end
+	session.data.seen = os.time()
 	local ok, err = pcall(function()
 		s:SetAsync("p_" .. player.UserId, session.data)
 	end)
