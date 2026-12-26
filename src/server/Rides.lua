@@ -994,14 +994,27 @@ end
 -- (Mac: "the smile faces on the ride, those need to be prizes now"; picked "Fun effects, nothing to spend"
 -- on a card) Each of the four smiley slots gives a show-off effect on the player for a while after the
 -- ride. Nothing here is Coins, capsules or anything kept. Which slot gives which is my pick.
-local FUN = { -- by slot
-	[1] = { text = "🌈 You won a Rainbow Trail!", kind = "trail" },
-	[2] = { text = "😀 You won a Big Head!", kind = "head" },
-	[6] = { text = "✨ You won Sparkles!", kind = "sparkles" },
-	[7] = { text = "💡 You won a Golden Glow!", kind = "glow" },
+-- (Mac: "Make the effects random per smile face slot add more effects too") Any smiley slot gives one of
+-- these at random, never the one the player got last time.
+local FUN_SLOTS = { [1] = true, [2] = true, [6] = true, [7] = true }
+local FUN = {
+	{ text = "🌈 You won a Rainbow Trail!", kind = "trail" },
+	{ text = "😀 You won a Big Head!", kind = "head", scale = 1.8 },
+	{ text = "🤏 You won a Tiny Head!", kind = "head", scale = 0.55 },
+	{ text = "✨ You won Sparkles!", kind = "sparkles" },
+	{ text = "💡 You won a Golden Glow!", kind = "glow" },
+	{ text = "🔥 You won Flames!", kind = "fire" },
+	{ text = "🫧 You won Bubbles!", kind = "bubbles" },
+	{ text = "🪩 You won Disco Lights!", kind = "disco" },
 }
-local function funPrize(player, char, slot)
-	local prize = FUN[slot]
+local lastFun = {} -- [player] = index into FUN
+local function funPrize(player, char)
+	local n = math.random(#FUN)
+	if n == lastFun[player] then
+		n = n % #FUN + 1
+	end
+	lastFun[player] = n
+	local prize = FUN[n]
 	local hrp = char:FindFirstChild("HumanoidRootPart")
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if not prize or not hrp or not hum then
@@ -1023,7 +1036,7 @@ local function funPrize(player, char, slot)
 	local kind = prize.kind
 	local headScale = hum:FindFirstChild("HeadScale")
 	if kind == "head" and not (headScale and headScale:IsA("NumberValue")) then
-		kind = "sparkles" -- an old blocky avatar has no head size to change
+		kind, prize = "sparkles", FUN[4] -- an old blocky avatar has no head size to change
 	end
 	if kind == "trail" then
 		local t0, t1 = keep(Instance.new("Attachment"), hrp), keep(Instance.new("Attachment"), hrp)
@@ -1041,7 +1054,7 @@ local function funPrize(player, char, slot)
 		keep(trail, hrp)
 	elseif kind == "head" then
 		local was = headScale.Value
-		headScale.Value = was * 1.8 -- tune
+		headScale.Value = was * prize.scale -- tune
 		local marker = keep(Instance.new("Folder"), char)
 		marker.Destroying:Connect(function() -- runs when the time is up or another prize replaces this one
 			if headScale.Parent then
@@ -1058,6 +1071,37 @@ local function funPrize(player, char, slot)
 		e.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, BULBS[1]), ColorSequenceKeypoint.new(0.5, BULBS[2]), ColorSequenceKeypoint.new(1, BULBS[3]) })
 		e.LightEmission = 0.8
 		keep(e, hrp)
+	elseif kind == "fire" then
+		local fire = Instance.new("Fire")
+		fire.Size = 6
+		fire.Heat = 12
+		keep(fire, hrp)
+	elseif kind == "bubbles" then
+		local e = Instance.new("ParticleEmitter")
+		e.Rate = 8
+		e.Lifetime = NumberRange.new(2, 3)
+		e.Speed = NumberRange.new(1, 2)
+		e.SpreadAngle = Vector2.new(60, 60)
+		e.Acceleration = Vector3.new(0, 4, 0) -- they float up
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.8, 1.1), NumberSequenceKeypoint.new(1, 0) })
+		e.Transparency = NumberSequence.new(0.35)
+		e.Color = ColorSequence.new(rgb(170, 235, 255))
+		e.LightEmission = 0.4
+		keep(e, hrp)
+	elseif kind == "disco" then
+		local light = Instance.new("PointLight")
+		light.Range = 22
+		light.Brightness = 3
+		light.Shadows = false
+		keep(light, hrp)
+		task.spawn(function()
+			local k = 0
+			while light.Parent do
+				k += 1
+				light.Color = RAINBOW[(k - 1) % #RAINBOW + 1]
+				task.wait(0.3)
+			end
+		end)
 	else
 		local light = Instance.new("PointLight")
 		light.Color = GOLD
@@ -1134,8 +1178,8 @@ local function rideSteps(player, b, st)
 		pop(st)
 	end
 	finish(player, st, out)
-	if b == drop and FUN[found.slot] and alive(player, char) then
-		funPrize(player, char, found.slot)
+	if b == drop and FUN_SLOTS[found.slot] and alive(player, char) then
+		funPrize(player, char)
 	end
 end
 
@@ -1237,6 +1281,9 @@ function Rides.start(world, remote)
 				end
 			end
 		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastFun[player] = nil
 	end)
 	local RideDrop = remote("RemoteEvent", "RideDrop") -- client: let go of my capsule now
 	RideDrop.OnServerEvent:Connect(function(player)
