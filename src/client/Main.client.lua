@@ -284,6 +284,12 @@ function refresh()
 		-- the paint-and-upgrade sign works on your own tent only
 		local plaque = t and t:FindFirstChild("UpgradeSign")
 		local up = plaque and plaque:FindFirstChildOfClass("ProximityPrompt")
+		-- shop names show from close by only; your own shop's name shows from anywhere, so you can find it
+		local board = t and t:FindFirstChild("Sign")
+		local name = board and board:FindFirstChildOfClass("SurfaceGui")
+		if name then
+			name.MaxDistance = i == state.tent and 1000 or 45
+		end
 		if up then
 			up.Enabled = i == state.tent and state.tut >= 2 and not opening and not Panels.isOpen()
 		end
@@ -331,6 +337,7 @@ function refresh()
 	pityText.Text = "Rare or better within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule" or " capsules")
 end
 
+local pressRedraw -- filled in by the Squish Press section further down
 local function setState(s)
 	if not s then
 		return
@@ -338,6 +345,7 @@ local function setState(s)
 	local inv = s.inv or state.inv
 	local colours, look = s.colours or state.colours, s.look or state.look
 	local before = state.coins
+	local paidBefore = table.concat(state.pressPaid or {}, ",")
 	state = s
 	state.inv = inv
 	state.colours, state.look = colours, look
@@ -347,6 +355,9 @@ local function setState(s)
 		end)
 	end
 	refresh()
+	if pressRedraw and table.concat(state.pressPaid or {}, ",") ~= paidBefore then
+		pressRedraw()
+	end
 end
 
 ---------------------------------------------------------------- the capsule machine
@@ -514,7 +525,11 @@ local function openCapsule(kind)
 end
 
 task.spawn(function()
-	for key, id in { gold = Config.GoldProductId, basic = Config.BasicProductId } do
+	local products = { gold = Config.GoldProductId, basic = Config.BasicProductId }
+	for level, id in Config.PressProducts do
+		products["press" .. tostring(level)] = id
+	end
+	for key, id in products do
 		if id ~= 0 then
 			local ok, info = pcall(function()
 				return MarketplaceService:GetProductInfo(id, Enum.InfoType.Product)
@@ -693,6 +708,227 @@ function maybeOffer()
 		refresh()
 	end)
 end
+---------------------------------------------------------------- the Squish Press
+
+-- Five extras go under the plate, it slams, and the new one pops up with confetti. The server says when
+-- (remote "Pressed"); every client near enough plays the same show, so everyone sees it (Mac's ask).
+local PressSquishy = Remotes:WaitForChild("PressSquishy")
+local pressModel = carnival:WaitForChild("SquishPress")
+local moveRam, ramHome = rig(pressModel:WaitForChild("Ram"))
+local pressNeedle = pressModel:WaitForChild("Needle")
+local pressBed, pressDrop = pressModel:GetAttribute("Bed"), pressModel:GetAttribute("Drop")
+local needlePivot = pressNeedle:GetAttribute("Pivot")
+local NEEDLE_REST, NEEDLE_RED = 200, 12
+local function setNeedle(deg)
+	pressNeedle.CFrame = needlePivot * CFrame.Angles(0, 0, math.rad(deg)) * CFrame.new(0.6, 0, 0)
+end
+local function pressEmitter(cf, props)
+	local p = Instance.new("Part")
+	p.Name = "PressPuff"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(1, 1, 1)
+	p.CFrame = cf
+	p.Parent = pressModel
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	for k, v in props do
+		e[k] = v
+	end
+	e.Parent = p
+	return e
+end
+local pressConfetti = pressEmitter(pressBed * CFrame.new(0, 3, 0), {
+	Lifetime = NumberRange.new(1.2, 2), Speed = NumberRange.new(18, 30), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.9),
+	Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Ui.Pink), ColorSequenceKeypoint.new(0.5, Ui.Gold), ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 208, 255)) }),
+	LightEmission = 0.6, Acceleration = Vector3.new(0, -30, 0),
+})
+local pressSteam = {}
+for _, sx in { -1, 1 } do
+	-- a puff out of each side, level with the bed
+	table.insert(pressSteam, pressEmitter(pressBed * CFrame.new(sx * 5.4, 0.3, 0) * CFrame.Angles(0, 0, -sx * math.pi / 2), {
+		Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(8, 14), SpreadAngle = Vector2.new(22, 22),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3.4) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(Color3.new(1, 1, 1)), LightEmission = 0.3,
+	}))
+end
+local pressProps = {} -- the squishies on the bed right now
+local pressRun = 0
+local function pressClear()
+	for _, obj in pressProps do
+		Builder.destroy(obj)
+	end
+	table.clear(pressProps)
+end
+-- sizes a squishy to stand `tall` studs high and no wider than `wide`
+local function pressScale(obj, tall, wide)
+	local b = obj.baseScale or 1
+	return math.min(tall / (obj.height * b), wide / (obj.width * b))
+end
+Remotes:WaitForChild("Pressed").OnClientEvent:Connect(function(userId, id, rarity)
+	if type(userId) ~= "number" or type(id) ~= "string" or not Builder.has(id) or type(rarity) ~= "number" or not Config.Rarities[rarity] or not Config.Rarities[rarity - 1] then
+		return
+	end
+	local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not myRoot or (myRoot.Position - pressBed.Position).Magnitude > 130 then
+		return -- too far off to see it
+	end
+	pressRun += 1
+	local run = pressRun
+	pressClear()
+	local need = Config.PressNeed
+	-- five small ones in a row under the plate
+	local five, scales = {}, {}
+	for i = 1, need do
+		local obj = Builder.build(id, rarity - 1, { plain = true })
+		scales[i] = pressScale(obj, 1.9, 1.8)
+		Builder.place(obj, pressBed * CFrame.new((i - (need + 1) / 2) * 2, 0, 0), scales[i])
+		obj.model.Parent = pressModel
+		five[i] = obj
+		table.insert(pressProps, obj)
+	end
+	Audio.play("whoosh")
+	task.wait(0.3)
+	if run ~= pressRun then
+		return
+	end
+	-- the slam: fast (Mac: "It needs to be fast")
+	local gapUp = pressDrop + 0.05 -- from the top of the bed to the plate while it is up
+	local function ram(k)
+		moveRam(CFrame.new(0, -pressDrop * k, 0) * ramHome)
+		local squash = math.clamp((gapUp - pressDrop * k) / 1.9, 0.06, 1)
+		local fat = 1 + (1 - squash) * 0.45
+		for i, obj in five do
+			Builder.place(obj, pressBed * CFrame.new((i - (need + 1) / 2) * 2, 0, 0), scales[i], Vector3.new(fat, squash, fat))
+		end
+	end
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.16 do
+		local k = (os.clock() - t0) / 0.16
+		ram(k * k)
+		task.wait()
+	end
+	ram(1)
+	setNeedle(NEEDLE_RED)
+	Audio.play("stamp", 0.8)
+	Audio.play("thunk", 0.7)
+	for _, e in pressSteam do
+		e:Emit(14)
+	end
+	task.wait(0.25)
+	if run ~= pressRun then
+		return
+	end
+	-- the plate lifts and the new one springs up
+	pressClear()
+	local obj = Builder.build(id, rarity, { look = 1 })
+	local big = pressScale(obj, 4.4, 5)
+	obj.model.Parent = pressModel
+	table.insert(pressProps, obj)
+	local function spring(k)
+		local back = 1 + 2.70158 * (k - 1) ^ 3 + 1.70158 * (k - 1) ^ 2 -- overshoots, then settles
+		local sy = 0.08 + (1 - 0.08) * back
+		local fat = 1 + (1 - math.min(sy, 1)) * 0.4
+		Builder.place(obj, pressBed, big, Vector3.new(fat, sy, fat))
+	end
+	spring(0)
+	pressConfetti:Emit(70)
+	Audio.play("pop")
+	Audio.play("horn")
+	if rarity >= 4 then
+		Audio.play("fanfare")
+	end
+	Audio.crowd(rarity, false)
+	Audio.squeak(Squishies.ById[id], nil, rarity)
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "PressStars"
+	tag.Size = UDim2.fromScale(7, 1.6)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 5.6, 0)
+	tag.LightInfluence = 0
+	tag.AlwaysOnTop = true
+	tag.MaxDistance = 130
+	tag.Adornee = pressModel:WaitForChild("Bed")
+	tag.Parent = pressModel
+	local plate = Ui.new("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15 }, tag)
+	Ui.corner(plate, 0.5)
+	Ui.stroke(plate, Config.Rarities[rarity].color, 3)
+	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+	local puff = Instance.new("BillboardGui")
+	puff.Name = "Burst"
+	puff.Size = UDim2.fromScale(12, 12)
+	puff.StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0)
+	puff.LightInfluence = 0
+	puff.Adornee = pressModel.Bed
+	puff.Parent = pressModel
+	Ui.burst(puff, rarity, 0.2)
+	t0 = os.clock()
+	while os.clock() - t0 < 0.35 and run == pressRun do
+		local k = (os.clock() - t0) / 0.35
+		moveRam(CFrame.new(0, -pressDrop * (1 - k), 0) * ramHome)
+		spring(k)
+		task.wait()
+	end
+	if run == pressRun then
+		moveRam(ramHome)
+		spring(1)
+		task.wait(1.8)
+	end
+	tag:Destroy()
+	puff:Destroy()
+	if run == pressRun then
+		pressClear()
+		setNeedle(NEEDLE_REST)
+	end
+end)
+
+local showPress
+function showPress()
+	local robux = {}
+	for level, id in Config.PressProducts do
+		if id ~= 0 then
+			robux[level] = robuxPrice["press" .. tostring(level)] or Config.PressRobux[level]
+		end
+	end
+	Panels.showPress(playerGui, state, function(id, rarity)
+		Audio.play("click")
+		-- short of Coins with no fee paid yet: Roblox's own buy window for that level's fee. The server keeps the
+		-- paid fee, and the button then reads "Press!".
+		local fee = Config.PressFee[rarity]
+		if fee and (state.coins or 0) < fee and ((state.pressPaid or {})[rarity] or 0) == 0 and robux[rarity] then
+			pcall(function()
+				MarketplaceService:PromptProductPurchase(player, Config.PressProducts[rarity])
+			end)
+			return
+		end
+		local ok, result = pcall(function()
+			return PressSquishy:InvokeServer(id, rarity)
+		end)
+		if ok and type(result) == "table" and result.ok then
+			Panels.close() -- out of the way: the show is at the machine
+			setState(result.state)
+		elseif ok and type(result) == "table" and result.error then
+			toast(result.error)
+		else
+			toast("Something went wrong. Try again!")
+		end
+	end, robux)
+	refresh()
+end
+-- a fee just paid for with Robux: draw the open press screen again so its button reads "Press!"
+pressRedraw = function()
+	if Panels.current() == "press" then
+		showPress()
+	end
+end
+pressModel:WaitForChild("Pad"):WaitForChild("ProximityPrompt").Triggered:Connect(function()
+	if not opening and not Panels.isOpen() then
+		showPress()
+	end
+end)
 
 ---------------------------------------------------------------- squishies on shelves
 
@@ -1435,4 +1671,47 @@ task.spawn(function()
 			refresh()
 		end
 	end
+end)
+
+-- The Capsule Drop gate: its bulbs chase round the name board and its two searchlight beams sweep the sky, so
+-- the ride is easy to find from anywhere in the plaza. Run here, on each phone, so the server sends nothing.
+task.spawn(function()
+	local rides = workspace:WaitForChild("Carnival"):WaitForChild("Rides", 30)
+	local folder = rides and rides:WaitForChild("GateBulbs", 30)
+	if not folder then
+		return
+	end
+	local list = folder:GetChildren()
+	table.sort(list, function(a, b)
+		return (a:GetAttribute("Order") or 0) < (b:GetAttribute("Order") or 0)
+	end)
+	local lit = {}
+	for _, b in list do
+		lit[b] = b.Color
+	end
+	local beams = {}
+	for _, d in rides:GetChildren() do
+		if d.Name == "Searchlight" and typeof(d:GetAttribute("Base")) == "CFrame" then
+			table.insert(beams, d)
+		end
+	end
+	local step = -1
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local t = os.clock()
+		local s = math.floor(t * 6)
+		if s ~= step then -- every third bulb lit, moving one place six times a second
+			step = s
+			for i, b in list do
+				local on = (i - s) % 3 == 0
+				b.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				b.Color = on and lit[b] or lit[b]:Lerp(Color3.new(0, 0, 0), 0.4)
+			end
+		end
+		for _, beam in beams do
+			local side = beam:GetAttribute("Side") or 1
+			local swing = math.rad(-side * 16 + 26 * math.sin(t * 0.6 + side)) -- left and right, across the sky
+			local nod = math.rad(10 * math.sin(t * 0.43 + side * 2)) -- a little toward and away from the plaza
+			beam.CFrame = beam:GetAttribute("Base") * CFrame.Angles(nod, 0, swing) * CFrame.new(0, beam.Size.X / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		end
+	end)
 end)

@@ -169,20 +169,69 @@ local function spring(b, u, y)
 	column(8.5, 1.2, b.cf * CFrame.new(u, y - 4.6, D / 2), rgb(255, 59, 87), QUIET)
 end
 
--- the gate in the plaza where you get on: an arch, a round pad and a prompt
+-- The gate where you get on. It stands in a doorway between two tents on the plaza's edge, and is built to be
+-- found from anywhere (Mac, 2026-12-25: "the ride entrance gets lost in the background tents"): pillars twice
+-- the height of a tent, the name on a lit board above the roofs with bulbs chasing round it, two searchlight
+-- beams sweeping the sky, and a paved walk leading to it from the middle of the plaza. Each client runs the
+-- chase and the sweep itself (GateBulbs and Searchlight, in Main.client.lua).
 local function gate(b, at, title)
 	local cf = CFrame.lookAt(at, Vector3.new(0, at.Y, 0)) * CFrame.Angles(0, math.pi, 0) -- +Z faces the middle of the plaza
+	local NEON = { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false }
+	local H, W, SIGN_Y = 32, 7, 27 -- pillar height, pillar offset to each side, middle of the name board (a tent's roof tops out at 18)
+	local BW, BH, FRONT = 26, 8, 1.6 -- the name board: twice as wide and three times as tall as a tent's, standing just in front of the pillars
 	for _, sx in { -1, 1 } do
-		column(1.2, 13, cf * CFrame.new(sx * 6, 6.5, 0), CREAM)
-		bulb(cf * CFrame.new(sx * 6, 13.6, 0), sx + 2, 1.8)
+		for k = 0, 7 do -- candy stripes
+			column(2.2, 4, cf * CFrame.new(sx * W, 2 + k * 4, 0), k % 2 == 0 and RED or CREAM, k > 0 and QUIET or nil)
+		end
+		column(2.8, 1.4, cf * CFrame.new(sx * W, H + 0.7, 0), rgb(40, 34, 51), QUIET) -- the searchlight's drum
+		-- The beam is a see-through glowing rod, not a real light: nothing it sweeps over gets brighter, so it
+		-- cannot glare. tune: length, width, how see-through.
+		local base = cf * CFrame.new(sx * W, H + 1.4, 0)
+		local len = 110
+		local beam = column(1.8, len, base * CFrame.Angles(0, 0, math.rad(-sx * 18)) * CFrame.new(0, len / 2, 0), rgb(255, 244, 200), { Material = Enum.Material.Neon, Transparency = 0.8, CanCollide = false, CanQuery = false, CanTouch = false, Name = "Searchlight" })
+		beam:SetAttribute("Base", base)
+		beam:SetAttribute("Side", sx)
 	end
-	local beam = block(Vector3.new(15, 4, 1), cf * CFrame.new(0, 12, 0), b.colour, { Name = "RideSign" })
-	sign(beam, title, rgb(255, 232, 150))
-	for k = 1, 6 do
-		bulb(cf * CFrame.new(-7.5 + k * 15 / 7, 14.4, 0.2), k, 1)
+	local board = block(Vector3.new(BW, BH, 1.4), cf * CFrame.new(0, SIGN_Y, FRONT), rgb(255, 59, 87), { Name = "RideSign", Material = Enum.Material.Neon, CanCollide = false })
+	sign(board, title, rgb(255, 255, 255))
+	for _, sy in { -1, 1 } do
+		block(Vector3.new(BW + 1, 0.7, 1.8), cf * CFrame.new(0, SIGN_Y + sy * (BH / 2 + 0.35), FRONT), GOLD, QUIET)
 	end
-	local pad = column(9, 0.5, cf * CFrame.new(0, 0.25, 2), rgb(255, 59, 87), { Name = "RidePad", CanCollide = false })
-	column(6, 0.56, cf * CFrame.new(0, 0.25, 2), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
+	-- a soft glow on the board, kept weak and short: a strong light here would wash the plaza out on a phone
+	local l = Instance.new("PointLight")
+	l.Color = rgb(255, 214, 170)
+	l.Range = 28
+	l.Brightness = 0.8
+	l.Shadows = false
+	l.Parent = board
+	-- a big capsule on top
+	ball(4.6, cf * CFrame.new(0, SIGN_Y + BH / 2 + 3, FRONT), CAPS[1], NEON)
+	column(4.8, 0.8, cf * CFrame.new(0, SIGN_Y + BH / 2 + 3, FRONT), CREAM, QUIET)
+	-- bulbs round the board, numbered in order so the clients can run a chase round them
+	local bulbs = Instance.new("Folder")
+	bulbs.Name = "GateBulbs"
+	bulbs.Parent = root
+	local n = 0
+	local function chaser(x, y)
+		n += 1
+		local p = bulb(cf * CFrame.new(x, SIGN_Y + y, FRONT + 1), n, 1.2)
+		p:SetAttribute("Order", n)
+		p.Parent = bulbs
+	end
+	local half, edge = BW / 2, BH / 2 + 0.35
+	for k = 0, BW / 2 do
+		chaser(-half + k * 2, edge)
+	end
+	chaser(half + 0.6, 1.4)
+	chaser(half + 0.6, -1.4)
+	for k = 0, BW / 2 do
+		chaser(half - k * 2, -edge)
+	end
+	chaser(-half - 0.6, -1.4)
+	chaser(-half - 0.6, 1.4)
+
+	local pad = column(9, 0.5, cf * CFrame.new(0, 0.35, 3), rgb(255, 59, 87), { Name = "RidePad", CanCollide = false })
+	column(6, 0.56, cf * CFrame.new(0, 0.35, 3), GOLD, { Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Ride"
 	prompt.ObjectText = title
@@ -191,7 +240,29 @@ local function gate(b, at, title)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = pad
 	b.prompt = prompt
-	b.exit = cf * CFrame.new(0, 3.6, 9) -- where a finished ride sets you down, facing back at the gate and the board behind it
+	b.exit = cf * CFrame.new(0, 3.6, 10) -- where a finished ride sets you down, facing back at the gate and the board behind it
+
+	-- The paved walk (Mac: "Add a pavered walkway to the entrance"): grey stone pavers laid like bricks, from the
+	-- edge of the machines' rug to a round apron under the pad. You walk through them, on the plaza floor, so
+	-- there is no kerb to trip on.
+	local STONE = { rgb(196, 190, 182), rgb(168, 162, 158), rgb(214, 206, 194) }
+	local PAVE = { Material = Enum.Material.Pavement, CanCollide = false, CanQuery = false, CanTouch = false, Name = "Paver" }
+	local Z0, Z1, WIDE = 8, 40, 12
+	column(17, 0.3, cf * CFrame.new(0, 0.1, 3), STONE[2], PAVE)
+	block(Vector3.new(WIDE + 0.4, 0.3, Z1 - Z0), cf * CFrame.new(0, 0.1, (Z0 + Z1) / 2), rgb(92, 86, 88), PAVE) -- the dark joints between the pavers
+	for _, sx in { -1, 1 } do
+		block(Vector3.new(0.7, 0.4, Z1 - Z0), cf * CFrame.new(sx * (WIDE / 2 + 0.5), 0.12, (Z0 + Z1) / 2), CREAM, PAVE)
+	end
+	local row = 0
+	for z = Z0 + 1, Z1 - 1, 2 do
+		row += 1
+		local widths = row % 2 == 0 and { 1.5, 3, 3, 3, 1.5 } or { 3, 3, 3, 3 }
+		local x = -WIDE / 2
+		for col, w in widths do
+			block(Vector3.new(w - 0.18, 0.3, 1.82), cf * CFrame.new(x + w / 2, 0.16, z), STONE[(row * 2 + col * 3) % 3 + 1], PAVE)
+			x += w
+		end
+	end
 end
 
 ---------------------------------------------------------------- Capsule Drop: the tall board
@@ -328,7 +399,7 @@ local function buildDrop()
 	b.pick = { y = Y1 + 2, start = b.GRAND, seconds = 10, again = 0.35 }
 	b.start = L(b.centres[b.pick.start], b.pick.y)
 	b.launchVelocity = Vector3.new(0, 0, 0)
-	gate(b, Vector3.new(-44, 0, 0), "CAPSULE DROP")
+	gate(b, Vector3.new(-64, 0, 0), "CAPSULE DROP") -- in the doorway World leaves between the two west tents
 
 	-- (Mac said yes to "Fly through a hoop": "A big glowing ring hangs over the plaza, and passing through
 	-- it sets off fireworks for everyone") Every cannon shot is bent to pass through its middle.

@@ -149,6 +149,111 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 		-- five stars: how good your best one is. All dark until you find it.
 		-- showing its Gold, Rainbow or Glow colour: that level's five stars instead
 		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) }, best > 0 and Config.Specials[Builder.special(sq.id, shown) or ""] or nil)
+		-- extras toward the Squish Press: "3/5", for the star level closest to a press. Green at 5/5.
+		local most = 0
+		for r = 1, #Config.PressFee do
+			most = math.max(most, math.min((row[r] or 0) - 1, Config.PressNeed))
+		end
+		if most > 0 then
+			local pill = Ui.new("TextLabel", {
+				Name = "Extras", Size = UDim2.fromScale(0.32, 0.12), Position = UDim2.fromScale(0.03, 0.24), ZIndex = 4, BackgroundTransparency = 0,
+				BackgroundColor3 = most >= Config.PressNeed and Ui.Green or Ui.Ink, Text = tostring(most) .. "/" .. tostring(Config.PressNeed), TextColor3 = Color3.new(1, 1, 1),
+			}, cell)
+			Ui.corner(pill, 0.5)
+		end
+	end
+end
+
+-- The Squish Press: every squishy you have extras of, at each star level, with a counter up to five. A full
+-- counter turns into a button with the Coin fee. Shown with pictures, stars and numbers, not words.
+-- onPress(id, rarity) is called when a fee button is tapped.
+-- robux[rarity] = the Robux price of that level's fee, where it can be paid with Robux.
+function Panels.showPress(playerGui, state, onPress, robux)
+	local inv = state.inv or {}
+	local paid = state.pressPaid or {}
+	robux = robux or {}
+	open(playerGui, "press", "Squish Press")
+	local need = Config.PressNeed
+	local list = {}
+	for _, sq in Squishies.List do
+		local row = inv[sq.id]
+		for r = 1, #Config.PressFee do
+			local extras = row and (row[r] or 0) - 1 or 0
+			if extras >= 1 then
+				table.insert(list, { sq = sq, rarity = r, extras = extras })
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = a.extras >= need, b.extras >= need
+		if ra ~= rb then
+			return ra
+		elseif math.min(a.extras, need) ~= math.min(b.extras, need) then
+			return a.extras > b.extras
+		elseif a.rarity ~= b.rarity then
+			return a.rarity > b.rarity
+		end
+		return a.sq.index < b.sq.index
+	end)
+	if #list == 0 then
+		local none = Ui.new("TextLabel", { Name = "None", Size = UDim2.fromScale(0.9, 0.3), Position = UDim2.fromScale(0.05, 0.2), Text = "No extras yet! Find " .. tostring(need + 1) .. " of the same squishy with the same stars.", TextColor3 = Ui.Ink }, body)
+		none.TextWrapped = true
+		return
+	end
+	local columns = gui.AbsoluteSize.X >= gui.AbsoluteSize.Y and 6 or 3
+	local width = math.max(60, math.floor((gui.AbsoluteSize.X * 0.86 * 0.94 - 8) / columns) - 10)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(width, math.floor(width * 1.35))
+	grid.CellPadding = UDim2.fromOffset(10, 10)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	grid.Parent = body
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = body
+	for i, item in list do
+		local sq, r = item.sq, item.rarity
+		local ready = item.extras >= need
+		local fee = Config.PressFee[r]
+		local cell = Ui.new("Frame", { Name = "Press_" .. sq.id .. "_" .. tostring(r), LayoutOrder = i, BackgroundColor3 = Color3.fromRGB(255, 232, 240) }, body)
+		Ui.corner(cell, 0.12)
+		Ui.stroke(cell, ready and Ui.Green or Ui.Ink, ready and 5 or 3)
+		local view = Ui.new("ViewportFrame", {
+			Size = UDim2.fromScale(1, 0.56), BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(215, 210, 225), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(0.5, -1, -0.8),
+		}, cell)
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.CFrame = CFrame.lookAt(Vector3.new(1.5, 3.6, 13.5), Vector3.new(0, 2, 0))
+		cam.Parent = view
+		view.CurrentCamera = cam
+		local obj = Builder.build(sq.id, r, { plain = true, look = 1 })
+		Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
+		obj.model.Parent = view
+		table.insert(built, obj)
+		Ui.stars(cell, r, { Size = UDim2.fromScale(0.9, 0.13), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.63) })
+		if ready then
+			local can = (state.coins or 0) >= fee
+			local text = (tostring(fee):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. " Coins"
+			local colour = can and Ui.Green or Color3.fromRGB(150, 160, 175)
+			if (paid[r] or 0) > 0 then
+				text, colour = "Press!", Ui.Green -- the fee is already paid for with Robux
+			elseif not can and robux[r] then
+				text, colour = text .. "\nor " .. tostring(robux[r]) .. " Robux", Ui.Pink -- only when short of Coins
+			end
+			local go = Ui.button(text, colour, cell, { Name = "Go", Size = UDim2.fromScale(0.9, 0.24), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), ZIndex = 3 })
+			go.MouseButton1Click:Connect(function()
+				onPress(sq.id, r)
+			end)
+		else
+			-- a bar that fills as the extras come in
+			local bar = Ui.new("Frame", { Name = "Bar", Size = UDim2.fromScale(0.9, 0.2), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.96), BackgroundColor3 = Color3.fromRGB(225, 215, 235) }, cell)
+			Ui.corner(bar, 0.5)
+			local fill = Ui.new("Frame", { Size = UDim2.fromScale(item.extras / need, 1), BackgroundColor3 = Ui.Gold }, bar)
+			Ui.corner(fill, 0.5)
+			Ui.new("TextLabel", { Name = "Count", Size = UDim2.fromScale(1, 1), ZIndex = 2, Text = tostring(item.extras) .. "/" .. tostring(need), TextColor3 = Ui.Ink }, bar)
+		end
 	end
 end
 

@@ -106,3 +106,16 @@ there, run `node tools/gen-parts.js`, and add a line to `src/shared/Squishies.lu
   from rarity: Rainbow 0.2%, Gold 1%, else an everyday colour (Config). Saved in data.colours / data.look; the
   Dex has colour dots (remote SetLook). Rarity now shows as flair around the squishy (SquishyBuilder).
 - Chase squishies: `min` in Squishies.List. The Dragon is Legendary only.
+
+## Added 2026-12-25: the Squish Press
+
+- A press machine on the east side of the plaza (`World.press`, model `SquishPress`). You keep one squishy; five extras of the same squishy at the same stars press into one at the next stars, up to 5 stars. The result is always the same (no chance), and it is never Gold, Rainbow or Glow. Fees in Coins by the stars put in: `Config.PressFee` (100, 500, 2,500, 10,000). Server rule: `PressSquishy` in `Main.server.lua`.
+- The slam is played by every client near enough (remote `Pressed`): five small ones under the plate, a fast slam, steam, then the new one springs up with confetti and its stars. It also gets a line in the feed.
+- The press screen (`Panels.showPress`) lists what you have extras of with a counter up to 5; the Dex shows the same counter on each card.
+- The fee can be paid with Robux when the player is short of Coins: one Developer Product per level (`Config.PressProducts`). It pays the fee only; the five extras are still needed. A paid fee is kept in `data.pressPaid` until used.
+- The four light poles beside the ride gate and the press stand further apart (Mac: "give the machine and ride some space").
+- **The ride gate stands out** (Mac: "the ride entrance gets lost in the background tents"). It stands in a doorway
+  between the two west tents (`tentAngle` in World.lua leaves the gap), with pillars 32 high, a lit name board above
+  the tent roofs, 32 chasing bulbs and two sweeping searchlight beams (see-through rods, not real lights; run on
+  each client), and a paver walk from the rug to the pad. Shop names and hammer signs show only within 45 studs
+  (your own shop's name from anywhere). No string of bulbs crosses in front of the gate.
