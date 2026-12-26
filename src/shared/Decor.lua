@@ -17,6 +17,12 @@ Decor.List = {
 	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 8000 },
 	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 12000 },
 	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 25000 },
+	-- room furniture (2026-12-26, from the cozy room picture Mac approved). Prices are guesses.
+	{ id = "Pictures", name = "Picture Frames", about = "Three pretty pictures for your wall.", coins = 3000 },
+	{ id = "FloorLamp", name = "Floor Lamp", about = "A tall lamp with a warm glow.", coins = 5000 },
+	{ id = "Lanterns", name = "Paper Lanterns", about = "Three round lanterns from the ceiling.", coins = 7000 },
+	{ id = "TeaSet", name = "Tea Party Set", about = "A table with tea, cake and two soft seats.", coins = 10000 },
+	{ id = "Bed", name = "Daybed", about = "A comfy daybed heaped with cushions.", coins = 20000 },
 	-- the prize for the four first-visit jobs (quest = true): never bought
 	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex

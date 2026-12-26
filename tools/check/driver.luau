@@ -787,6 +787,31 @@ decorNow = tent:FindFirstChild("Decor")
 check(data.decor.Floor2 == true and decorNow:FindFirstChild("Floor2") ~= nil and decorNow:FindFirstChild("Floor2"):FindFirstChild("Ramp") ~= nil, "the Second Floor costs 50,000 Coins and is built with stairs")
 check(math.abs(tent:FindFirstChild("Sign").CFrame.Position.Y - signY - 9) < 0.01, "the roof and name board go up for it")
 check(find(decorNow:FindFirstChild("Floor2"), function(d) return d.ClassName == "Part" and d._props.Size.Z == 0.4 and d._props.Color == Config.TentColours[6] end) ~= nil, "the upstairs walls are in the painted colour")
+do -- the cozy room (2026-12-26)
+	local room = tent:FindFirstChild("Room")
+	local ceiling = room and room:FindFirstChild("Ceiling")
+	local paper = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(19.2, 5.4, 0.08) end)
+	local curtain = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(0.2, 2.6, 1.1) end)
+	local function same(a, b) return a ~= nil and math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.001 end
+	check(room ~= nil and paper ~= nil and same(paper._props.Color, Color3.new(1, 1, 1)), "every tent has a room inside, with white walls to start")
+	check(curtain ~= nil and same(curtain._props.Color, Config.TentColours[6]:Lerp(Color3.new(1, 1, 1), Config.RoomThemes[1].accentMix)), "the curtains follow the tent's paint")
+	check(ceiling ~= nil and ceiling._props.Transparency == 1, "the ceiling panel hides under a second floor")
+	local n = 0
+	for _, d in tent:GetDescendants() do if d._props.Name == "Slot" and d.Parent == tent then n += 1 end end
+	check(n == 8 and #data.shelf <= 8, "the shelf still has eight earning spots")
+	for _, id in { "Pictures", "FloorLamp", "Lanterns", "TeaSet", "Bed" } do
+		check(Decor.ById[id] ~= nil and Decor.ById[id].coins ~= nil and Decor.ById[id].coins > 0 and not Decor.ById[id].upgrade, id .. " is sold for Coins in the Gift Shop")
+	end
+	data.decor.Bed = true
+	find(panels, function(d) return d._props.Name == "Colour_5" end).MouseButton1Click:Fire() -- repainting builds the tent again
+	pump(1)
+	find(panels, function(d) return d._props.Name == "Colour_6" end).MouseButton1Click:Fire()
+	pump(1)
+	local bed = tent:FindFirstChild("Decor"):FindFirstChild("Bed")
+	local mattress = bed and find(bed, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(3.4, 1, 7.4) end)
+	check(mattress ~= nil and (tent:FindFirstChild("Floor").CFrame:ToObjectSpace(mattress._props.CFrame)).Position.Y > 10, "with a second floor the Daybed stands upstairs, clear of the stairs")
+	data.decor.Bed = nil
+end
 do -- display spots never pay: the shelf record is still the eight real spots
 	local c0 = data.coins
 	NOW += 5
@@ -828,7 +853,7 @@ pump(70, 5)
 check(SAVES >= 3, "autosave runs")
 
 -- for the picture only: put every decoration up in the first player's tent
-for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end -- (changes the ids only inside this test)
+if SCENE_ROOM == "" then for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end end -- (changes the ids only inside this test)
 pump(1)
 -- and show Gold and Rainbow on the shelves
 do
@@ -1315,6 +1340,15 @@ print("== the Squish Press")
 	check(C.PressNeed == 5 and #C.PressFee == 4, "the press takes 5 and has four fees")
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end)()
+if SCENE_ROOM ~= "" then -- the first tent as asked for: base = bare room, full = all Coin furniture, floor2 = everything
+	local data = Data.get(me) -- (the player left and came back, so this is a new record)
+	for _, item in Decor.List do
+		data.decor[item.id] = (SCENE_ROOM == "floor2" or (SCENE_ROOM == "full" and item.coins ~= nil and not item.upgrade and item.id ~= "Banner" and item.id ~= "Balloons")) or nil
+	end
+	data.colour = SCENE_PAINT
+	Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Neon.pass, true)
+	pump(1)
+end
 print("== scene for the preview picture")
 DUMP(workspace)
 

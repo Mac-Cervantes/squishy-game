@@ -89,6 +89,25 @@ Config.TentColours = {
 	Color3.fromRGB(60, 60, 90), Color3.fromRGB(150, 100, 70),
 }
 
+-- The inside of every tent is a cozy room (Mac approved the sample picture, 2026-12-26). It is not pink for
+-- everyone (Mac: "let's not lean too heavily on women preferences"): the wallpaper, curtains and cushions are
+-- white walls to start (Mac: "Make it white walls to start"), with the curtains, cushions and shelf back in soft
+-- shades of the tent's own paint colour.
+-- wallMix, backMix, accentMix = how far the tent's colour is faded toward white for each. Mac's idea is that a vendor
+-- sells other themes later; a theme would be another entry here.
+Config.RoomThemes = {
+	{
+		id = "Cozy",
+		wallMix = 1, -- wallpaper: 1 = plain white
+		backMix = 0.86, -- the back of the shelf, the tablecloth, the throw on the bed
+		accentMix = 0.42, -- curtains, knobs, a cushion
+		panel = Color3.fromRGB(255, 246, 234), -- panelling under the wallpaper, the ceiling
+		trim = Color3.fromRGB(255, 255, 255), -- rails, shelf, window frame, furniture frames
+		floor = Color3.fromRGB(241, 220, 194),
+		soft = { Color3.fromRGB(191, 232, 214), Color3.fromRGB(217, 200, 245), Color3.fromRGB(255, 230, 163), Color3.fromRGB(191, 224, 247) },
+	},
+}
+
 -- Capsule Drop's middle slot gives one free capsule, at most once per player in this many minutes
 -- (30 is the coordinator's number, told to Mac).
 Config.RideGrandMinutes = 30

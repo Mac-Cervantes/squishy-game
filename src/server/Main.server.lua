@@ -197,6 +197,7 @@ local function paint(tent, colour)
 	for _, p in tent.tints do
 		p.Color = colour
 	end
+	tent.paintRoom(colour) -- the room inside follows the tent's paint
 end
 
 local function showDecor(player)

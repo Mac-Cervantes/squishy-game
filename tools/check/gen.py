@@ -11,7 +11,9 @@ def q(s):
     while (']' + '=' * n + ']') in s: n += 1
     return '[' + '=' * n + '[' + '\n' + s + ']' + '=' * n + ']'
 
-lines = ['local WANT_SCENE = %s' % ('true' if '--scene' in sys.argv else 'false'), 'local API = {}']
+# --room=base|full|floor2 and --paint=N choose what the first tent shows in the scene picture
+opt = dict(a[2:].split('=', 1) for a in sys.argv if a.startswith('--') and '=' in a)
+lines = ['local WANT_SCENE = %s' % ('true' if '--scene' in sys.argv else 'false'), 'local SCENE_ROOM, SCENE_PAINT = %s, %d' % (json.dumps(opt.get('room', '')), int(opt.get('paint', 0))), 'local API = {}']
 for c in dump['Classes']:
     mem = []
     for m in c['Members']:

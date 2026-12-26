@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local TentDecor = require(script.Parent.TentDecor)
 
 local World = {}
 World.MachineScale = 1.3
@@ -348,7 +349,7 @@ local function tent(i)
 		return p
 	end
 
-	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
+	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), Config.RoomThemes[1].floor, m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			column(0.7, 10, cf * CFrame.new(sx * 9.4, 5.2, sz * 6.9), CREAM, m)
@@ -380,14 +381,12 @@ local function tent(i)
 		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3, -7.6), i + j, m, 0.6)
 	end
 
-	-- the shelf: two boards, four spots each
-	-- a glass shelf (Mac: "Change the shelf to glass"), so boards never hide the squishies or their stars.
-	-- SmoothPlastic made see-through: the Glass material did not show on Mac's phone.
-	local GLASS = rgb(190, 230, 255)
+	-- the inside is a cozy room: wallpaper, panelling, a window and a white cubby shelf with two boards, four
+	-- spots each (the boards sit where the glass ones did, so the squishies and their stars are where they were)
+	local room = TentDecor.room(m, cf, colour)
 	local slots = {}
 	for row = 0, 1 do
 		local y = 2.9 + row * 3.5
-		block(Vector3.new(15, 0.3, 2.6), cf * CFrame.new(0, y + 0.05, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Board" })
 		for col = 0, 3 do
 			local slot = part({
 				Name = "Slot",
@@ -405,9 +404,6 @@ local function tent(i)
 			CollectionService:AddTag(slot, "SquishySlot")
 			table.insert(slots, slot)
 		end
-	end
-	for _, sx in { -1, 1 } do
-		block(Vector3.new(0.3, 7.2, 2.6), cf * CFrame.new(sx * 7.5, 3.8, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Side" })
 	end
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
@@ -440,7 +436,7 @@ local function tent(i)
 	upgrade.Enabled = false
 	upgrade.Parent = plaque
 
-	return { index = i, model = m, cf = cf, slots = slots, shelf = till, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	return { index = i, model = m, cf = cf, slots = slots, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()
