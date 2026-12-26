@@ -308,7 +308,10 @@ function refresh()
 	local robuxShow = show and short and (state.paid or 0) == 0 and state.basicOn == true
 	oddsButton.Visible = goldShow or robuxShow
 	pityText.Visible = false -- the lucky-streak count lives on the Odds list; on the main screen it was one more thing to read
-	if state.free > 0 then
+	if state.tentWait then
+		action.Text = "Free squishy at your tent!"
+		action.BackgroundColor3 = Color3.fromRGB(150, 140, 165)
+	elseif state.free > 0 then
 		action.Text = state.opened == 0 and "Drop your coin!" or ("Free capsule! (" .. tostring(state.free) .. " left)")
 		action.BackgroundColor3 = Ui.Pink
 	elseif state.coins >= (state.price or Config.BasicPrice) then
@@ -495,6 +498,8 @@ local function openCapsule(kind)
 		if gold then
 			-- only ones already paid for; buying happens at the machine, never from inside the reveal
 			againText = (s.gold or 0) > 0 and ("Open another Gold (" .. tostring(s.gold) .. ")") or nil
+		elseif s.tentWait then
+			againText = nil -- the next free squishy is waiting at the tent, not here
 		elseif s.free > 0 then
 			againText = "Open another (FREE)"
 		elseif (s.paid or 0) > 0 then
@@ -505,6 +510,9 @@ local function openCapsule(kind)
 		local doneText = "Done"
 		if s.free == 0 and s.tut == 1 then
 			doneText = againText and "Done" or "Go to my shop!"
+		end
+		if s.tentWait then
+			doneText = "Go to my shop!"
 		end
 		local choice = Opening.play(playerGui, result, { againText = againText, doneText = doneText })
 		again = choice == "again"
@@ -1116,6 +1124,13 @@ local function guideTarget()
 	if state.giftGold and state.free == 0 then -- the free Gold capsule for coming back, until it is opened
 		return goldBase.Position + Vector3.new(0, 19.5 * S + 3, 0), "Free Gold capsule!", Vector3.new(goldBase.Position.X, 1, goldBase.Position.Z) + (goldMachine:GetAttribute("Front") or Vector3.new(0, 0, -1)) * (5 * S + 6)
 	end
+	if state.tentWait then -- the second free squishy sits on your shelf (Mac, 2026-12-26)
+		local mine = myTent()
+		if mine and mine:FindFirstChild("Shelf") then
+			local p = mine.Shelf.Position
+			return p + Vector3.new(0, 7, 0), "Free squishy!", Vector3.new(p.X, 1, p.Z)
+		end
+	end
 	if state.free > 0 then
 		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), state.opened == 0 and "Drop your coin!" or "Open another!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
 	end
@@ -1351,6 +1366,31 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 end)
 -- Dev mode: a spanner button only the game's owner gets (the server sets the "Dev" attribute and checks every
 -- request). It opens a row of previews: one per star count and a dragon.
+-- The free squishy that waited on your shelf: the same reveal card as a capsule, without the machine.
+Remotes:WaitForChild("TentGift").OnClientEvent:Connect(function(result)
+	if type(result) ~= "table" or not result.id then
+		return
+	end
+	for _ = 1, 50 do
+		if not opening and not Panels.isOpen() then
+			break
+		end
+		task.wait(0.2)
+	end
+	if type(result.state) == "table" then
+		setState(result.state)
+	end
+	opening = true
+	refresh()
+	setControls(false)
+	Opening.play(playerGui, result, { doneText = "Done" })
+	Opening.close()
+	setControls(true)
+	opening = false
+	refresh()
+	ShowOff:FireServer()
+end)
+
 local devRow
 local function devPreview(rarity, dragon)
 	if opening or Panels.isOpen() then
@@ -1511,7 +1551,7 @@ RunService.RenderStepped:Connect(function(dt)
 		-- walking into your tent with new squishies puts them on the shelf
 		local mine = myTent()
 		local shelfPart = mine and mine:FindFirstChild("Shelf")
-		if hrp and shelfPart and state.unstocked > 0 and not opening and (hrp.Position - shelfPart.Position).Magnitude <= 16 and os.clock() - lastStock > 1.5 then
+		if hrp and shelfPart and (state.unstocked > 0 or state.tentWait) and not opening and not Panels.isOpen() and (hrp.Position - shelfPart.Position).Magnitude <= 16 and os.clock() - lastStock > 1.5 then
 			lastStock = os.clock()
 			StockShelf:FireServer()
 		end

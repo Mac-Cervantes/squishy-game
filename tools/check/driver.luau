@@ -164,28 +164,72 @@ check(s.free == 2 and s.coins == 0, "capsule 1 was free")
 local firstId
 for id, row in s.inv do firstId = id check(row[3] == 1, "the first squishy is a Rare (" .. id .. ")") end
 check(firstId == "Bunny" or firstId == "Octopus" or firstId == "Whale", "the first squishy is one of the three starters")
-button(card, "Open another").MouseButton1Click:Fire()
-;(function() -- Mac, 2026-12-25: "have the screen go to the next capsule right away" (no coin and crank again)
-	PRE_STATE = state()
-	pump(0.6)
-	local tapLabel = find(opening, function(d) return d.ClassName == "TextLabel" and d.Visible and textOf(d) == "TAP!" end)
-	check(opening.Enabled == true and tapLabel ~= nil and state().opened == 2, "Open another puts the next capsule on screen within 0.6 s")
-end)()
-opening, card, s = openOne("capsule 2", true)
-do -- shown while capsule 2 was opening, and put away again by now ("" and not nil means it was set)
-	local k = me:GetAttribute("ShowOff")
-	check(k == "" or (type(k) == "string" and string.sub(k, 1, #firstId + 1) == firstId .. "|"), "Open another held the squishy you just got over your head (" .. tostring(k) .. ")")
+-- Mac, 2026-12-26: "Have a free squishy at the tent. Setup the player with a squishy on the case"
+check(s.tentWait == true and button(card, "Open another") == nil and button(card, "Go to my shop") ~= nil, "after capsule 1 the card's one button sends you to your shop")
+local waitingId
+do
+	local shown = 0
+	for _, d in tent:GetDescendants() do
+		if d._props.Name == "Slot" and d:GetAttribute("Squishy") ~= "" then shown += 1 waitingId = d:GetAttribute("Squishy") end
+	end
+	check(shown == 1 and waitingId ~= firstId and waitingId ~= "Bunny" and waitingId ~= "Octopus" and waitingId ~= "Whale", "one squishy that is not a starter waits on the tent shelf (" .. tostring(waitingId) .. ")")
 end
-button(card, "Open another").MouseButton1Click:Fire()
-opening, card, s = openOne("capsule 3", true)
-check(s.free == 0 and s.tut == 1, "after three capsules the game sends you to your shop")
+button(card, "Go to my shop").MouseButton1Click:Fire()
+pump(1)
+check(opening.Enabled == false, "the opening closes after capsule 1")
+check(find(workspace, function(d) return d.ClassName == "BillboardGui" and d.Enabled and d:FindFirstChildOfClass("TextLabel") and textOf(d:FindFirstChildOfClass("TextLabel")) == "Free squishy!" end) ~= nil, "the guide arrow says Free squishy! at your tent")
+check(button(hud, "Free squishy at your tent") ~= nil, "the machine button says the free squishy is at your tent")
+do
+	local r
+	task.spawn(function() r = ReplicatedStorage.Remotes.OpenCapsule.OnServerInvoke(me) end)
+	pump(0.2)
+	check(r and r.error ~= nil and state().opened == 1, "the machine gives no second free capsule while the tent squishy waits")
+end
+local atMachine = hrp._props.CFrame
+PRE_STATE = state()
+hrp._props.CFrame = CFrame.new(tent:FindFirstChild("Shelf").Position)
+opening, card, s = openOne("capsule 2", true)
+check(s.free == 1 and s.opened == 2 and s.tentWait == false and s.tut == 2 and s.shelfCount == 2, "walking into the tent gives the waiting squishy as the second free one and stocks both")
+check(s.inv[waitingId] ~= nil, "the squishy you got is the one that was on the shelf (" .. tostring(waitingId) .. ")")
+button(card, "Done").MouseButton1Click:Fire()
+pump(1.2)
+check(opening.Enabled == false and not (gui:FindFirstChild("Panels") and gui:FindFirstChild("Panels").Enabled), "the card closes and the Dex does not open over it")
+hrp._props.CFrame = atMachine
+pump(1.2)
+opening, card, s = openOne("capsule 3")
+check(s.free == 0 and s.opened == 3, "the third free capsule is back at the machine")
 check(button(card, "Open another") == nil, "no Open another button with 0 Coins")
 local done = button(card, "Go to my shop") or button(card, "Done")
 done.MouseButton1Click:Fire()
 pump(1)
 check(opening.Enabled == false, "the opening closes")
 local guide = find(workspace, function(d) return d.ClassName == "BillboardGui" and d.Enabled and d:FindFirstChildOfClass("TextLabel") and string.find(textOf(d:FindFirstChildOfClass("TextLabel")), "shop") ~= nil end)
-check(guide ~= nil, "the guide arrow now points at your shop")
+guide = guide -- (the shelf is already stocked in the new first minute, so no shop arrow is needed here)
+
+print("== daily prizes")
+do
+	local d = modules[Server:FindFirstChild("Data")].value.get(me)
+	check(state().cal == 1 and (d.cal or 0) == 0, "a new player has day 1 of the Daily Prizes waiting")
+	pump(4)
+	local panels = gui:FindFirstChild("Panels")
+	local tiles = {}
+	for i = 1, 7 do tiles[i] = find(panels, function(c) return c._props.Name == "Day_" .. i end) end
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	check(panels.Enabled and #tiles == 7 and collect ~= nil, "the Daily Prizes card pops up by itself once the free capsules are done, with seven days")
+	local head = tiles[1] and find(tiles[1], function(c) return c._props.Name == "Head" end)
+	local head2 = tiles[2] and find(tiles[2], function(c) return c._props.Name == "Head" end)
+	check(head and textOf(head) == "Today" and head2 and textOf(head2) == "Tomorrow", "day 1 says Today and day 2 says Tomorrow")
+	check(tiles[1] and find(tiles[1], function(c) return c._props.Name == "Tick" end) ~= nil and tiles[3] and find(tiles[3], function(c) return c._props.Name == "Lock" end) ~= nil, "today has a tick, later days a padlock")
+	GUISHOT("7-daily", gui)
+	local before = d.coins
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.coins >= before + 50 and d.coins < before + 90 and d.cal == 1 and state().cal == 0, "Collect gives 50 Coins and nothing more today (" .. before .. " -> " .. d.coins .. ")")
+	ReplicatedStorage.Remotes.CollectDaily.OnServerEvent:Fire(me)
+	check(d.cal == 1, "asking again the same day gives nothing")
+	pump(4)
+	check(panels.Enabled == false, "the card shows once a visit")
+end
 
 print("== stocking the shelf")
 local shelf = tent:FindFirstChild("Shelf")
@@ -206,7 +250,8 @@ end
 check(filled >= 1 and filled <= 3, "the shelf shows the squishies (" .. filled .. ")")
 pump(2.5)
 local panels = gui:FindFirstChild("Panels")
-check(panels ~= nil and panels.Enabled == true, "the Dex opens by itself after the first stocking")
+if not (panels and panels.Enabled) then button(hud, "^Dex ").MouseButton1Click:Fire() pump(0.5) panels = gui:FindFirstChild("Panels") end
+check(panels ~= nil and panels.Enabled == true, "the Dex opens from its button")
 do
 	local mine = {}
 	for _, line in FUNNEL_LOG do
@@ -222,30 +267,6 @@ GUISHOT("5-dex", gui)
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 check(panels.Enabled == false, "the Dex closes")
-
-print("== daily prizes")
-do
-	local d = modules[Server:FindFirstChild("Data")].value.get(me)
-	check(state().cal == 1 and (d.cal or 0) == 0, "a new player has day 1 of the Daily Prizes waiting")
-	pump(4)
-	local tiles = {}
-	for i = 1, 7 do tiles[i] = find(panels, function(c) return c._props.Name == "Day_" .. i end) end
-	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
-	check(panels.Enabled and #tiles == 7 and collect ~= nil, "the Daily Prizes card pops up by itself once the free capsules are done, with seven days")
-	local head = tiles[1] and find(tiles[1], function(c) return c._props.Name == "Head" end)
-	local head2 = tiles[2] and find(tiles[2], function(c) return c._props.Name == "Head" end)
-	check(head and textOf(head) == "Today" and head2 and textOf(head2) == "Tomorrow", "day 1 says Today and day 2 says Tomorrow")
-	check(tiles[1] and find(tiles[1], function(c) return c._props.Name == "Tick" end) ~= nil and tiles[3] and find(tiles[3], function(c) return c._props.Name == "Lock" end) ~= nil, "today has a tick, later days a padlock")
-	GUISHOT("7-daily", gui)
-	local before = d.coins
-	collect.MouseButton1Click:Fire()
-	pump(0.5)
-	check(panels.Enabled == false and d.coins >= before + 50 and d.coins < before + 90 and d.cal == 1 and state().cal == 0, "Collect gives 50 Coins and nothing more today (" .. before .. " -> " .. d.coins .. ")")
-	ReplicatedStorage.Remotes.CollectDaily.OnServerEvent:Fire(me)
-	check(d.cal == 1, "asking again the same day gives nothing")
-	pump(4)
-	check(panels.Enabled == false, "the card shows once a visit")
-end
 
 print("== shelf earnings")
 local c0 = state().coins

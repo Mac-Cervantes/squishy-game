@@ -32,6 +32,7 @@ local StateChanged = remote("RemoteEvent", "StateChanged")
 local Toast = remote("RemoteEvent", "Toast")
 local CoinPop = remote("RemoteEvent", "CoinPop")
 local ShowDex = remote("RemoteEvent", "ShowDex")
+local TentGift = remote("RemoteEvent", "TentGift") -- server: the free squishy on your shelf is yours, here is its card
 local StockShelf = remote("RemoteEvent", "StockShelf") -- client: I walked into my tent with new squishies
 local Emote = remote("RemoteEvent", "Emote") -- client: show this emoji over my head
 local SetBuddy = remote("RemoteEvent", "SetBuddy") -- client: this squishy follows me ("" puts it away)
@@ -107,6 +108,8 @@ local function state(player, full)
 		giftGold = data.giftGold == true and (data.gold or 0) > 0,
 		cal = Away.calReady(data, os.time()), -- the Daily Prize waiting to be collected (0 = none today)
 		free = data.free,
+		-- the second free squishy is at the tent, not the machine (Mac, 2026-12-26: "Have a free squishy at the tent")
+		tentWait = type(data.tentGift) == "table" and data.opened >= 1 and data.free > 0,
 		opened = data.opened,
 		pityLeft = Config.PityEvery - data.pity,
 		dex = Squishies.dexCount(data.inv),
@@ -370,52 +373,9 @@ local function nearMachine(player)
 	return (hrp.Position - world.machine.PrimaryPart.Position).Magnitude <= Config.MachineRange
 end
 
-OpenCapsule.OnServerInvoke = function(player, kind)
-	local gold = kind == "gold"
-	local data = Data.get(player)
-	if not data then
-		return { error = "Loading..." }
-	end
-	local now = os.clock()
-	if lastOpen[player] and now - lastOpen[player] < 1 then
-		return { error = "Slow down!" }
-	end
-	if not nearMachine(player) then
-		return { error = "Get closer!" }
-	end
-	local wasFree = not gold and data.free > 0
-	local id, rarity
-	if gold then
-		-- a Gold capsule already paid for with Robux (ProcessReceipt). It never touches Coins, free capsules
-		-- or the lucky streak.
-		if (data.gold or 0) < 1 then
-			return { error = "Buy a Gold capsule first" }
-		end
-		lastOpen[player] = now
-		id, rarity = rollGold()
-		data.gold -= 1
-		data.giftGold = false
-		data.opened += 1
-	else
-		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
-		local usePaid = not wasFree and (data.paid or 0) > 0
-		local price = Config.basicPrice(boughtCount(data))
-		if not wasFree and not usePaid and data.coins < price then
-			return { error = "Not enough Coins" }
-		end
-		lastOpen[player] = now
-		id, rarity = roll(data)
-		if wasFree then
-			data.free -= 1
-		elseif usePaid then
-			data.paid -= 1
-		else
-			data.bought = boughtCount(data) + 1
-			data.coins -= price
-		end
-		data.opened += 1
-		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
-	end
+-- Puts one squishy in the player's collection and builds the reveal card's facts. Used by the machine and
+-- by the free squishy that waits at the tent.
+local function grant(player, data, id, rarity, wasFree, gold, look)
 	local row = data.inv[id]
 	if not row then
 		row = { 0, 0, 0, 0, 0 }
@@ -424,7 +384,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	local isNew = row[rarity] == 0
 	row[rarity] += 1
 	-- its colour
-	local look = pickLook(id)
+	look = look or pickLook(id)
 	local looks = Builder.looks(id)
 	local cols = data.colours[id]
 	if not cols then
@@ -442,6 +402,9 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	end
 	data.unstocked += 1
 	funnel(player, data, CAPSULE_STEP[data.opened])
+	if data.funnel == 4 and data.tut >= 2 then
+		funnel(player, data, 5) -- the shelf was stocked before the third capsule (the tent squishy came second)
+	end
 	if data.tut == 0 and data.free == 0 then
 		data.tut = 1
 	end
@@ -493,6 +456,58 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity) * lookShare(id, look)) + 0.5),
 		state = s,
 	}
+end
+
+OpenCapsule.OnServerInvoke = function(player, kind)
+	local gold = kind == "gold"
+	local data = Data.get(player)
+	if not data then
+		return { error = "Loading..." }
+	end
+	local now = os.clock()
+	if lastOpen[player] and now - lastOpen[player] < 1 then
+		return { error = "Slow down!" }
+	end
+	if not nearMachine(player) then
+		return { error = "Get closer!" }
+	end
+	if not gold and type(data.tentGift) == "table" and data.opened >= 1 and data.free > 0 then
+		return { error = "Your free squishy is at your tent!" }
+	end
+	local wasFree = not gold and data.free > 0
+	local id, rarity
+	if gold then
+		-- a Gold capsule already paid for with Robux (ProcessReceipt). It never touches Coins, free capsules
+		-- or the lucky streak.
+		if (data.gold or 0) < 1 then
+			return { error = "Buy a Gold capsule first" }
+		end
+		lastOpen[player] = now
+		id, rarity = rollGold()
+		data.gold -= 1
+		data.giftGold = false
+		data.opened += 1
+	else
+		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
+		local usePaid = not wasFree and (data.paid or 0) > 0
+		local price = Config.basicPrice(boughtCount(data))
+		if not wasFree and not usePaid and data.coins < price then
+			return { error = "Not enough Coins" }
+		end
+		lastOpen[player] = now
+		id, rarity = roll(data)
+		if wasFree then
+			data.free -= 1
+		elseif usePaid then
+			data.paid -= 1
+		else
+			data.bought = boughtCount(data) + 1
+			data.coins -= price
+		end
+		data.opened += 1
+		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
+	end
+	return grant(player, data, id, rarity, wasFree, gold)
 end
 
 -- Dev mode (Mac: "Give me a dev mode or something only I can do or see"). Only the account that owns the game:
@@ -553,11 +568,36 @@ end
 
 ---------------------------------------------------------------- tent shops
 
+-- The second of a new player's three free squishies waits on their tent shelf from the moment they join
+-- (Mac, 2026-12-26: "Have a free squishy at the tent. Setup the player with a squishy on the case").
+-- It is picked with the capsule machine's own odds, never one of the starters, so it differs from the first.
+local function tentGift(data)
+	if data.tentGift == true then
+		if data.opened > 0 or data.free < 2 then
+			data.tentGift = false
+		else
+			local id, rarity
+			repeat
+				rarity = pickRarity(1)
+				local pool = Squishies.pool(rarity)
+				id = pool[rng:NextInteger(1, #pool)].id
+			until not table.find(Config.StarterChoices, id)
+			data.tentGift = { id, rarity, pickLook(id) }
+		end
+	end
+	return type(data.tentGift) == "table" and data.tentGift or nil
+end
+
 local function showShelf(tent, player, data)
+	local gift = data and tentGift(data)
 	for i, slot in tent.slots do
 		local item = data and data.shelf[i]
+		local waiting = gift ~= nil and i == #data.shelf + 1
+		if waiting then
+			item = gift
+		end
 		slot:SetAttribute("Owner", player and player.UserId or 0)
-		slot:SetAttribute("Look", item and data.look[item[1]] or 1)
+		slot:SetAttribute("Look", item and (waiting and gift[3] or data.look[item[1]]) or 1)
 		slot:SetAttribute("Rarity", item and item[2] or 0)
 		slot:SetAttribute("Squishy", item and item[1] or "")
 	end
@@ -569,6 +609,16 @@ local function stock(player)
 	if not data or not tent then
 		return
 	end
+	-- the squishy that was waiting here becomes yours as your first one goes on the shelf
+	local gift = data.opened >= 1 and data.free > 0 and tentGift(data) or nil
+	local card
+	if gift then
+		data.tentGift = false
+		data.free -= 1
+		data.opened += 1
+		data.pity = gift[2] >= Config.PityRarity and 0 or data.pity + 1
+		card = grant(player, data, gift[1], gift[2], true, false, gift[3])
+	end
 	local all = ranked(data)
 	data.shelf = {}
 	for i = 1, math.min(Config.ShelfSlots, #all) do
@@ -578,13 +628,21 @@ local function stock(player)
 	local first = data.tut < 2 and #data.shelf > 0
 	if first then
 		data.tut = 2
-		funnel(player, data, 5)
+		if (data.funnel or 0) >= 4 then
+			funnel(player, data, 5)
+		end
 	end
 	showShelf(tent, player, data)
 	showDecor(player) -- the trophy case and upstairs spots show the same ranking
 	push(player)
+	if card then
+		card.state = state(player, true)
+		TentGift:FireClient(player, card)
+	end
 	if first then
-		ShowDex:FireClient(player)
+		if not card then
+			ShowDex:FireClient(player) -- the tent squishy's card is the moment; the Dex does not open over it
+		end
 		-- said once, a little after the first stocking, so a new player knows what tomorrow brings
 		task.delay(25, function()
 			if player.Parent and Data.get(player) == data and (data.cal or 0) == 1 then
@@ -599,7 +657,7 @@ StockShelf.OnServerEvent:Connect(function(player)
 	local data, tent = Data.get(player), tentOf[player]
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if data and tent and hrp and data.unstocked > 0 and (hrp.Position - tent.shelf.Position).Magnitude <= 24 then
+	if data and tent and hrp and (data.unstocked > 0 or (data.opened >= 1 and data.free > 0 and type(data.tentGift) == "table")) and (hrp.Position - tent.shelf.Position).Magnitude <= 24 then
 		stock(player)
 	end
 end)

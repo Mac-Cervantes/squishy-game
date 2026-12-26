@@ -22,6 +22,7 @@ local function fresh()
 		shelf = {}, -- list of { id, rarity }
 		unstocked = 0, -- squishies got since the shelf was last stocked
 		tut = 0, -- 0 opening capsules, 1 go stock your shelf, 2 done
+		tentGift = true, -- the second free squishy waits on the tent shelf: true = not picked yet, a table { id, rarity, look } = waiting, false = claimed or a player from before it existed
 		buddy = "", -- the squishy that follows you around ("" = none)
 		offered = false, -- true once the one-time Starter Decor Pack offer has been shown
 		jobs = {}, -- jobs[name] = true for the four first-visit jobs: squish, buddy, emoji, peek
@@ -72,6 +73,9 @@ function Data.load(player)
 		data = fresh()
 	elseif data.funnel == nil and (data.opened or 0) > 0 then
 		data.funnel = 99 -- played before the funnel was counted: never count them half way through
+	end
+	if data.tentGift == nil and (data.opened or 0) > 0 then
+		data.tentGift = false -- started before the tent squishy existed: their free capsules stay at the machine
 	end
 	for k, v in fresh() do
 		if data[k] == nil then
