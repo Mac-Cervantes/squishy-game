@@ -1,0 +1,165 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<!-- Sample picture only: one tent's inside redrawn as a cozy room, on top of the scene the test dumped
+     (scene.json). Nothing here is in the game. Furniture is drawn straight in this page. -->
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1560), H = +(q.get('h') || 720);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d2a);
+scene.add(new THREE.HemisphereLight(0xfff1e6, 0xd9b8c8, 1.15));
+const geoBall = new THREE.SphereGeometry(0.5, 40, 26), geoBox = new THREE.BoxGeometry(1, 1, 1);
+const geoCylX = new THREE.CylinderGeometry(0.5, 0.5, 1, 40); geoCylX.rotateZ(Math.PI / 2);
+const geoCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 48);
+const mats = new Map();
+function mat(p) {
+  const k = p.c.join() + p.m + p.t; if (mats.has(k)) return mats.get(k);
+  const c = new THREE.Color().setRGB(p.c[0], p.c[1], p.c[2], THREE.SRGBColorSpace); let m;
+  if (p.m === 'Neon') m = new THREE.MeshBasicMaterial({ color: c });
+  else m = new THREE.MeshStandardMaterial({ color: c, roughness: p.m === 'Metal' ? .35 : .7, metalness: p.m === 'Metal' ? .3 : 0 });
+  if (p.t > 0) { m.transparent = true; m.opacity = 1 - p.t; m.depthWrite = false; }
+  mats.set(k, m); return m;
+}
+const parts = await (await fetch('scene.json')).json();
+// the first player's tent: its floor gives the frame
+const floors = parts.filter(p => p.z[0] === 20 && Math.abs(p.z[1] - 0.4) < 1e-6 && p.z[2] === 15)
+  .sort((a, b) => Math.hypot(a.p[0] - 13.3, a.p[2] - 66.7) - Math.hypot(b.p[0] - 13.3, b.p[2] - 66.7));
+const F = floors[0], R = F.r;
+const frame = new THREE.Matrix4().set(R[0], R[1], R[2], F.p[0], R[3], R[4], R[5], F.p[1] + 0.2, R[6], R[7], R[8], F.p[2], 0, 0, 0, 1);
+const inv = frame.clone().invert();
+const tmp = new THREE.Vector3();
+for (const p of parts) {
+  const l = tmp.set(...p.p).applyMatrix4(inv);
+  const inside = Math.abs(l.x) < 9.55 && l.z > -7.45 && l.z < 6.95 && l.y > -0.1 && l.y < 9.95 && p !== F;
+  const squishy = Math.abs(l.x) < 7.2 && l.z > 4.3 && l.z < 6.75 && !(p.t >= 0.5 && Math.max(...p.z) > 5) && !(p.m === 'Neon' && Math.max(...p.z) > 2);
+  if (inside && !squishy) continue;
+  if (l.z < -7.45 && l.z > -16 && Math.abs(l.x) < 13 && l.y < 9.6) continue; // clear the doorway of ropes, arch and cases
+  const geo = p.s === 'Ball' || p.s === 'Ellipsoid' ? geoBall : p.s === 'Cylinder' ? geoCylX : geoBox;
+  const m = new THREE.Mesh(geo, mat(p)); const r = p.r; let s = p.z;
+  if (p.s === 'Ball') { const d = Math.min(...s); s = [d, d, d]; }
+  m.matrixAutoUpdate = false;
+  m.matrix.set(r[0], r[1], r[2], p.p[0], r[3], r[4], r[5], p.p[1], r[6], r[7], r[8], p.p[2], 0, 0, 0, 1).multiply(new THREE.Matrix4().makeScale(s[0], s[1], s[2]));
+  m.receiveShadow = true; if (inside) m.castShadow = true;
+  scene.add(m);
+}
+
+// ---- the cozy room, in the tent's own frame: x across, y up from the floor, z toward the back wall ----
+const room = new THREE.Group(); room.matrixAutoUpdate = false; room.matrix.copy(frame); scene.add(room);
+const cm = new Map();
+function M(hex, o = {}) {
+  const k = hex + JSON.stringify(o); if (cm.has(k)) return cm.get(k);
+  const m = o.glow ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshStandardMaterial({ color: hex, roughness: o.rough ?? .85 });
+  if (o.op) { m.transparent = true; m.opacity = o.op; m.depthWrite = false; }
+  cm.set(k, m); return m;
+}
+function add(geo, x, y, z, sx, sy, sz, hex, o = {}) {
+  const m = new THREE.Mesh(geo, M(hex, o)); m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz;
+  m.castShadow = !o.glow && !o.flat; m.receiveShadow = true; room.add(m); return m;
+}
+const box = (...a) => add(geoBox, ...a), ball = (...a) => add(geoBall, ...a), cyl = (...a) => add(geoCyl, ...a);
+const PINK = 0xf9c6d3, ROSE = 0xf29bb5, CREAM = 0xfff6ea, MINT = 0xbfe8d6, LILAC = 0xd9c8f5, BUTTER = 0xffe6a3, SKY = 0xbfe0f7, WOOD = 0xe9c9a4, WHITE = 0xffffff, LEAF = 0x7fc29b;
+
+// floor: pale boards
+box(0, 0.03, -0.25, 19.2, 0.06, 14.4, 0xf1dcc2, { flat: 1 });
+for (let i = -9; i <= 9; i += 1.6) box(i, 0.065, -0.25, 0.05, 0.01, 14.4, 0xdcc1a2, { flat: 1 });
+// wallpaper on the three walls: cream panelling below, soft pink above with little dots, the tent stripes left showing on top
+function wall(side) {
+  const back = side === 0, len = back ? 19.2 : 14.3;
+  const put = (u, y, w, h, d, hex, o) => back ? box(u, y, 6.95 - d / 2, w, h, d, hex, o) : box(side * (9.55 - d / 2), y, u - 0.25, d, h, w, hex, o);
+  put(0, 1.5, len, 3, 0.1, CREAM, { flat: 1 });
+  put(0, 5.7, len, 5.4, 0.08, PINK, { flat: 1 });
+  put(0, 3.05, len, 0.22, 0.2, WHITE);
+  put(0, 0.3, len, 0.5, 0.18, WHITE);
+  put(0, 8.45, len, 0.2, 0.2, WHITE);
+  for (let u = -len / 2 + 1.2; u < len / 2; u += 2.4) put(u, 1.6, 0.08, 2.5, 0.14, 0xf3e6d6, { flat: 1 });
+  for (let r = 0; r < 4; r++) for (let u = -len / 2 + 0.8 + (r % 2) * 0.7; u < len / 2 - 0.3; u += 1.4) {
+    const y = 3.9 + r * 1.25;
+    if (back) ball(u, y, 6.86, 0.26, 0.26, 0.05, WHITE, { flat: 1 }); else ball(side * 9.46, y, u - 0.25, 0.05, 0.26, 0.26, WHITE, { flat: 1 });
+  }
+}
+wall(0); wall(-1); wall(1);
+
+// the squishy shelf: a white cubby unit under the eight squishies already on show
+for (const y of [2.6, 6.1]) box(0, y - 0.02, 5.6, 15.2, 0.3, 2.5, WHITE);
+box(0, 9.05, 5.6, 15.6, 0.3, 2.6, WHITE);
+box(0, 0.35, 5.6, 15.2, 0.7, 2.5, WHITE);
+for (const x of [-7.6, -3.5, 0, 3.5, 7.6]) box(x, 4.7, 5.6, 0.28, 9, 2.5, WHITE);
+box(0, 4.7, 6.8, 15.2, 9, 0.1, 0xfde3ea, { flat: 1 });
+for (let i = 0; i < 4; i++) { // two drawers per cubby along the bottom, with heart-pink knobs
+  const x = -5.4 + i * 3.6; box(x, 1.45, 4.25, 3.1, 1.6, 0.14, [MINT, LILAC, BUTTER, SKY][i]); ball(x, 1.45, 4.14, 0.34, 0.34, 0.2, ROSE);
+}
+box(0, 1.5, 5.3, 15, 1.9, 2.0, WHITE);
+
+// big soft rug
+cyl(0.6, 0.1, -1.4, 10.4, 0.1, 8.2, CREAM, { flat: 1, rough: 1 });
+cyl(0.6, 0.13, -1.4, 8.6, 0.1, 6.6, 0xfbd3dd, { flat: 1, rough: 1 });
+cyl(0.6, 0.16, -1.4, 6.6, 0.1, 4.8, CREAM, { flat: 1, rough: 1 });
+for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; ball(0.6 + Math.cos(a) * 5.2, 0.12, -1.4 + Math.sin(a) * 4.1, 0.55, 0.22, 0.55, CREAM, { flat: 1 }); }
+
+// daybed along the left wall, heaped with cushions and a plush throw
+box(-7.6, 0.75, 0.2, 3.6, 0.5, 7.6, WHITE);
+for (const z of [-3.3, 3.7]) for (const x of [-9.1, -6.1]) cyl(x, 0.25, z, 0.35, 0.5, 0.35, WOOD);
+box(-7.6, 1.45, 0.2, 3.4, 1.0, 7.4, LILAC, { rough: 1 });
+box(-9.2, 2.7, 0.2, 0.45, 2.8, 7.6, WHITE);
+for (const z of [-3.6, 4.0]) { box(-7.6, 1.75, z, 3.6, 1.7, 0.36, WHITE); ball(-5.85, 2.75, z, 0.55, 0.55, 0.55, WHITE); }
+ball(-8.5, 2.75, 2.9, 1.2, 1.9, 1.9, ROSE, { rz: 0.25 }); ball(-8.45, 2.7, 1.3, 1.1, 1.8, 1.8, BUTTER, { rz: 0.25 });
+ball(-8.5, 2.75, -0.3, 1.2, 1.9, 1.9, MINT, { rz: 0.25 }); ball(-8.45, 2.7, -2.0, 1.1, 1.8, 1.8, WHITE, { rz: 0.25 });
+ball(-7.2, 2.3, 0.6, 1.5, 1.2, 1.5, 0xffd6e2);
+box(-6.6, 1.99, -2.0, 2.2, 0.12, 2.3, 0xfde3ea, { rough: 1 }); box(-5.84, 1.35, -2.0, 0.12, 1.4, 2.3, 0xfde3ea, { rough: 1 });
+// cream ceiling
+box(0, 9.97, -0.25, 19.2, 0.06, 14.4, CREAM, { flat: 1 });
+
+// tea corner on the right: round table, two poufs, cake stand and teapot
+cyl(5.6, 1.9, -2.6, 3.3, 0.22, 3.3, WHITE); cyl(5.6, 1.0, -2.6, 0.45, 1.8, 0.45, WHITE); cyl(5.6, 0.12, -2.6, 1.7, 0.16, 1.7, WHITE);
+cyl(5.6, 2.03, -2.6, 2.3, 0.05, 2.3, 0xfde3ea, { flat: 1 });
+cyl(5.2, 2.15, -2.4, 1.0, 0.08, 1.0, WHITE); cyl(5.2, 2.45, -2.4, 0.8, 0.5, 0.8, 0xffd6e2); cyl(5.2, 2.74, -2.4, 0.84, 0.1, 0.84, CREAM); ball(5.2, 2.9, -2.4, 0.25, 0.25, 0.25, 0xe8506e);
+ball(6.4, 2.45, -3.0, 0.75, 0.7, 0.75, MINT); cyl(6.4, 2.82, -3.0, 0.3, 0.1, 0.3, WHITE); ball(6.4, 2.92, -3.0, 0.14, 0.14, 0.14, ROSE); cyl(6.85, 2.5, -3.0, 0.5, 0.12, 0.12, MINT, { rz: 1.0 });
+cyl(6.2, 2.18, -1.9, 0.42, 0.3, 0.42, WHITE); cyl(4.6, 2.18, -3.3, 0.42, 0.3, 0.42, WHITE);
+ball(3.3, 0.75, -3.6, 2.2, 1.5, 2.2, MINT, { rough: 1 }); ball(3.3, 1.45, -3.6, 0.3, 0.14, 0.3, WHITE);
+ball(2.9, 0.75, 1.9, 2.2, 1.5, 2.2, BUTTER, { rough: 1 }); ball(2.9, 1.45, 1.9, 0.3, 0.14, 0.3, WHITE);
+
+// window on the right wall with tied-back curtains and a flower box
+box(9.42, 5.6, -1.6, 0.1, 3.6, 3.6, 0x2a2f66, { flat: 1 });
+for (const [y, z] of [[6.5, -2.5], [5.2, -0.9], [6.2, -1.1], [4.8, -2.3]]) ball(9.36, y, z, 0.04, 0.12, 0.12, 0xfff2b0, { glow: 1 });
+ball(9.36, 6.3, -1.9, 0.04, 0.7, 0.7, 0xfff7d6, { glow: 1 }); // moon
+box(9.36, 5.6, -1.6, 0.18, 3.9, 0.16, WHITE); box(9.36, 5.6, -1.6, 0.18, 0.16, 3.9, WHITE);
+for (const [y, z, h, w] of [[7.5, -1.6, 0.25, 4.1], [3.7, -1.6, 0.25, 4.1]]) box(9.34, y, z, 0.24, h, w, WHITE);
+for (const z of [-3.55, 0.35]) box(9.34, 5.6, z, 0.24, 4.0, 0.25, WHITE);
+cyl(9.2, 7.85, -1.6, 0.14, 5.2, 0.14, WOOD, { rx: Math.PI / 2 });
+for (const s of [-1, 1]) { const z = -1.6 + s * 2.05; box(9.15, 6.5, z, 0.2, 2.6, 1.1, ROSE, { rough: 1 }); box(9.15, 4.55, z + s * 0.25, 0.2, 1.5, 0.6, ROSE, { rough: 1 }); box(9.12, 5.3, z + s * 0.1, 0.26, 0.2, 0.75, WHITE); }
+box(9.1, 3.35, -1.6, 0.7, 0.5, 3.6, WHITE);
+for (let i = 0; i < 6; i++) { const z = -3.1 + i * 0.6; ball(9.05, 3.75, z, 0.5, 0.45, 0.5, LEAF); ball(9.0, 4.0, z, 0.3, 0.3, 0.3, [ROSE, BUTTER, WHITE][i % 3]); }
+
+// floor lamp by the tea corner and a potted plant
+cyl(8.2, 0.12, 3.2, 1.2, 0.15, 1.2, WHITE); cyl(8.2, 2.6, 3.2, 0.14, 5, 0.14, WHITE);
+const shade = add(new THREE.CylinderGeometry(0.35, 0.5, 1, 40), 8.2, 5.6, 3.2, 2.2, 1.5, 2.2, 0xfff0c9, { glow: 1 });
+cyl(8.4, 0.6, -5.9, 1.3, 1.1, 1.3, 0xfde3ea); for (const [x, y, z, s] of [[0, 2.0, 0, 1.7], [-0.5, 2.8, 0.3, 1.2], [0.5, 2.9, -0.2, 1.3], [0, 3.6, 0, 1.0]]) ball(8.4 + x, y, -5.9 + z, s, s, s, LEAF);
+
+// framed pictures on the left wall above the daybed, and a heart mirror
+for (const [z, y, c, w] of [[2.2, 6.3, MINT, 1.7], [-0.6, 6.3, BUTTER, 1.7], [-3.4, 6.3, SKY, 1.7]]) { box(-9.4, y, z, 0.14, w + 0.4, w + 0.4, WHITE); box(-9.34, y, z, 0.1, w, w, c, { flat: 1 }); ball(-9.28, y, z, 0.06, w * 0.55, w * 0.55, ROSE, { flat: 1 }); }
+// fairy lights draped along the tops of the walls
+function fairy(x0, z0, x1, z1, n) { for (let i = 0; i <= n; i++) { const t = i / n, sag = Math.sin((t * 3 % 1) * Math.PI) * 0.45;
+  ball(x0 + (x1 - x0) * t, 8.15 - sag, z0 + (z1 - z0) * t, 0.26, 0.26, 0.26, [0xfff1b8, 0xffd9e6, 0xfff1b8, 0xd8f5e6][i % 4], { glow: 1 }); } }
+fairy(-9.3, -7, -9.3, 6.7, 18); fairy(9.3, -7, 9.3, 6.7, 18);
+// bunting across the back, above the shelf
+// paper lanterns from the ceiling
+for (const [x, z, s, c, d] of [[0.6, -2.4, 1.6, 0xfff3d6, 0.9], [-1.8, -3.4, 1.1, 0xffdbe6, 1.2], [2.8, -3.0, 1.2, 0xdff5ea, 1.3]]) {
+  ball(x, 9.9 - d, z, s, s * 0.9, s, c, { glow: 1 }); cyl(x, 9.9 - d / 2 + s * 0.2, z, 0.05, d - s * 0.4, 0.05, WHITE); }
+
+// warm light inside
+for (const [x, y, z, i] of [[0.6, 6.6, -2.0, 42], [8.0, 5.4, 2.6, 26], [-6.5, 6, -1, 18], [0, 5, 3.6, 22]]) {
+  const l = new THREE.PointLight(0xffe2c4, i, 30, 1.7); l.position.set(x, y, z); room.add(l);
+  if (i === 42) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.002; l.shadow.radius = 6; } }
+
+const at = (q.get('at') || '0.4,5.8,-15').split(',').map(Number), look = (q.get('look') || '0,4.3,4').split(',').map(Number);
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 62), W / H, 0.2, 2000);
+cam.position.copy(new THREE.Vector3(...at).applyMatrix4(frame)); cam.lookAt(new THREE.Vector3(...look).applyMatrix4(frame));
+renderer.render(scene, cam);
+window.done = true;
+</script></body></html>
