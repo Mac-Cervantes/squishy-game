@@ -1359,6 +1359,30 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 		end
 	end)
 end)
+-- A squishy won outside a capsule (the Capsule Drop grand prize): its reveal card opens by itself, once the
+-- ride is over and no other card is up. (Mac: "it should just pop up")
+Remotes:WaitForChild("PrizeReveal").OnClientEvent:Connect(function(info)
+	if type(info) ~= "table" then
+		return
+	end
+	for _ = 1, 100 do
+		if not opening and not Panels.isOpen() and player:GetAttribute("Riding") ~= true then
+			break
+		end
+		task.wait(0.2)
+	end
+	if opening then
+		return
+	end
+	opening = true
+	refresh()
+	setControls(false)
+	Opening.play(playerGui, info, { doneText = "Done" })
+	setControls(true)
+	opening = false
+	refresh()
+	ShowOff:FireServer()
+end)
 -- Dev mode: a spanner button only the game's owner gets (the server sets the "Dev" attribute and checks every
 -- request). It opens a row of previews: one per star count and a dragon.
 local devRow

@@ -1153,6 +1153,23 @@ print("== the two capsule rides")
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
 	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and one Chicken Dinner squishy, which no capsule holds")
 	do
+		pump(1)
+		local opening = gui:FindFirstChild("Opening")
+		check(opening ~= nil and opening.Enabled == true, "the Chicken Dinner's reveal opens by itself after the ride")
+		local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+		for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.3) end
+		pump(5)
+		local card = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") and button(d, "Done") ~= nil end)
+		local lines = {}
+		if card then for _, d in card:GetDescendants() do if d.ClassName == "TextLabel" then table.insert(lines, textOf(d)) end end end
+		local text = table.concat(lines, " | ")
+		check(card ~= nil and string.find(text, "Chicken Dinner", 1, true) ~= nil and string.find(text, "grand prize", 1, true) ~= nil and string.find(text, "Odds", 1, true) == nil, "its card names the prize and where it came from, with no odds line (" .. text .. ")")
+		if card then button(card, "Done").MouseButton1Click:Fire() end
+		pump(1)
+		check(opening.Enabled == false, "and Done closes it")
+	end
+	R.Toast.OnClientEvent:Connect(function(text) LAST_TOAST = text end)
+	do
 		local inPool = false
 		for r = 1, 6 do for _, sq in Squishies.pool(r) do if sq.id == "Chicken Dinner" then inPool = true end end end
 		check(not inPool, "the Chicken Dinner is in no capsule pool")
@@ -1165,6 +1182,7 @@ print("== the two capsule rides")
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
 	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and no second Chicken Dinner")
+	check(string.find(tostring(LAST_TOAST), "Grand prize again in", 1, true) ~= nil, "and it says how long until the next one (" .. tostring(LAST_TOAST) .. ")")
 	Data.get(me).free = freeBefore
 	;(function()
 		local movers = {}

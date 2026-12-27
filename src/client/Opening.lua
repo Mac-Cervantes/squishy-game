@@ -200,7 +200,11 @@ local function fillCard(info, opts)
 	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
 	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
 	-- the server's number counts both rolls: this squishy at these stars, in this colour
-	line(card, "Odds 1:" .. string.reverse((string.gsub(string.reverse(tostring(info.oneIn)), "(%d%d%d)", "%1,"):gsub(",$", ""))), 7, 0.055)
+	if info.note then -- a prize that no capsule holds has no odds; say where it came from
+		line(card, info.note, 7, 0.055)
+	else
+		line(card, "Odds 1:" .. string.reverse((string.gsub(string.reverse(tostring(info.oneIn)), "(%d%d%d)", "%1,"):gsub(",$", ""))), 7, 0.055)
+	end
 	if info.newLook then
 		line(card, "🎨 New colour!", 7, 0.06, Ui.Pink)
 	end

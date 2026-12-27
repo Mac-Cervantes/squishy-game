@@ -46,6 +46,7 @@ local PressSquishy = remote("RemoteFunction", "PressSquishy") -- client: press f
 local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press just made this (userId, id, new rarity); every client plays the slam
 local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Collect on the welcome-back card
 local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
+local PrizeReveal = remote("RemoteEvent", "PrizeReveal") -- server: you just won this squishy outside a capsule; play its reveal card
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -277,6 +278,10 @@ Rides.onGrand = function(player)
 	end
 	local now = os.time()
 	if now - (data.grandAt or 0) < Config.RideGrandMinutes * 60 then
+		-- (Mac: "Chicken dinner prize doesn't work I won but I never got it") A win inside the wait used to
+		-- give nothing and say nothing, which looked broken. It still gives nothing, but says when.
+		local minutes = math.max(1, math.ceil((Config.RideGrandMinutes * 60 - (now - (data.grandAt or 0))) / 60))
+		Toast:FireClient(player, "⭐ Grand prize again in " .. tostring(minutes) .. " min")
 		return false
 	end
 	data.grandAt = now
@@ -307,6 +312,19 @@ Rides.onGrand = function(player)
 	end
 	push(player, true)
 	Toast:FireClient(player, "Winner winner, Chicken Dinner! You won the bucket and a free capsule!")
+	-- (Mac: "it should just pop up") The bucket's reveal card opens by itself once the ride has set the
+	-- player down, the same card a capsule ends on.
+	local count = row[1]
+	task.delay(2.6, function()
+		if player.Parent and Data.get(player) == data then
+			lastPull[player] = { id, 1, os.clock(), 1 }
+			PrizeReveal:FireClient(player, {
+				id = id, rarity = 1, isNew = isNew, look = 1, lookName = "Classic", newLook = false,
+				count = count, setLeft = 0, wasFree = true, note = "⭐ Capsule Drop grand prize",
+				state = state(player, true),
+			})
+		end
+	end)
 	return true
 end
 
