@@ -138,15 +138,17 @@ function TentDecor.room(m, cf, colour)
 	ceiling.Name = "Ceiling"
 
 	-- the cubby shelf
-	for _, y in { 2.95, 6.45 } do
+	-- each cubby is 4 studs clear, so a squishy floats in the middle with room over its head
+	-- (they were 3.2 and 2.7, and heads poked into the board above: Mac "The heads are clipping")
+	for _, y in { 2.95, 7.25 } do
 		block(f, Vector3.new(14.3, 0.3, 2.5), cf * CFrame.new(0, y, 5.6), T.trim).Name = "Board"
 	end
-	block(f, Vector3.new(14.6, 0.3, 2.6), cf * CFrame.new(0, 9.45, 5.6), T.trim)
+	block(f, Vector3.new(14.6, 0.3, 2.6), cf * CFrame.new(0, 11.55, 5.6), T.trim)
 	solid(block(f, Vector3.new(14.3, 2.4, 2.3), cf * CFrame.new(0, 1.6, 5.65), T.trim))
 	for _, x in { -7, -3.5, 0, 3.5, 7 } do
-		block(f, Vector3.new(0.28, 9.2, 2.5), cf * CFrame.new(x, 5, 5.6), T.trim)
+		block(f, Vector3.new(0.28, 11.3, 2.5), cf * CFrame.new(x, 6.05, 5.6), T.trim)
 	end
-	tint("back", block(f, Vector3.new(14.3, 6.4, 0.1), cf * CFrame.new(0, 6.3, 6.85), T.back))
+	tint("back", block(f, Vector3.new(14.3, 8.3, 0.1), cf * CFrame.new(0, 7.25, 6.85), T.back))
 	for i = 0, 3 do
 		local x = -5.25 + i * 3.5
 		block(f, Vector3.new(3, 1.6, 0.14), cf * CFrame.new(x, 1.75, 4.45), T.soft[i + 1])
@@ -389,7 +391,7 @@ end
 
 function build.Neon(f, cf, ctx)
 	-- on the back wall, above the shelf
-	local y = 11.6
+	local y = 12.9
 	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, y, 6.8), rgb(40, 30, 60))
 	words(board, Enum.NormalId.Front, "SQUISHY!", rgb(255, 120, 200))
 	for _, sx in { -1, 1 } do

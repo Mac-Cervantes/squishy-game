@@ -974,6 +974,19 @@ end)
 local SHELF_SCALE = 0.72 -- was 0.62 (Mac: "Maybe make the squishies a little bigger too")
 local shelf = {} -- [slot part] = { obj, squash, vel }
 
+-- Where a squishy goes on its spot and how big. In a shop cubby (the spot has a Cubby height) it floats in the
+-- middle (Mac: "center them kinda like floating in the middle") and a very tall one is shrunk to fit, so no
+-- head pokes into the board above. Other spots (trophy cases, the upstairs shelf) stand it on the spot.
+local function shelfSpot(slot, obj)
+	local cubby = slot:GetAttribute("Cubby")
+	local tall = obj.height * (obj.baseScale or 1)
+	if type(cubby) ~= "number" or tall <= 0 then
+		return slot.CFrame, SHELF_SCALE
+	end
+	local scale = math.min(SHELF_SCALE, (cubby - 0.5) / tall)
+	return slot.CFrame * CFrame.new(0, (cubby - tall * scale) / 2, 0), scale
+end
+
 local function fillSlot(slot)
 	local old = shelf[slot]
 	if old then
@@ -986,7 +999,9 @@ local function fillSlot(slot)
 	end
 	local obj = Builder.build(id, rarity, { look = slot:GetAttribute("Look") })
 	local rec = { obj = obj, squash = 0.3, vel = 0, slot = slot, moving = true }
-	Builder.place(obj, slot.CFrame, SHELF_SCALE, Vector3.new(1, 0.3, 1))
+	local at, size = shelfSpot(slot, obj)
+	rec.at, rec.size = at, size
+	Builder.place(obj, at, size, Vector3.new(1, 0.3, 1))
 	obj.model.Parent = slot
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 40
@@ -1001,7 +1016,7 @@ local function fillSlot(slot)
 	tag.Size = UDim2.fromScale(1.9, 0.44)
 	-- measured from its full standing height: when this runs it has just been placed squashed flat, and
 	-- going by that size put the label over its face
-	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.height * SHELF_SCALE * (obj.baseScale or 1) / 2 - 0.24, 0)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.height * size * (obj.baseScale or 1) / 2 - 0.24, 0)
 	tag.StudsOffset = Vector3.new(0, 0, 0.3)
 	tag.MaxDistance = 30
 	tag.LightInfluence = 0
@@ -1429,10 +1444,10 @@ RunService.RenderStepped:Connect(function(dt)
 			rec.vel *= math.max(0, 1 - 8 * dt)
 			rec.squash = math.clamp(rec.squash + rec.vel * dt, 0.3, 1.5)
 			local wide = 1 / math.sqrt(rec.squash)
-			Builder.place(rec.obj, slot.CFrame, SHELF_SCALE, Vector3.new(wide, rec.squash, wide))
+			Builder.place(rec.obj, rec.at, rec.size, Vector3.new(wide, rec.squash, wide))
 			if math.abs(rec.vel) < 0.02 and math.abs(1 - rec.squash) < 0.005 then
 				rec.moving = false
-				Builder.place(rec.obj, slot.CFrame, SHELF_SCALE)
+				Builder.place(rec.obj, rec.at, rec.size)
 			end
 		end
 		if animated then

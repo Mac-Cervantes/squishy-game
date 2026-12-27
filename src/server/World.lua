@@ -387,7 +387,7 @@ local function tent(i)
 	local room = TentDecor.room(m, cf, colour)
 	local slots = {}
 	for row = 0, 1 do
-		local y = 2.9 + row * 3.5
+		local y = 2.9 + row * 4.3
 		for col = 0, 3 do
 			local slot = part({
 				Name = "Slot",
@@ -402,6 +402,7 @@ local function tent(i)
 			slot:SetAttribute("Squishy", "")
 			slot:SetAttribute("Rarity", 0)
 			slot:SetAttribute("Owner", 0)
+			slot:SetAttribute("Cubby", 4) -- clear height: the client floats the squishy in the middle of it
 			CollectionService:AddTag(slot, "SquishySlot")
 			table.insert(slots, slot)
 		end
