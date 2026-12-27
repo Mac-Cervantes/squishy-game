@@ -998,15 +998,16 @@ end
 -- these at random, never the one the player got last time.
 local FUN_SLOTS = { [1] = true, [2] = true, [6] = true, [7] = true }
 local FUN = {
-	{ text = "🌈 You won a Rainbow Trail!", kind = "trail" },
-	{ text = "😀 You won a Big Head!", kind = "head", scale = 1.8 },
-	{ text = "🤏 You won a Tiny Head!", kind = "head", scale = 0.55 },
-	{ text = "✨ You won Sparkles!", kind = "sparkles" },
-	{ text = "💡 You won a Golden Glow!", kind = "glow" },
-	{ text = "🔥 You won Flames!", kind = "fire" },
-	{ text = "🫧 You won Bubbles!", kind = "bubbles" },
-	{ text = "🪩 You won Disco Lights!", kind = "disco" },
+	{ label = "🌈 Rainbow Trail", text = "🌈 You won a Rainbow Trail!", kind = "trail" },
+	{ label = "😀 Big Head", text = "😀 You won a Big Head!", kind = "head", scale = 1.8 },
+	{ label = "🤏 Tiny Head", text = "🤏 You won a Tiny Head!", kind = "head", scale = 0.55 },
+	{ label = "✨ Sparkles", text = "✨ You won Sparkles!", kind = "sparkles" },
+	{ label = "💡 Golden Glow", text = "💡 You won a Golden Glow!", kind = "glow" },
+	{ label = "🔥 Flames", text = "🔥 You won Flames!", kind = "fire" },
+	{ label = "🫧 Bubbles", text = "🫧 You won Bubbles!", kind = "bubbles" },
+	{ label = "🪩 Disco Lights", text = "🪩 You won Disco Lights!", kind = "disco" },
 }
+local RidePrize -- server to one player: you have this effect for this many seconds
 local lastFun = {} -- [player] = index into FUN
 local function funPrize(player, char)
 	local n = math.random(#FUN)
@@ -1119,6 +1120,9 @@ local function funPrize(player, char)
 	if Rides.onFun then
 		Rides.onFun(player, prize.text)
 	end
+	-- (Mac: "The winning effects should be labeled with a timer to notify the player of the lasting
+	-- effect") The player's own screen shows the effect's name and counts down the time left.
+	RidePrize:FireClient(player, prize.label, seconds)
 	task.delay(seconds, function()
 		for _, inst in made do
 			inst:Destroy()
@@ -1285,6 +1289,7 @@ function Rides.start(world, remote)
 	Players.PlayerRemoving:Connect(function(player)
 		lastFun[player] = nil
 	end)
+	RidePrize = remote("RemoteEvent", "RidePrize")
 	local RideDrop = remote("RemoteEvent", "RideDrop") -- client: let go of my capsule now
 	RideDrop.OnServerEvent:Connect(function(player)
 		local st = riders[player]

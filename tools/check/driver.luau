@@ -1096,6 +1096,10 @@ print("== the two capsule rides")
 	pump(2)
 	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-54, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
 	check(find(me.Character, function(d) return d._props.Name == "RidePrize" end) ~= nil, "a smiley slot gives a random show-off effect")
+	do
+		local label = find(hud, function(d) return d._props.Name == "RidePrize" and d.ClassName == "TextLabel" end)
+		check(label ~= nil and label.Visible == true and string.find(label.Text, "%d:%d%d") ~= nil, "and a small label names the effect with the time left (" .. tostring(label and label.Text) .. ")")
+	end
 	-- a cannon slot
 	local shoulder = Instance.new("Motor6D")
 	shoulder.Name = "RightShoulder"

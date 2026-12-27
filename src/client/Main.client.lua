@@ -1655,6 +1655,26 @@ do
 			end
 		end)
 	end)
+	-- a won ride effect: a small label at the top with its name and the time left (Mac: "labeled with a
+	-- timer to notify the player of the lasting effect"). Kept small; gone when the time is up.
+	local prizeLabel = Ui.new("TextLabel", { Name = "RidePrize", Size = UDim2.fromScale(0.26, 0.04), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.108), Text = "", TextColor3 = Color3.new(1, 1, 1), Visible = false }, hud)
+	Ui.textStroke(prizeLabel, Ui.Ink, 2)
+	local prizeRun = 0
+	Remotes:WaitForChild("RidePrize").OnClientEvent:Connect(function(label, seconds)
+		prizeRun += 1
+		local mine = prizeRun
+		local char = player.Character
+		local ends = os.clock() + seconds
+		prizeLabel.Visible = true
+		while prizeRun == mine and os.clock() < ends and player.Character == char do
+			local left = math.ceil(ends - os.clock())
+			prizeLabel.Text = string.format("%s  %d:%02d", label, left // 60, left % 60)
+			task.wait(0.25)
+		end
+		if prizeRun == mine then
+			prizeLabel.Visible = false
+		end
+	end)
 	local KEYS = { [Enum.KeyCode.A] = "left", [Enum.KeyCode.Left] = "left", [Enum.KeyCode.D] = "right", [Enum.KeyCode.Right] = "right" }
 	local function key(input, on)
 		local side = KEYS[input.KeyCode]
