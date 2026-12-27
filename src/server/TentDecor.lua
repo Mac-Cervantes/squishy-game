@@ -483,7 +483,7 @@ local function displaySpot(f, at, ctx, n)
 	local item = ctx.display[n]
 	local spot = part(f, { Name = "Slot", Size = Vector3.new(1, 0.2, 1), Transparency = 1, CFrame = at * CFrame.Angles(0, math.pi, 0) })
 	spot:SetAttribute("Squishy", item and item[1] or "")
-	spot:SetAttribute("Look", item and ctx.looks[item[1]] or 1)
+	spot:SetAttribute("Look", item and (ctx.lookFor and ctx.lookFor(item[1], item[2], ctx.looks[item[1]]) or ctx.looks[item[1]]) or 1)
 	spot:SetAttribute("Rarity", item and item[2] or 0)
 	spot:SetAttribute("Owner", ctx.ownerId)
 	CollectionService:AddTag(spot, "SquishySlot")

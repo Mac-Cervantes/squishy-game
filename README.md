@@ -53,6 +53,16 @@ Every price, chance and payout is a first guess in `src/shared/Config.lua`.
 - `src/client` - `Main` (buttons, machine, shelves, guide arrow), `Opening` (the full-screen opening),
   `Panels` (Dex and Odds windows), `Audio` (every sound and where it came from), `Ui` (helpers)
 
+## The one ladder (2026-12-26)
+
+Rarity is now one roll on one ladder: Common, Uncommon, Rare, Gold, Rainbow, Glow (`Config.Rarities`, six
+levels). Epic and Legendary are gone, and Gold, Rainbow and Glow are no longer a separate colour roll. Each
+squishy has one home tier (`tier` in `Squishies.List`) and a capsule only gives it there or as its Gold, Rainbow
+or Glow version. The dragons are the chase squishies, each with one level and a small `weight`. The Squish Press
+stops at Rare. Old saves are carried over on joining (`migrate` in Main.server.lua, `data.ladder`). The Odds
+list (`Panels.showOdds`) and the double-sided board by the machines (`World.lua`, `oddsBoard`) both read
+`Squishies.odds`. Where older notes in this file say Epic, Legendary, `min` or a colour roll, this replaces them.
+
 ## Build and publish
 
     rojo build -o SquishyCarnival.rbxl

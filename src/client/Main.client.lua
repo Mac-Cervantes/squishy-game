@@ -564,7 +564,7 @@ action.MouseButton1Click:Connect(function()
 end)
 oddsButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
-	Panels.showOdds(playerGui, state)
+	Panels.showOdds(playerGui, state, nearGold and "gold" or "basic") -- opens on the machine you are standing at
 	refresh()
 end)
 ---------------------------------------------------------------- the gift shop
@@ -878,7 +878,7 @@ Remotes:WaitForChild("Pressed").OnClientEvent:Connect(function(userId, id, rarit
 	pressConfetti:Emit(70)
 	Audio.play("pop")
 	Audio.play("horn")
-	if rarity >= 4 then
+	if rarity >= 3 then
 		Audio.play("fanfare")
 	end
 	Audio.crowd(rarity, false)
@@ -1009,9 +1009,8 @@ local function fillSlot(slot)
 	tag.Parent = obj.root
 	local plate = Ui.new("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15 }, tag)
 	Ui.corner(plate, 0.5)
-	local special = Config.Specials[Builder.special(id, obj.look) or ""]
-	Ui.stroke(plate, special and special.color or Config.Rarities[rarity].color, 2)
-	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, special)
+	Ui.stroke(plate, (Config.Rarities[rarity] or Config.Rarities[1]).color, 2)
+	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	click.MouseClick:Connect(function()
 		-- squish! with a burst that shows the rarity
 		rec.vel = -9
@@ -1031,7 +1030,7 @@ local function fillSlot(slot)
 		if Squishies.ById[id].fire then
 			Builder.fire(obj)
 			Audio.play("fire")
-		elseif rarity == 5 then
+		elseif rarity >= 5 then
 			Audio.play("zap")
 		end
 		task.delay(0.7, function()
@@ -1329,11 +1328,7 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 	local obj = Builder.build(id, rarity, { plain = true, look = tonumber(look) or 1 })
 	Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 	obj.model.Parent = view
-	local special = Config.Specials[Builder.special(id, tonumber(look)) or ""]
-	if special then
-		frame:FindFirstChildOfClass("UIStroke").Color = special.color
-	end
-	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) }, special)
+	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) })
 	local line = { frame = frame, obj = obj }
 	table.insert(feedLines, 1, line)
 	while #feedLines > FEED_ROWS do
@@ -1381,14 +1376,16 @@ local function devSetup()
 	Ui.corner(devRow, 0.4)
 	-- says what it is: Mac took the bare spanner for a settings menu
 	Ui.new("TextLabel", { Name = "DevTitle", Size = UDim2.fromScale(1, 0.5), Position = UDim2.fromScale(0, -0.58), Text = "Only you see this. Tap to test a reveal. Nothing is saved.", TextColor3 = Color3.new(1, 1, 1) }, devRow)
-	for i = 1, 6 do
+	-- one button per level of the ladder (1 to 5 stars, then Glow's shining star), and the dragons
+	local levels = #Config.Rarities
+	for i = 1, levels + 1 do
 		local b = Ui.new("TextButton", {
-			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.145, 0.8), Position = UDim2.fromScale(0.02 + (i - 1) * 0.163, 0.1),
-			Text = i == 6 and "🐉" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i == 6 and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
+			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.125, 0.8), Position = UDim2.fromScale(0.015 + (i - 1) * 0.14, 0.1),
+			Text = i > levels and "🐉" or i == levels and "✦" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i > levels and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
 		}, devRow)
 		Ui.corner(b, 0.3)
 		b.MouseButton1Click:Connect(function()
-			devPreview(math.min(i, 5), i == 6)
+			devPreview(math.min(i, levels), i > levels)
 		end)
 	end
 	devButton.MouseButton1Click:Connect(function()

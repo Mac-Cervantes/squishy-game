@@ -105,12 +105,12 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 		cam.Parent = view
 		view.CurrentCamera = cam
 		local shown = state.look and state.look[sq.id] or 1
-		local obj = Builder.build(sq.id, math.max(best, 1), { plain = true, shadow = best == 0, look = shown })
+		local obj = Builder.build(sq.id, 1, { plain = true, shadow = best == 0, look = shown })
 		Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 		obj.model.Parent = view
 		table.insert(built, obj)
 		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
-		if (sq.min or 1) > 1 then
+		if sq.fire then -- the dragons, the chase squishies
 			Ui.new("TextLabel", { Name = "ChaseMark", Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.02, 0.02), Text = "✨" }, cell)
 		end
 		-- tap one you own to make it your buddy; your buddy has a gold frame and a heart
@@ -147,8 +147,14 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 			end
 		end
 		-- five stars: how good your best one is. All dark until you find it.
-		-- showing its Gold, Rainbow or Glow colour: that level's five stars instead
-		Ui.stars(cell, best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) }, best > 0 and Config.Specials[Builder.special(sq.id, shown) or ""] or nil)
+		-- showing its Gold, Rainbow or Glow colour: that level's stars; otherwise the best plain level you have
+		local plain = 0
+		for r = 1, Config.TopPlain do
+			if (row[r] or 0) > 0 then
+				plain = r
+			end
+		end
+		Ui.stars(cell, plain > 0 and plain or best, { Size = UDim2.fromScale(0.9, 0.15), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.91) }, best > 0 and Config.Specials[Builder.special(sq.id, shown) or ""] or nil)
 		-- extras toward the Squish Press: "3/5", for the star level closest to a press. Green at 5/5.
 		local most = 0
 		for r = 1, #Config.PressFee do
@@ -257,78 +263,139 @@ function Panels.showPress(playerGui, state, onPress, robux)
 	end
 end
 
--- Every outcome of a Basic capsule with its exact chance.
-function Panels.showOdds(playerGui, state)
+-- A percent with no more digits than it needs: 80%, 4.44%, 0.0292%.
+local function percent(x)
+	local text = string.format(x >= 1 and "%.2f" or "%.4f", x)
+	text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
+	return text .. "%"
+end
+
+-- The Odds list, laid out like a card game's: one ladder, top tier first. Each tier is a bar with its stars
+-- and its chance, and under it the squishies that tier holds, each with its own exact chance. With pictures,
+-- stars and numbers, few words (Mac: "kids can't read"). One tab per machine while the Gold machine sells.
+-- tab = "gold" shows the Gold machine's capsule.
+function Panels.showOdds(playerGui, state, tab)
+	local goldOn = state and state.goldOn
+	local gold = goldOn and tab == "gold"
 	open(playerGui, "odds", "Capsule odds")
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 8)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center -- rows sat left of centre before
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = body
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = body
 	local h = math.max(26, math.floor(gui.AbsoluteSize.Y * 0.07))
 	local order = 0
 	local function row(text, colour, tall)
 		order += 1
-		local l = Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
-		return l
+		return Ui.new("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.floor(h * (tall or 1))), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour or Ui.Ink, TextWrapped = true }, body)
 	end
-	local names = {}
-	for _, sq in Squishies.List do
-		if not sq.prize then -- a prize squishy is never in a capsule
-			table.insert(names, sq.id)
-		end
-	end
-	local function oddsRows(chances)
-		for _, o in Squishies.basicOdds(chances) do
-			if o.chance > 0 then
-				local l = row(string.format("%s   %s%%", o.name, tostring(o.chance)), Color3.new(1, 1, 1), 1.1)
-				l.TextXAlignment = Enum.TextXAlignment.Left
-				Ui.stars(l, o.rarity, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) })
-				l.BackgroundTransparency = 0
-				l.BackgroundColor3 = Config.Rarities[o.rarity].color
-				Ui.corner(l, 0.3)
-				Ui.stroke(l, Ui.Ink, 2)
-				Ui.pad(l, 0.12)
-				if #o.missing > 0 then
-					row(string.format("Each of %d squishies: %.4f%%  (no %s)", o.count, o.each, table.concat(o.missing, ", ")), nil, 0.8)
-				else
-					row(string.format("Each of the %d squishies below: %.4f%%", o.count, o.each), nil, 0.8)
-				end
+	if goldOn then
+		order += 1
+		local tabs = Ui.new("Frame", { Name = "Tabs", LayoutOrder = order, Size = UDim2.new(1, -24, 0, h), BackgroundTransparency = 1 }, body)
+		for i, t in { { "basic", "Coin machine" }, { "gold", "Gold machine" } } do
+			local on = (t[1] == "gold") == gold
+			local b = Ui.button(t[2], on and Ui.Pink or Color3.fromRGB(226, 218, 234), tabs, { Name = "Tab_" .. t[1], Size = UDim2.fromScale(0.49, 1), Position = UDim2.fromScale((i - 1) * 0.51, 0) })
+			b.TextColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(130, 118, 155)
+			if not on then
+				b.MouseButton1Click:Connect(function()
+					Panels.showOdds(playerGui, state, t[1])
+				end)
 			end
 		end
 	end
-	if state and state.goldOn then
-		row("Gold capsule, bought with Robux at the Gold machine. What can come out:")
-		oddsRows(Config.GoldChances)
-		row("A Gold capsule has no lucky streak and never gives a Common.", nil, 1.2)
+	local wide = gui.AbsoluteSize.X * 0.86 * 0.94 - 24
+	local columns = gui.AbsoluteSize.X >= gui.AbsoluteSize.Y and 9 or 5
+	local cellW = math.max(44, math.floor((wide - 8) / columns) - 8)
+	local cellH = math.floor(cellW * 1.3)
+	local function cell(grid, n, tier, id, level, text)
+		local c = Ui.new("Frame", { Name = id and ("Item_" .. id) or "More", LayoutOrder = n, BackgroundColor3 = tier.color:Lerp(Color3.new(1, 1, 1), 0.72) }, grid)
+		Ui.corner(c, 0.14)
+		Ui.stroke(c, tier.color, 2)
+		if id then
+			local view = Ui.new("ViewportFrame", {
+				Size = UDim2.fromScale(1, 0.72), BackgroundTransparency = 1,
+				Ambient = Color3.fromRGB(215, 210, 225), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(0.5, -1, -0.8),
+			}, c)
+			local cam = Instance.new("Camera")
+			cam.FieldOfView = 30
+			cam.CFrame = CFrame.lookAt(Vector3.new(1.5, 3.6, 13.5), Vector3.new(0, 2, 0))
+			cam.Parent = view
+			view.CurrentCamera = cam
+			local obj = Builder.build(id, 1, { plain = true, look = Builder.lookFor(id, level) })
+			Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
+			obj.model.Parent = view
+			table.insert(built, obj)
+		end
+		Ui.new("TextLabel", { Name = "Chance", Size = UDim2.fromScale(0.94, id and 0.24 or 0.5), Position = UDim2.fromScale(0.03, id and 0.74 or 0.25), Text = text, TextWrapped = not id }, c)
+		return c
 	end
-	row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins (the first three you buy cost " .. table.concat(Config.BasicSteps, ", ") .. ")" .. (state and state.basicOn and (", or " .. tostring(Config.BasicRobux) .. " Robux when you are short of Coins. Same odds either way") or "") .. ". What can come out:", nil, state and state.basicOn and 1.8 or 1)
-	oddsRows(nil)
-	row("The squishies: " .. table.concat(names, ", ") .. ". Chase squishies ✨ never come in the lowest rarities.", nil, 4.2)
-	row("The Chicken Dinner is never in a capsule. It is the Capsule Drop ride's grand prize.", nil, 1.6)
-	-- colour is a second roll, separate from the stars
-	local everyday = 100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance
-	row("Special levels. Every capsule but a dragon's can also come out as one of these, whatever its stars would have been:", nil, 2)
-	for _, key in Config.SpecialOrder do
-		local sp = Config.Specials[key]
-		local l = row(string.format("%s   %s%%   (1 in %d)", sp.name, tostring(sp.chance), math.floor(100 / sp.chance + 0.5)), Color3.new(1, 1, 1), 1.1)
-		l.Name = "Special_" .. key
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		Ui.stars(l, 5, { Size = UDim2.fromScale(0.3, 0.9), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) }, sp)
-		l.BackgroundTransparency = 0
-		l.BackgroundColor3 = sp.color:Lerp(Color3.new(0, 0, 0), 0.25)
-		Ui.corner(l, 0.3)
-		Ui.stroke(l, Ui.Ink, 2)
-		Ui.pad(l, 0.12)
+	local rows = Squishies.odds(gold and Config.GoldChances or nil)
+	for level = #rows, 1, -1 do
+		local o = rows[level]
+		local tier = Config.Rarities[level]
+		if o.chance > 0 then
+			order += 1
+			local bar = Ui.new("Frame", { Name = "Tier_" .. tostring(level), LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.floor(h * 1.1)), BackgroundColor3 = tier.color:Lerp(Color3.new(0, 0, 0), 0.12) }, body)
+			bar:SetAttribute("Chance", o.chance)
+			Ui.corner(bar, 0.3)
+			Ui.stroke(bar, Ui.Ink, 3)
+			Ui.stars(bar, level, { Size = UDim2.fromScale(0.3, 0.72), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.02, 0.5) })
+			local name = Ui.new("TextLabel", { Name = "TierName", Size = UDim2.fromScale(0.26, 0.62), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.35, 0.5), Text = tier.name, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }, bar)
+			local chance = Ui.new("TextLabel", { Name = "TierChance", Size = UDim2.fromScale(0.35, 0.66), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.98, 0.5), Text = percent(o.chance) .. ((o.chance < 2 and math.abs(100 / o.chance - math.floor(100 / o.chance + 0.5)) < 1e-6) and ("  ·  1 in " .. tostring(math.floor(100 / o.chance + 0.5))) or ""), TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Right }, bar)
+			Ui.textStroke(name, Ui.Ink, 2)
+			Ui.textStroke(chance, Ui.Ink, 2)
+			-- what is inside. A plain tier shows every squishy it holds. Gold, Rainbow and Glow hold every squishy
+			-- at the same chance, so they show a few, the count of the rest, and the dragon with its own chance.
+			local shown, more, same = {}, 0, nil
+			if level <= Config.TopPlain then
+				shown = o.items
+			else
+				for _, item in o.items do
+					if Squishies.ById[item.id].weight or Squishies.ById[item.id].oneColour then
+						table.insert(shown, 1, item)
+					elseif #shown < 5 then
+						table.insert(shown, item)
+						same = item.chance
+					else
+						more += 1
+					end
+				end
+			end
+			local count = #shown + (more > 0 and 1 or 0)
+			order += 1
+			local grid = Ui.new("Frame", { Name = "Inside_" .. tostring(level), LayoutOrder = order, Size = UDim2.new(1, -24, 0, math.ceil(count / columns) * (cellH + 8)), BackgroundTransparency = 1 }, body)
+			local layout = Instance.new("UIGridLayout")
+			layout.CellSize = UDim2.fromOffset(cellW, cellH)
+			layout.CellPadding = UDim2.fromOffset(8, 8)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = grid
+			for n, item in shown do
+				cell(grid, n, tier, item.id, level, percent(item.chance)):SetAttribute("Chance", item.chance)
+			end
+			if more > 0 then
+				local c = cell(grid, #shown + 1, tier, nil, level, "+" .. tostring(more) .. "\n" .. percent(same))
+				c:SetAttribute("Chance", same)
+				c:SetAttribute("Count", more)
+			end
+		end
 	end
-	row(string.format("Colour: every squishy but the dragons also rolls a colour. Gold %s%%. Rainbow %s%%. Glow %s%%. Otherwise one of its everyday colours, equal chances: %s%% if it has one, %.4f%% each if it has three (Bunny, Octopus, Whale and six of the Christmas set).",
-		tostring(Config.GoldChance), tostring(Config.RainbowChance), tostring(Config.GlowChance), tostring(everyday), everyday / 3), nil, 4.6)
-	local pityName = Config.Rarities[Config.PityRarity].name
-	row(string.format("Lucky streak: if %d capsules in a row have no %s or better, the next one is a %s (100%%).", Config.PityEvery - 1, pityName, pityName), nil, 2.4)
-	if state and state.pityLeft then
-		row("Your next sure " .. pityName .. ": within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
+	-- the small print, in as few words as it takes
+	if gold then
+		row("Gold capsule: Robux, at the Gold machine. No Commons and no lucky streak.", nil, 1.3)
+	else
+		row("Basic capsule: " .. tostring(Config.BasicPrice) .. " Coins (first three: " .. table.concat(Config.BasicSteps, ", ") .. ")" .. (state and state.basicOn and (", or " .. tostring(Config.BasicRobux) .. " Robux when short of Coins. Same odds") or "") .. ".", nil, state and state.basicOn and 1.6 or 1)
+		local pityName = Config.Rarities[Config.PityRarity].name
+		row(string.format("Lucky streak: %d capsules in a row with no %s or better, and the next is a %s.", Config.PityEvery - 1, pityName, pityName), nil, 1.6)
+		if state and state.pityLeft then
+			row("Your next sure " .. pityName .. ": within " .. tostring(state.pityLeft) .. (state.pityLeft == 1 and " capsule." or " capsules."), Ui.Pink)
+		end
+		row("A new player's first free capsule is always a " .. table.concat(Config.StarterChoices, ", ", 1, #Config.StarterChoices - 1) .. " or " .. Config.StarterChoices[#Config.StarterChoices] .. ".", nil, 1.6)
 	end
-	row("A new player's first free capsule is always a Rare Bunny, Octopus or Whale.", nil, 2.2)
+	row("A squishy's everyday colour is picked evenly. The Chicken Dinner is only won on the Capsule Drop ride.", nil, 1.6)
 end
 
 -- The Gift Shop: decorations for your tent. onBuy(item) is called when a price button is pressed.

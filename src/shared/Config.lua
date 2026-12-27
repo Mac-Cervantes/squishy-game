@@ -4,18 +4,25 @@ local Config = {}
 Config.GameName = "Squishy Carnival"
 Config.DataStore = "SquishyData_v1"
 
--- Mac found 60/25/10/4/1 "too generous" (2026-12-22): top rarities must take a long time to get.
--- Rarities in order. chance = percent in a Basic capsule (must add up to 100). Mac, 2026-12-23: "Make them harder to get too" (were 72 / 21 / 6 / 0.9 / 0.1).
--- earn = Coins per payout while on a shelf. sell = fixed value (selling comes in a later step).
--- earn = Coins a shelf squishy pays every 5 s: 1 2 3 4 5 (Mac, 2026-12-24: "fifty coins is crazy for one
--- squishy every 5 seconds", then "12345"). It was 1 2 5 15 50.
+-- ONE LADDER (Mac, 2026-12-26: "I need a rarity tier chart. This isn't making sense. I'm used to Pokemon
+-- cards", "Gold is the above rare category"; yes to the switch 2026-12-26 evening). A capsule makes one roll
+-- on this ladder: Common, Uncommon, Rare, Gold, Rainbow, Glow. Epic and Legendary are gone. Each squishy has
+-- one home tier among the first three (Squishies: tier) and never comes out of a capsule below or above it,
+-- except as its Gold, Rainbow or Glow version. The level's number is what is saved (inv[id][level]).
+-- chance = percent in a Basic capsule (adds up to 100). Mac asked for stingier three times (60/25/10/4/1, then
+-- 72/21/6/0.9/0.1, then 80/17/2.7/0.27/0.03); Gold 1 in 100, Rainbow 1 in 250 and Glow 1 in 500 are Mac's.
+-- earn = Coins a shelf squishy pays every 5 s: one per star (Mac, 2026-12-24: "12345"); Glow's 6 is my pick.
+-- special = the colour the squishy itself comes in at that level (SquishyLooks: gold / rainbow / glow).
+-- lit = how many of the five stars are lit; Glow shows one big shining star in their place.
 Config.Rarities = {
-	{ name = "Common", chance = 80, earn = 1, sell = 10, color = Color3.fromRGB(170, 180, 196) },
-	{ name = "Uncommon", chance = 17, earn = 2, sell = 40, color = Color3.fromRGB(94, 214, 122) },
-	{ name = "Rare", chance = 2.7, earn = 3, sell = 200, color = Color3.fromRGB(84, 160, 255) },
-	{ name = "Epic", chance = 0.27, earn = 4, sell = 1000, color = Color3.fromRGB(190, 110, 255) },
-	{ name = "Legendary", chance = 0.03, earn = 5, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
+	{ name = "Common", chance = 80, earn = 1, lit = 1, color = Color3.fromRGB(170, 180, 196) },
+	{ name = "Uncommon", chance = 17, earn = 2, lit = 2, color = Color3.fromRGB(94, 214, 122) },
+	{ name = "Rare", chance = 1.4, earn = 3, lit = 3, color = Color3.fromRGB(84, 160, 255) },
+	{ name = "Gold", chance = 1, earn = 4, lit = 4, special = "Gold", color = Color3.fromRGB(255, 190, 40) },
+	{ name = "Rainbow", chance = 0.4, earn = 5, lit = 5, special = "Rainbow", color = Color3.fromRGB(255, 110, 170) },
+	{ name = "Glow", chance = 0.2, earn = 6, lit = 0, special = "Glow", color = Color3.fromRGB(60, 215, 245) },
 }
+Config.TopPlain = 3 -- the last level that is not a special colour (Rare)
 
 -- A capsule's shell colour tells you which set is inside (Mac's idea, 2026-12-22).
 Config.SetColours = {
@@ -45,8 +52,9 @@ end
 -- GoldProductId is the Developer Product made in Creator Dashboard; 0 = the machine is closed.
 Config.GoldProductId = 3751187488 -- "Gold Capsule", made by Mac 2026-12-24
 Config.GoldPrice = 25 -- Robux; shown only until the game has read the product's real price from Roblox
--- Chance per rarity, in percent, adding up to 100. No Commons; everything else one step easier than Basic.
-Config.GoldChances = { 0, 80, 17, 2.7, 0.3 }
+-- Chance per level, in percent, adding up to 100. No Commons (Mac chose "Better odds, no Commons"); Gold,
+-- Rainbow and Glow about twice as likely as in a Basic capsule (my numbers, told to Mac 2026-12-26).
+Config.GoldChances = { 0, 80, 17, 2, 0.7, 0.3 }
 Config.GoldRange = 14
 -- The Coin machine also takes Robux, but only from a player who is short of Coins (Mac: "The regular gumball
 -- machine should take Robux too", "But only when they don't have coins"). Same capsule, same odds as for Coins.
@@ -92,19 +100,12 @@ Config.Calendar = {
 
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
--- Squishy colours. Every capsule also rolls a colour, apart from rarity: Rainbow, else Gold, else one of the
--- squishy's everyday colours with equal chances. Percent. Mac wants Gold and Rainbow at different rarities
--- (2026-12-23); which is rarer and these numbers are first picks.
-Config.GoldChance = 1 -- 1 in 100
-Config.RainbowChance = 0.4 -- 1 in 250 (Mac, 2026-12-24: "Rainbow will be 1 in 250")
-Config.GlowChance = 0.2 -- 1 in 500 (Mac: "I think the glow should take place of the rainbow odds")
--- One ladder (Mac, 2026-12-25: "I thought rainbow was it own rarity ... I don't know why the stars are separated
--- from the rarity"): a Gold, Rainbow or Glow squishy shows this level in place of its normal rarity, with five
--- stars in the level's colours. Only what is shown changes: the chances and the Coins it earns stay as they were.
+-- How Gold, Rainbow and Glow are drawn: the level's colour and the colours of its stars. The chance is the
+-- level's own (Config.Rarities).
 Config.Specials = {
-	Gold = { name = "Gold", chance = Config.GoldChance, color = Color3.fromRGB(255, 190, 40), stars = { Color3.fromRGB(255, 214, 64) } },
-	Rainbow = { name = "Rainbow", chance = Config.RainbowChance, color = Color3.fromRGB(255, 110, 170), stars = { Color3.fromRGB(255, 110, 130), Color3.fromRGB(255, 196, 70), Color3.fromRGB(120, 225, 130), Color3.fromRGB(100, 190, 255), Color3.fromRGB(200, 130, 255) } },
-	Glow = { name = "Glow", chance = Config.GlowChance, color = Color3.fromRGB(60, 215, 245), stars = { Color3.fromRGB(190, 252, 255) } },
+	Gold = { name = "Gold", chance = 1, color = Color3.fromRGB(255, 190, 40), stars = { Color3.fromRGB(255, 214, 64) } },
+	Rainbow = { name = "Rainbow", chance = 0.4, color = Color3.fromRGB(255, 110, 170), stars = { Color3.fromRGB(255, 110, 130), Color3.fromRGB(255, 196, 70), Color3.fromRGB(120, 225, 130), Color3.fromRGB(100, 190, 255), Color3.fromRGB(200, 130, 255) } },
+	Glow = { name = "Glow", chance = 0.2, color = Color3.fromRGB(60, 215, 245), stars = { Color3.fromRGB(190, 252, 255) } },
 }
 Config.SpecialOrder = { "Gold", "Rainbow", "Glow" }
 
@@ -147,10 +148,12 @@ Config.RidePrize = "Chicken Dinner"
 -- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
 Config.RideSpin = false
 -- The Squish Press (Mac, 2026-12-25): keep one, and five extras of the same squishy at the same stars press
--- into one at the next stars. Always the same result, never a chance. It goes up to 5 stars; Gold, Rainbow and
--- Glow cannot be made this way. PressFee[stars you put in] = Coins (the amounts are first picks).
+-- into one at the next stars. Always the same result, never a chance. Gold, Rainbow and Glow cannot be made
+-- this way (Mac: "not the special colors like glow or rainbow"), so on the one ladder the press stops at Rare:
+-- Common to Uncommon, Uncommon to Rare. It is the only way a squishy gets above its home tier.
+-- PressFee[stars you put in] = Coins (the amounts are first picks). The 4 and 5 Star products are unused now.
 Config.PressNeed = 5
-Config.PressFee = { 100, 500, 2500, 10000 }
+Config.PressFee = { 100, 500 }
 -- The fee can also be paid with Robux (Mac: "It costs coins but how much? And Robux too"): one Developer Product
 -- per level, made by Mac 2026-12-25 ("Squish Press 2 Star" to "5 Star"; index = stars you put in). It pays the fee
 -- only: the five extras are still needed, and the result is the same guaranteed one, so this is not a paid random

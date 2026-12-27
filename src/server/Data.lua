@@ -18,8 +18,8 @@ local function fresh()
 		free = Config.FreeCapsules, -- free capsules left
 		opened = 0,
 		pity = 0, -- capsules since the last Rare or better
-		inv = {}, -- inv[id][rarity] = how many
-		shelf = {}, -- list of { id, rarity }
+		inv = {}, -- inv[id][level] = how many (levels: Config.Rarities)
+		shelf = {}, -- list of { id, level }
 		unstocked = 0, -- squishies got since the shelf was last stocked
 		tut = 0, -- 0 opening capsules, 1 go stock your shelf, 2 done
 		buddy = "", -- the squishy that follows you around ("" = none)
@@ -39,6 +39,7 @@ local function fresh()
 		cal = 0, -- Daily Prizes collected so far, 0 to 7 (Config.Calendar)
 		calDay = 0, -- the day (Away.day) the last one was collected
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
+		ladder = 2, -- which rarity ladder inv is in: 1 = the old five rarities plus a separate colour roll, 2 = the one ladder of six levels (Main: migrate)
 	}
 end
 
@@ -72,6 +73,9 @@ function Data.load(player)
 		data = fresh()
 	elseif data.funnel == nil and (data.opened or 0) > 0 then
 		data.funnel = 99 -- played before the funnel was counted: never count them half way through
+	end
+	if data.ladder == nil then
+		data.ladder = 1 -- a save from before the one ladder: Main carries it over on joining
 	end
 	for k, v in fresh() do
 		if data[k] == nil then

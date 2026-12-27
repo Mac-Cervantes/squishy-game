@@ -120,7 +120,7 @@ end
 
 -- rarity adds a second sound on top of the squeak, richer each step up, so you can hear how good it is
 -- (Mac: "a squishy sound and flair should depend on rarity too").
-local RARITY_LAYER = { nil, { "pop", 1.5, 0.2 }, { "chime", 1, 0.3 }, { "bell", 1.2, 0.35 }, { "fanfare", 1.15, 0.3 } }
+local RARITY_LAYER = { nil, { "pop", 1.5, 0.2 }, { "chime", 1, 0.3 }, { "bell", 1.2, 0.35 }, { "fanfare", 1.15, 0.3 }, { "fanfare", 1.3, 0.3 } }
 function Audio.squeak(info, pitchScale, rarity)
 	Audio.play("squeak" .. tostring(info and info.squeak or 1), (info and info.pitch or 1) * (pitchScale or 1))
 	local layer = rarity and RARITY_LAYER[rarity]
@@ -142,7 +142,7 @@ function Audio.crowd(rarity, chase)
 		Audio.play("ooh", 1, 0.4)
 		Audio.play("haha", 1, 0.35)
 		Audio.play("applause", 1, 0.4)
-	elseif rarity == 5 then
+	elseif rarity >= 5 then
 		Audio.play("whoops", 1, 0.55)
 		Audio.play("applause", 1, 0.5)
 	end

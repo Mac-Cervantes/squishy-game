@@ -185,7 +185,7 @@ local function fillCard(info, opts)
 	-- the colour is part of its name: "Pink Bunny", "Gold Whale"
 	local coloured = (info.look or 1) > 1 and info.lookName ~= nil
 	-- Gold, Rainbow and Glow are levels of their own: they take the place of the normal rarity on the card
-	local special = Config.Specials[Builder.special(info.id, info.look) or ""]
+	local special = Config.Specials[rar.special or ""]
 	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, special and special.color or rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
 	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) }, special)
@@ -284,7 +284,7 @@ local function run(playerGui, info, opts)
 		Audio.play("bell")
 		Audio.squeak(sq)
 		-- the stage takes the colour of the level on the card: Gold, Rainbow or Glow, else the rarity
-		local tone = (Config.Specials[Builder.special(info.id, info.look) or ""] or rar).color
+		local tone = rar.color
 		bgGradient.Color = ColorSequence.new(tone:Lerp(Color3.new(0, 0, 0), 0.25), tone:Lerp(Color3.new(1, 1, 1), 0.45))
 		glow.BackgroundColor3 = tone:Lerp(Color3.new(1, 1, 1), 0.5)
 		Ui.tween(glow, 0.4, { Size = UDim2.fromScale(0.95, 0.95), BackgroundTransparency = 0.55 })
@@ -378,7 +378,7 @@ local function run(playerGui, info, opts)
 			if sq.fire then
 				Ui.flames(viewport)
 				Audio.play("fire")
-			elseif info.rarity == 5 then
+			elseif info.rarity >= 5 then
 				Audio.play("zap")
 			end
 		end

@@ -191,7 +191,7 @@ local function showBuddy(player)
 			end
 		end
 	end
-	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best) .. "|" .. tostring(data.look[data.buddy] or 1)) or "")
+	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best) .. "|" .. tostring(Builder.lookFor(data.buddy, best, data.look[data.buddy]))) or "")
 end
 
 ---------------------------------------------------------------- gift shop decorations
@@ -244,7 +244,7 @@ local function showDecor(player)
 		local data = Data.get(player)
 		local colour = data and Config.TentColours[data.colour] or tent.colour
 		paint(tent, colour)
-		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, ownerId = player.UserId })
+		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, lookFor = Builder.lookFor, ownerId = player.UserId })
 		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
 	end
 end
@@ -286,7 +286,7 @@ Rides.onGrand = function(player)
 	local id = Config.RidePrize
 	local row = data.inv[id]
 	if not row then
-		row = { 0, 0, 0, 0, 0 }
+		row = { 0, 0, 0, 0, 0, 0 }
 		data.inv[id] = row
 	end
 	local isNew = row[1] == 0
@@ -312,79 +312,50 @@ end
 
 ---------------------------------------------------------------- capsules
 
-local function pickRarity(minRarity)
-	local total = 0
-	for r = minRarity, #Config.Rarities do
-		total += Config.Rarities[r].chance
-	end
-	local x = rng:NextNumber(0, total)
-	for r = minRarity, #Config.Rarities do
-		x -= Config.Rarities[r].chance
-		if x <= 0 then
-			return r
+-- One roll on the ladder: the level, then one of that level's squishies (by weight). chances = percent per
+-- level (nil = a Basic capsule's).
+local function rollFrom(chances)
+	local x = rng:NextNumber(0, 100)
+	local level = 1
+	for l, rar in Config.Rarities do
+		local chance = chances and (chances[l] or 0) or rar.chance
+		if chance > 0 then
+			level = l -- so a rounding crumb at the very end lands on the last level that can come out
+			x -= chance
+			if x <= 0 then
+				break
+			end
 		end
 	end
-	return #Config.Rarities
+	return Squishies.pick(level, rng:NextNumber()).id, level
 end
 
 local function rollGold()
-	local x = rng:NextNumber(0, 100)
-	local rarity = #Config.Rarities
-	for r, chance in Config.GoldChances do
-		x -= chance
-		if x <= 0 and chance > 0 then
-			rarity = r
-			break
-		end
-	end
-	local pool = Squishies.pool(rarity)
-	return pool[rng:NextInteger(1, #pool)].id, rarity
+	return rollFrom(Config.GoldChances)
 end
 
 local function roll(data)
 	if data.opened == 0 then
-		-- a new player's first capsule is free, so a fixed result is allowed: always a Rare starter
+		-- a new player's first capsule is free, so a fixed result is allowed: always one of the Rare starters
 		local id = Config.StarterChoices[rng:NextInteger(1, #Config.StarterChoices)]
-		return id, Config.StarterRarity
+		return id, Squishies.ById[id].tier
 	end
-	-- the lucky streak gives exactly a Rare, never a free shot at Epic or Legendary
-	local rarity = data.pity >= Config.PityEvery - 1 and Config.PityRarity or pickRarity(1)
-	local pool = Squishies.pool(rarity) -- chase squishies are missing from the low rarities
-	local id = pool[rng:NextInteger(1, #pool)].id
-	return id, rarity
+	-- the lucky streak gives exactly a Rare, never a free shot at Gold, Rainbow or Glow
+	if data.pity >= Config.PityEvery - 1 then
+		return Squishies.pick(Config.PityRarity, rng:NextNumber()).id, Config.PityRarity
+	end
+	return rollFrom(nil)
 end
 
--- The share of capsules of one squishy that come in one look (1 for a squishy with no colour roll), so the
--- card's "Odds 1:N" counts both rolls: which squishy at which stars, and which colour.
--- (Mac, 2026-12-25: "why is the odds wrong right now?" It used to count the star roll only.)
-local function lookShare(id, look)
+-- The colour that comes with a pull: Gold, Rainbow and Glow are their level's colour; below them it is one of
+-- the squishy's everyday colours, equal chances (only how it looks, so it is not part of the odds).
+local function pickLook(id, level)
 	local looks = Builder.looks(id)
 	if not looks or Squishies.ById[id].oneColour then
 		return 1
 	end
-	if look == looks.glow then
-		return Config.GlowChance / 100
-	elseif look == looks.rainbow then
-		return Config.RainbowChance / 100
-	elseif look == looks.gold then
-		return Config.GoldChance / 100
-	end
-	return (100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance) / 100 / (looks.gold - 1)
-end
-
--- The colour roll, separate from rarity: Glow, else Rainbow, else Gold, else an everyday colour.
-local function pickLook(id)
-	local looks = Builder.looks(id)
-	if not looks or Squishies.ById[id].oneColour then
-		return 1
-	end
-	local roll = rng:NextNumber() * 100
-	if roll < Config.GlowChance then
-		return looks.glow
-	elseif roll < Config.GlowChance + Config.RainbowChance then
-		return looks.rainbow
-	elseif roll < Config.GlowChance + Config.RainbowChance + Config.GoldChance then
-		return looks.gold
+	if level > Config.TopPlain then
+		return Builder.lookFor(id, level)
 	end
 	return rng:NextInteger(1, looks.gold - 1)
 end
@@ -447,13 +418,13 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	end
 	local row = data.inv[id]
 	if not row then
-		row = { 0, 0, 0, 0, 0 }
+		row = { 0, 0, 0, 0, 0, 0 }
 		data.inv[id] = row
 	end
-	local isNew = row[rarity] == 0
-	row[rarity] += 1
+	local isNew = (row[rarity] or 0) == 0
+	row[rarity] = (row[rarity] or 0) + 1
 	-- its colour
-	local look = pickLook(id)
+	local look = pickLook(id, rarity)
 	local looks = Builder.looks(id)
 	local cols = data.colours[id]
 	if not cols then
@@ -463,8 +434,8 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	for i = 1, looks and #looks.names or 1 do
 		cols[i] = cols[i] or 0
 	end
-	local newLook = cols[look] == 0
-	cols[look] += 1
+	local newLook = (cols[look] or 0) == 0
+	cols[look] = (cols[look] or 0) + 1
 	-- a colour you did not have goes on show; so does Gold or Rainbow whenever you pull one
 	if newLook or (looks and look >= looks.gold) then
 		data.look[id] = look
@@ -479,13 +450,11 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	local set = Squishies.ById[id].set
 	for _, s in Squishies.List do
 		if s.set == set then
-			setTotal += #Config.Rarities
 			local r2 = data.inv[s.id]
-			if r2 then
-				for r = 1, #Config.Rarities do
-					if (r2[r] or 0) > 0 then
-						setHave += 1
-					end
+			for _, level in Squishies.levels(s) do
+				setTotal += 1
+				if r2 and (r2[level] or 0) > 0 then
+					setHave += 1
 				end
 			end
 		end
@@ -502,7 +471,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	end
 
 	if rarity == #Config.Rarities then
-		Toast:FireAllClients(player.DisplayName .. " found a Legendary " .. id .. "!", rarity)
+		Toast:FireAllClients(player.DisplayName .. " found a Glow " .. (string.gsub(id, "^Glow ", "")) .. "!", rarity)
 	end
 
 	local s = state(player, true)
@@ -519,7 +488,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		wasFree = wasFree,
 		gold = gold,
 		-- "1 in N": how rare this exact pull is in the capsule it came from
-		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity) * lookShare(id, look)) + 0.5),
+		oneIn = math.floor(100 / Squishies.chanceOf(id, rarity, gold and Config.GoldChances or nil) + 0.5),
 		state = s,
 	}
 end
@@ -545,9 +514,8 @@ DevPull.OnServerInvoke = function(player, rarity, dragon)
 		return { error = "" }
 	end
 	local pool = Squishies.pool(rarity)
-	local id = pool[rng:NextInteger(1, #pool)].id
+	local id = pool[rng:NextInteger(1, #pool)].id -- any squishy of that level, equal chances, so each can be seen
 	if dragon then
-		rarity = #Config.Rarities
 		local dragons = {}
 		for _, sq in Squishies.List do
 			if sq.fire then
@@ -555,17 +523,15 @@ DevPull.OnServerInvoke = function(player, rarity, dragon)
 			end
 		end
 		id = dragons[rng:NextInteger(1, #dragons)]
+		rarity = Squishies.ById[id].tier
 	end
 	local looks = Builder.looks(id)
-	local look = 1
-	if looks and not Squishies.ById[id].oneColour then
-		look = rng:NextInteger(1, #looks.names) -- any colour, Gold and Rainbow included, so they can be seen too
-	end
+	local look = pickLook(id, rarity)
 	lastPull[player] = { id, rarity, os.clock(), look }
 	return {
 		id = id, rarity = rarity, isNew = true, look = look, lookName = looks and looks.names[look] or "Classic", newLook = look > 1,
 		count = 1, setLeft = 0, wasFree = true, preview = true,
-		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.pool(rarity)) + 0.5),
+		oneIn = math.floor(100 / Squishies.chanceOf(id, rarity) + 0.5),
 		state = state(player, true),
 	}
 end
@@ -586,7 +552,7 @@ local function showShelf(tent, player, data)
 	for i, slot in tent.slots do
 		local item = data and data.shelf[i]
 		slot:SetAttribute("Owner", player and player.UserId or 0)
-		slot:SetAttribute("Look", item and data.look[item[1]] or 1)
+		slot:SetAttribute("Look", item and Builder.lookFor(item[1], item[2], data.look[item[1]]) or 1)
 		slot:SetAttribute("Rarity", item and item[2] or 0)
 		slot:SetAttribute("Squishy", item and item[1] or "")
 	end
@@ -807,7 +773,7 @@ end
 
 -- The Squish Press. You keep one; five extras of the same squishy at the same stars become one at the next
 -- stars, for a Coin fee. The result is always the same (no chance), and it is never Gold, Rainbow or Glow:
--- colours are untouched. Everyone sees the slam.
+-- it stops at Rare (Config.PressFee has no entry past that). Everyone sees the slam.
 local pressBusy = 0
 PressSquishy.OnServerInvoke = function(player, id, rarity)
 	local data = Data.get(player)
@@ -850,10 +816,7 @@ PressSquishy.OnServerInvoke = function(player, id, rarity)
 	end
 	Pressed:FireAllClients(player.UserId, id, rarity + 1)
 	task.delay(1.2, function()
-		Feed:FireAllClients(player.UserId, id, rarity + 1, 1)
-		if rarity + 1 == #Config.Rarities then
-			Toast:FireAllClients(player.DisplayName .. " pressed a Legendary " .. id .. "!", rarity + 1)
-		end
+		Feed:FireAllClients(player.UserId, id, rarity + 1, Builder.lookFor(id, rarity + 1, data.look[id]))
 	end)
 	return { ok = true, isNew = isNew, state = state(player, true) }
 end
@@ -984,8 +947,68 @@ end
 
 ---------------------------------------------------------------- players
 
+-- Carries a save from the old five rarities (with Gold, Rainbow and Glow as a separate colour roll) over to
+-- the one ladder. Nobody loses a squishy:
+--   * a squishy below its new home tier is lifted to it (a Common Cow becomes an Uncommon Cow);
+--   * one above its home tier stays there, as if pressed; Epic and Legendary become Rare;
+--   * each Gold, Rainbow or Glow colour pulled becomes a squishy of that level;
+--   * the dragons each move to their one tier.
+-- The Trophy Case and Champion Statue are kept if the old Dex count had earned them.
+local function migrate(data)
+	if data.ladder == 2 then
+		return
+	end
+	local oldDex = 0
+	for _, row in data.inv do
+		if type(row) == "table" then
+			for r = 1, 5 do
+				if (row[r] or 0) > 0 then
+					oldDex += 1
+				end
+			end
+		end
+	end
+	for _, item in Decor.List do
+		if item.dex and oldDex >= item.dex then
+			data.decor[item.id] = true
+		end
+	end
+	for id, row in data.inv do
+		local sq = Squishies.ById[id]
+		if sq and type(row) == "table" then
+			local new = { 0, 0, 0, 0, 0, 0 }
+			for r = 1, 5 do
+				local n = tonumber(row[r]) or 0
+				if n > 0 then
+					local level = sq.oneColour and not sq.prize and sq.tier or math.min(math.max(r, sq.tier), Config.TopPlain)
+					new[level] += n
+				end
+			end
+			local looks = not sq.oneColour and Builder.looks(id) or nil
+			local cols = data.colours[id]
+			if looks and type(cols) == "table" then
+				for level = Config.TopPlain + 1, #Config.Rarities do
+					new[level] += tonumber(cols[Builder.lookFor(id, level)]) or 0
+				end
+			end
+			data.inv[id] = new
+		end
+	end
+	data.ladder = 2
+end
+
 local function onJoin(player)
 	local data = Data.load(player)
+	if data.ladder ~= 2 then
+		local stocked = #data.shelf
+		migrate(data)
+		-- the shelf lists levels, so put the same number of spots back from the new ranking
+		local all = ranked(data)
+		data.shelf = {}
+		for i = 1, math.min(stocked, Config.ShelfSlots, #all) do
+			data.shelf[i] = { all[i][1], all[i][2] }
+		end
+	end
 	Away.arrive(data, os.time())
 	if isDev(player) then
 		player:SetAttribute("Dev", true)

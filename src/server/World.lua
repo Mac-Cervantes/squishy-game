@@ -733,6 +733,101 @@ local function press()
 	return m
 end
 
+-- The odds board (Mac, 2026-12-26, on the rarity ladder chart: "Put that as a double sided board by the
+-- gumball machine"). It stands beside the two machines, where the red and purple halves of the rug meet. Each
+-- side shows the ladder for the machine it faces: the Coin machine's capsule on the side toward the plaza, the
+-- Gold machine's on the side toward the Gift Shop. Stars, a name and the chance; top tier first. The exact
+-- chance of every squishy is on the Odds list. It can only be read from close by, like the other signs.
+local function oddsFace(target, face, title, chances)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Odds"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.MaxDistance = 90
+	gui.Parent = target
+	local function label(parent, props)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.BorderSizePixel = 0
+		l.TextScaled = true
+		l.Font = Enum.Font.FredokaOne
+		l.TextColor3 = Color3.new(1, 1, 1)
+		for k, v in props do
+			l[k] = v
+		end
+		l.Parent = parent
+		return l
+	end
+	label(gui, { Name = "Title", Size = UDim2.fromScale(0.9, 0.12), Position = UDim2.fromScale(0.05, 0.02), Text = title, TextColor3 = rgb(58, 42, 84) })
+	local rows = {}
+	for level = #Config.Rarities, 1, -1 do
+		local chance = chances and (chances[level] or 0) or Config.Rarities[level].chance
+		if chance > 0 then
+			table.insert(rows, { level = level, chance = chance })
+		end
+	end
+	local ORDER = { 3, 2, 4, 1, 5 } -- the lit stars spread out from the middle, as everywhere else
+	for i, r in rows do
+		local rar = Config.Rarities[r.level]
+		local special = rar.special and Config.Specials[rar.special] or nil
+		local bar = Instance.new("Frame")
+		bar.Name = "Tier_" .. tostring(r.level)
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = rar.color:Lerp(Color3.new(0, 0, 0), 0.15)
+		bar.Size = UDim2.fromScale(0.94, 0.8 / #rows)
+		bar.Position = UDim2.fromScale(0.03, 0.16 + (i - 1) * 0.82 / #rows)
+		bar:SetAttribute("Chance", r.chance)
+		bar.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.3, 0)
+		corner.Parent = bar
+		if rar.special == "Glow" then
+			label(bar, { Name = "Star", Size = UDim2.fromScale(0.12, 1.1), Position = UDim2.fromScale(0.14, -0.05), Text = "✦", TextColor3 = special.stars[1] })
+		else
+			local lit = {}
+			for n = 1, rar.lit do
+				lit[ORDER[n]] = true
+			end
+			for pos = 1, 5 do
+				label(bar, {
+					Name = "Star", Size = UDim2.fromScale(0.075, 0.8), Position = UDim2.fromScale(0.015 + (pos - 1) * 0.075, 0.1), Text = "★",
+					TextColor3 = lit[pos] and (special and special.stars[(pos - 1) % #special.stars + 1] or GOLD) or rgb(40, 34, 60), TextTransparency = lit[pos] and 0 or 0.55,
+				})
+			end
+		end
+		label(bar, { Name = "TierName", Size = UDim2.fromScale(0.3, 0.66), Position = UDim2.fromScale(0.41, 0.17), Text = rar.name, TextXAlignment = Enum.TextXAlignment.Left })
+		-- "1 in N" only where it is exact
+		local n = 100 / r.chance
+		local text = tostring(r.chance) .. "%"
+		if r.chance < 2 and math.abs(n - math.floor(n + 0.5)) < 1e-6 then
+			text = "1 in " .. tostring(math.floor(n + 0.5))
+		end
+		label(bar, { Name = "TierChance", Size = UDim2.fromScale(0.26, 0.7), Position = UDim2.fromScale(0.72, 0.15), Text = text, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	return gui
+end
+
+local function oddsBoard()
+	local model = Instance.new("Model")
+	model.Name = "OddsBoard"
+	model.Parent = root
+	local at = CFrame.new(14, 0, -12)
+	local WOOD = rgb(250, 240, 225)
+	for _, sx in { -1, 1 } do
+		column(0.7, 11.4, at * CFrame.new(sx * 5.2, 5.7, 0), WOOD, model, { Name = "Post" })
+		ball(1.1, at * CFrame.new(sx * 5.2, 11.6, 0), GOLD, model, { Material = Enum.Material.Metal, Name = "Knob" })
+	end
+	block(Vector3.new(11.2, 8.6, 0.5), at * CFrame.new(0, 6.6, 0), GOLD, model, { Name = "Frame", Material = Enum.Material.Metal })
+	local board = block(Vector3.new(10.4, 7.8, 0.7), at * CFrame.new(0, 6.6, 0), CREAM, model, { Name = "Board" })
+	model.PrimaryPart = board
+	-- a part's Back face looks toward +Z: the plaza, and the front of the Coin machine
+	oddsFace(board, Enum.NormalId.Back, "Capsule odds", nil)
+	oddsFace(board, Enum.NormalId.Front, "Gold capsule odds", Config.GoldChances)
+	return model
+end
+
 function World.build()
 	root = Instance.new("Folder")
 	root.Name = "Carnival"
@@ -766,6 +861,7 @@ function World.build()
 	bigTop()
 	giftShop()
 	local pressModel = press()
+	oddsBoard()
 
 	-- players arrive in the middle, facing the machine
 	local spawn = Instance.new("SpawnLocation")

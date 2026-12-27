@@ -43,6 +43,7 @@ local function bounds(list)
 end
 
 Builder.hex = hex -- 0xrrggbb to a Color3
+local SPECIAL_KEY = { [4] = "gold", [5] = "rainbow", [6] = "glow" } -- level = the key of that colour in SquishyLooks
 
 -- Squishies that are another squishy's model in one fixed colour: id = { model, look }.
 local ALIAS = {
@@ -68,8 +69,24 @@ function Builder.special(id, look)
 	return look == looks.gold and "Gold" or look == looks.rainbow and "Rainbow" or look == looks.glow and "Glow" or nil
 end
 
-local GLOW = { nil, Color3.fromRGB(143, 240, 184), Color3.fromRGB(88, 180, 255), Color3.fromRGB(176, 108, 255), Color3.fromRGB(255, 216, 74) }
-local ORBIT = { [4] = { 7, Color3.fromRGB(233, 212, 255), 0.2 }, [5] = { 14, Color3.fromRGB(255, 253, 240), 0.26 } }
+-- The colour a squishy is drawn in at a level: Gold, Rainbow and Glow are levels of their own, so their colour
+-- comes with the level; below them it is the everyday colour the player chose to show (chosen, 1 = Classic).
+function Builder.lookFor(id, level, chosen)
+	local looks = Builder.looks(id)
+	if not looks then
+		return 1
+	end
+	local special = SPECIAL_KEY[level]
+	if special then
+		return looks[special] or 1
+	end
+	chosen = tonumber(chosen) or 1
+	return chosen >= 1 and chosen < looks.gold and chosen or 1
+end
+
+-- by level: nothing, green, blue, then Gold, Rainbow (pink) and Glow (cyan)
+local GLOW = { nil, Color3.fromRGB(143, 240, 184), Color3.fromRGB(88, 180, 255), Color3.fromRGB(255, 216, 74), Color3.fromRGB(255, 150, 200), Color3.fromRGB(120, 235, 255) }
+local ORBIT = { [4] = { 7, Color3.fromRGB(255, 236, 170), 0.2 }, [5] = { 14, Color3.fromRGB(255, 253, 240), 0.26 }, [6] = { 14, Color3.fromRGB(190, 252, 255), 0.26 } }
 
 -- opts.shadow = true builds a dark outline (for squishies not collected yet).
 -- opts.plain = true skips lights and particles (for pictures inside the interface).
@@ -95,7 +112,7 @@ function Builder.build(id, rarity, opts)
 	local model = Instance.new("Model")
 	model.Name = name
 	local obj = { id = name, rarity = rarity, look = look, model = model, parts = {}, mainParts = {}, height = top, width = wide }
-	obj.baseScale = rarity == 5 and 1.25 or 1
+	obj.baseScale = rarity >= 5 and 1.25 or 1
 
 	local function add(kind, colour, size, cf, neon, isMain)
 		local part = Instance.new("Part")
@@ -153,19 +170,19 @@ function Builder.build(id, rarity, opts)
 	end
 
 	if not opts.shadow and ORBIT[rarity] then
-		-- sparkles that float round the squishy: a loose handful at Epic, a full ring at Legendary
+		-- sparkles that float round the squishy: a loose handful at Gold, a full ring at Rainbow and Glow
 		local count, colour, d = ORBIT[rarity][1], ORBIT[rarity][2], ORBIT[rarity][3]
 		local radius = math.max(1.2, wide * 0.55)
 		for i = 1, count do
 			local a = i / count * math.pi * 2
-			local y = rarity == 5 and top * 0.42 + math.cos(a) * 0.35 or top * (0.3 + ((i * 37) % 10) * 0.06)
+			local y = rarity >= 5 and top * 0.42 + math.cos(a) * 0.35 or top * (0.3 + ((i * 37) % 10) * 0.06)
 			local rec = add(1, colour, Vector3.new(d, d, d), CFrame.new(math.cos(a) * radius, y, math.sin(a) * radius), true, false)
 			rec.halo = a
 			rec.haloRadius = radius
 			rec.haloY = y
 		end
 	end
-	if not opts.shadow and rarity == 5 then
+	if not opts.shadow and rarity >= 5 then
 		-- gold rays fanned out behind it
 		for i = 1, 12 do
 			local long = (i % 2 == 0 and 1.15 or 0.8) * math.max(top, wide)
@@ -222,7 +239,7 @@ function Builder.build(id, rarity, opts)
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Twinkle"
 		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Color = ColorSequence.new(rarity == 5 and Color3.fromRGB(255, 220, 110) or WHITE)
+		e.Color = ColorSequence.new(rarity >= 5 and Color3.fromRGB(255, 220, 110) or WHITE)
 		e.LightEmission = 0.8
 		e.LightInfluence = 0
 		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
@@ -234,7 +251,7 @@ function Builder.build(id, rarity, opts)
 		if rarity >= 4 then
 			local light = Instance.new("PointLight")
 			light.Color = GLOW[rarity]
-			light.Range = rarity == 5 and 12 or 8
+			light.Range = rarity >= 5 and 12 or 8
 			light.Brightness = 0.5
 			light.Parent = root
 		end
@@ -271,7 +288,7 @@ function Builder.animate(obj, t)
 		local s = (obj.scale or 1) * obj.baseScale
 		for _, rec in obj.parts do
 			if rec.halo then
-				local a = rec.halo + t * (obj.rarity == 5 and 1.5 or 0.6)
+				local a = rec.halo + t * (obj.rarity >= 5 and 1.5 or 0.6)
 				rec.part.CFrame = obj.cf * CFrame.new(math.cos(a) * rec.haloRadius * s, rec.haloY * s + math.sin(t * 3 + rec.halo) * 0.08, math.sin(a) * rec.haloRadius * s)
 			elseif rec.ray then
 				rec.part.CFrame = obj.cf * CFrame.new(0, obj.height * 0.5 * s, -obj.width * 0.3 * s) * CFrame.Angles(0, 0, rec.ray + t * 0.5) * CFrame.new(0, rec.rayLong * s / 2, 0)
