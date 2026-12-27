@@ -378,6 +378,13 @@ local function tent(i)
 	end
 	local lamp = ball(1.2, cf * CFrame.new(0, 9.6 + R, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
 	light(lamp, rgb(255, 228, 190), 22, 0.6)
+	-- a soft fill light low in the room, toward the door: the lamp alone left the floor and the front half dark
+	-- (Mac, 2026-12-27: "It's dark in the tent"). Kept gentle; a bright one glared white on a phone.
+	local fill = Instance.new("Attachment")
+	fill.Name = "Fill"
+	fill.Position = Vector3.new(0, -(5 + R), -3)
+	fill.Parent = lamp
+	light(fill, rgb(255, 236, 210), 20, 0.7)
 	for j = 0, 8 do
 		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3 + R, -7.6), i + j, m, 0.6)
 	end
@@ -785,7 +792,20 @@ local function oddsFace(target, face, title, chances)
 		corner.CornerRadius = UDim.new(0.3, 0)
 		corner.Parent = bar
 		if rar.special == "Glow" then
-			label(bar, { Name = "Star", Size = UDim2.fromScale(0.12, 1.1), Position = UDim2.fromScale(0.14, -0.05), Text = "✦", TextColor3 = special.stars[1] })
+			-- one big shining star with a small one each side. A plain "★" in white with a dark rim: the four-point
+			-- glyph did not draw in Roblox and pale cyan on the cyan bar could not be seen (Mac, 2026-12-27:
+			-- "I can't see the glows tier symbols").
+			for pos = 1, 3 do
+				local big = pos == 2
+				local star = label(bar, {
+					Name = big and "Star" or "SideStar", Size = UDim2.fromScale(big and 0.13 or 0.07, big and 1.1 or 0.6),
+					Position = UDim2.fromScale(big and 0.135 or (pos == 1 and 0.06 or 0.27), big and -0.05 or 0.2), Text = "★", TextColor3 = Color3.new(1, 1, 1),
+				})
+				local rim = Instance.new("UIStroke")
+				rim.Color = rgb(12, 70, 110)
+				rim.Thickness = big and 4 or 3
+				rim.Parent = star
+			end
 		else
 			local lit = {}
 			for n = 1, rar.lit do

@@ -1396,7 +1396,7 @@ local function devSetup()
 	for i = 1, levels + 1 do
 		local b = Ui.new("TextButton", {
 			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.125, 0.8), Position = UDim2.fromScale(0.015 + (i - 1) * 0.14, 0.1),
-			Text = i > levels and "🐉" or i == levels and "✦" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i > levels and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
+			Text = i > levels and "🐉" or i == levels and "★" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i > levels and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
 		}, devRow)
 		Ui.corner(b, 0.3)
 		b.MouseButton1Click:Connect(function()

@@ -126,8 +126,10 @@ function Ui.stars(parent, rarity, props, special)
 	list.Parent = row
 	if special and special.name == "Glow" then
 		for pos = 1, 3 do
-			local star = Ui.new("TextLabel", { LayoutOrder = pos, Size = UDim2.fromScale(pos == 2 and 0.3 or 0.14, pos == 2 and 1.35 or 0.6), Text = "✦", TextColor3 = special.stars[1] }, row)
-			Ui.textStroke(star, Color3.fromRGB(40, 190, 230), pos == 2 and 3 or 2) -- a lit rim, so Glow never reads as plain white
+			local star = Ui.new("TextLabel", { LayoutOrder = pos, Size = UDim2.fromScale(pos == 2 and 0.3 or 0.14, pos == 2 and 1.35 or 0.6), Text = "★", TextColor3 = Color3.new(1, 1, 1) }, row)
+			-- a plain star in white with a deep blue rim: the four-point glyph did not draw in Roblox, and pale cyan
+			-- on a cyan bar could not be seen (Mac, 2026-12-27: "I can't see the glows tier symbols")
+			Ui.textStroke(star, Color3.fromRGB(12, 100, 150), pos == 2 and 3 or 2)
 		end
 		return row
 	end
