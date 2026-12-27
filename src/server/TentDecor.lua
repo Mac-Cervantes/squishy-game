@@ -452,6 +452,20 @@ function build.Ribbon(f, cf, ctx)
 	end
 end
 
+-- The prize for finding 20 different squishies: a big gold medal on the front right post, across the door
+-- from the Welcome Ribbon.
+function build.Medal(f, cf, ctx)
+	local at = cf * CFrame.new(9.4, 8.2, -7.5)
+	local face = CFrame.Angles(math.pi / 2, 0, 0) -- turns an upright disc to face out of the tent
+	for _, sx in { -1, 1 } do
+		block(f, Vector3.new(0.8, 2.4, 0.12), at * CFrame.new(sx * 0.45, 1.7, 0.05) * CFrame.Angles(0, 0, sx * 0.3), RED)
+		block(f, Vector3.new(0.26, 2.4, 0.14), at * CFrame.new(sx * 0.45, 1.7, 0.03) * CFrame.Angles(0, 0, sx * 0.3), CREAM)
+	end
+	column(f, 2.8, 0.24, at * face, rgb(214, 150, 30), Enum.Material.Metal)
+	column(f, 2.3, 0.32, at * face, GOLD, Enum.Material.Metal)
+	column(f, 1.1, 0.4, at * face, rgb(255, 236, 170), Enum.Material.Metal)
+end
+
 function build.Case(f, cf, ctx)
 	local at = cf * CFrame.new(7.3, 0, -10.8) -- out front, right of the door (Mac asked for it outside the tent)
 	block(f, Vector3.new(2.2, 1.6, 2.2), at * CFrame.new(0, 0.8, 0), rgb(120, 85, 55), Enum.Material.Wood)

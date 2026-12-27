@@ -69,6 +69,27 @@ Config.PityEvery = 300 -- after 299 capsules with no Rare or better, the 300th i
 Config.PityRarity = 3
 
 Config.ShelfSlots = 8
+-- Shelf spots are bought one at a time (Mac, 2026-12-27, "Yes build", on the first-ten-minutes mock-up: capsules
+-- were the only thing a new player could afford). A new player's shelf starts with StartSpots; a green pad on the
+-- tent floor opens the next one. SpotPrices[n] = Coins for spot StartSpots + n. The top is still ShelfSlots, so the
+-- most a shelf can earn has not changed (no runaway Coins). Players from before this keep all eight.
+Config.StartSpots = 3
+Config.SpotPrices = { 40, 80, 150, 250, 400 }
+function Config.spotPrice(spots)
+	return Config.SpotPrices[(spots or Config.ShelfSlots) - Config.StartSpots + 1]
+end
+
+-- The next goal line (same ask): one small line under the Coin counter that always says what to aim for next.
+-- need = different squishies in the Dex; the prize is handed over on a card with one Collect button.
+-- coins = Coins, capsule = one free Basic capsule, decor = a decoration (Decor.List). The Trophy Case and the
+-- Champion Statue were already earned at 10 and 30, so those two goals only announce them.
+Config.Goals = {
+	{ need = 5, coins = 100 },
+	{ need = 10, decor = "Case" },
+	{ need = 15, capsule = true },
+	{ need = 20, decor = "Medal" },
+	{ need = 30, decor = "GoldCase" },
+}
 Config.PayoutSeconds = 5 -- shelves pay every 5 seconds
 Config.MachineRange = 30 -- studs: how close you must be to use the machine
 

@@ -247,6 +247,95 @@ do
 	check(panels.Enabled == false, "the card shows once a visit")
 end
 
+print("== shelf spots and goals")
+do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the rest; a next-goal line with prizes
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local d = modules[Server:FindFirstChild("Data")].value.get(me)
+	local pad = tent:FindFirstChild("SpotPad")
+	local function tagsOn()
+		local n = 0
+		for _, x in tent:GetDescendants() do
+			if x._props.Name == "SpotTag" and x:FindFirstChild("Tag").Enabled then n += 1 end
+		end
+		return n
+	end
+	check(C.spotPrice(3) == 40 and C.spotPrice(7) == 400 and C.spotPrice(8) == nil, "shelf spots 4 to 8 cost 40, 80, 150, 250 and 400 Coins")
+	check(d.spots == 3 and state().spots == 3 and state().spotPrice == 40, "a new player's shelf has three spots and the next costs 40 Coins")
+	check(tagsOn() == 5 and pad ~= nil and pad.Transparency < 1 and pad.CanTouch == true and pad:FindFirstChild("Tag").Enabled == true, "five cubbies show a price tag and the green pad is out (" .. tagsOn() .. ")")
+	local padName = find(pad, function(x) return x._props.Name == "Name" end)
+	check(padName ~= nil and textOf(padName) == "Shelf spot 4", "the pad's tag says Shelf spot 4")
+	local keep = d.coins
+	d.coins = 30
+	pad.Touched:Fire(hrp)
+	check(d.spots == 3 and d.coins == 30, "stepping on the pad with too few Coins buys nothing")
+	NOW += 2
+	d.coins = 45
+	local other = find(carnival, function(x) return x.ClassName == "Model" and x ~= tent and x:FindFirstChild("SpotPad") ~= nil end)
+	other:FindFirstChild("SpotPad").Touched:Fire(hrp)
+	check(d.spots == 3 and d.coins == 45, "a pad in someone else's tent sells nothing")
+	pad.Touched:Fire(hrp)
+	check(d.spots == 4 and d.coins == 5 and state().spotPrice == 80, "stepping on the pad with 45 Coins opens spot 4 for 40")
+	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 40 and e.sku == "Shelf spot", "the shelf spot was reported as 40 Coins spent") end
+	check(tagsOn() == 4 and textOf(padName) == "Shelf spot 5", "one tag fewer, and the pad now sells spot 5")
+	pad.Touched:Fire(hrp)
+	check(d.spots == 4, "a second step straight away buys nothing")
+	d.spots = 8
+	NOW += 2
+	pad.Touched:Fire(hrp)
+	check(d.spots == 8, "there is no ninth spot")
+	d.spots = 4
+	d.coins = keep
+	-- goals
+	local pill = find(hud, function(x) return x._props.Name == "Goal" end)
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	local pillText = find(pill, function(x) return x._props.Name == "Text" end)
+	check(pill ~= nil and pill.Visible == true and textOf(pillText) == "Find 5 different" and textOf(find(pill, function(x) return x._props.Name == "Prize" end)) == "100 Coins", "the next goal line shows Find 5 different and its 100 Coin prize")
+	GUISHOT("8-goal-line", gui)
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check((d.goal or 0) == 0, "a goal not reached gives nothing")
+	local added = {}
+	for _, id in { "Carrot", "Strawberry", "Donut", "Cupcake", "Lollipop" } do
+		if not d.inv[id] then
+			d.inv[id] = { 1, 0, 0, 0, 0, 0 }
+			table.insert(added, id)
+		end
+	end
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state(), true)
+	pump(5)
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	local reached = find(panels, function(c) return c._props.Name == "Reached" end)
+	check(panels.Enabled and collect ~= nil and reached ~= nil and textOf(reached) == "5 different squishies", "the prize card opens by itself when the goal is reached")
+	GUISHOT("8-goal-card", gui)
+	local before = d.coins
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.goal == 1 and d.coins >= before + 100 and d.coins < before + 140, "Collect gives 100 Coins and moves to the next goal (" .. before .. " -> " .. d.coins .. ")")
+	check(textOf(pillText) == "Find 10 different", "the line now says Find 10 different")
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 1, "the next goal cannot be collected early")
+	-- the capsule and medal goals
+	local free = d.free
+	d.goal = 2
+	local Sq = modules[Shared:FindFirstChild("Squishies")].value
+	local real = Sq.dexCount
+	Sq.dexCount = function() return 20 end
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 3 and d.free == free + 1, "the 15 goal gives one free capsule")
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 4 and d.decor.Medal == true and find(tent, function(x) return x._props.Name == "Medal" end) ~= nil, "the 20 goal puts the Collector Medal on the tent")
+	Sq.dexCount = real
+	d.free = free
+	d.decor.Medal = nil
+	for _, id in added do d.inv[id] = nil end
+	-- the rest of the play-through was written for a full shelf and no goal cards
+	d.goal = #C.Goals
+	d.spots = 8
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(pill.Visible == false, "no goal line once every goal is collected")
+end
+
 print("== shelf earnings")
 local c0 = state().coins
 pump(21, 15)

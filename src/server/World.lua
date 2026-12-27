@@ -327,6 +327,72 @@ local function lightPoles()
 	end
 end
 
+-- Shelf spots that are still to buy (Config.SpotPrices). Each cubby gets a small tag, drawn from plain shapes
+-- (emoji have shown as empty boxes on iPhone): a padlock and its price, or a green plus on the next one to
+-- buy. The server switches them (Main: showSpots). They show from close by only.
+local GREEN = rgb(77, 255, 134)
+local function guiFrame(parent, props)
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	for k, v in props do
+		f[k] = v
+	end
+	f.Parent = parent
+	return f
+end
+local function guiRound(o, scale)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(scale, 0)
+	c.Parent = o
+end
+local function guiText(parent, props)
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.BorderSizePixel = 0
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	for k, v in props do
+		t[k] = v
+	end
+	t.Parent = parent
+	local s = Instance.new("UIStroke")
+	s.Color = rgb(40, 28, 60)
+	s.Thickness = 2
+	s.Parent = t
+	return t
+end
+-- a gold coin and a number, side by side
+local function priceRow(parent, y, h)
+	local row = guiFrame(parent, { Name = "PriceRow", Size = UDim2.fromScale(1, h), Position = UDim2.fromScale(0, y), BackgroundTransparency = 1 })
+	local coin = guiFrame(row, { Name = "Coin", Size = UDim2.fromScale(0.8, 0.8), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.36, 0.5), BackgroundColor3 = GOLD })
+	guiRound(coin, 0.5)
+	return guiText(row, { Name = "Price", Size = UDim2.fromScale(0.6, 1), Position = UDim2.fromScale(0.4, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(255, 226, 122) })
+end
+local function spotTag(cf, parent)
+	local holder = part({ Name = "SpotTag", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf }, parent)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromScale(2.6, 3)
+	gui.MaxDistance = 40
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	gui.Parent = holder
+	-- the padlock: a hoop with a block over its lower half
+	local lock = guiFrame(gui, { Name = "Lock", Size = UDim2.fromScale(1, 0.62), BackgroundTransparency = 1 })
+	local hoop = guiFrame(lock, { Size = UDim2.fromScale(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), BackgroundTransparency = 1 })
+	guiRound(hoop, 0.5)
+	local ring = Instance.new("UIStroke")
+	ring.Color = rgb(214, 217, 238)
+	ring.Thickness = 4
+	ring.Parent = hoop
+	local body = guiFrame(lock, { Size = UDim2.fromScale(0.78, 0.52), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.98), BackgroundColor3 = rgb(214, 217, 238) })
+	guiRound(body, 0.2)
+	local plus = guiText(gui, { Name = "Plus", Size = UDim2.fromScale(1, 0.62), Text = "+", TextColor3 = GREEN, Visible = false })
+	local price = priceRow(gui, 0.66, 0.32)
+	return { gui = gui, lock = lock, plus = plus, price = price }
+end
+
 local function tent(i)
 	local a = tentAngle(i)
 	local pos = Vector3.new(math.sin(a) * TENT_RADIUS, 0, math.cos(a) * TENT_RADIUS)
@@ -414,6 +480,29 @@ local function tent(i)
 			table.insert(slots, slot)
 		end
 	end
+	-- one tag in each cubby, and one green pad on the floor in front of the shelf that sells the next spot
+	local spotTags = {}
+	for n, slot in slots do
+		spotTags[n] = spotTag(slot.CFrame * CFrame.new(0, 1.9, 0.9), m)
+	end
+	local pad = part({ Name = "SpotPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.2, 3.2), Color = GREEN, Material = Enum.Material.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 0.5, 2.6) * UPRIGHT }, m)
+	local padGui = Instance.new("BillboardGui")
+	padGui.Name = "Tag"
+	padGui.Size = UDim2.fromScale(5, 2.3)
+	padGui.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
+	padGui.MaxDistance = 40
+	padGui.LightInfluence = 0
+	padGui.Enabled = false
+	padGui.Parent = pad
+	local padBack = guiFrame(padGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(28, 21, 53), BackgroundTransparency = 0.1 })
+	guiRound(padBack, 0.25)
+	local padEdge = Instance.new("UIStroke")
+	padEdge.Color = GREEN
+	padEdge.Thickness = 3
+	padEdge.Parent = padBack
+	local padName = guiText(padBack, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = "" })
+	local padPrice = priceRow(padBack, 0.52, 0.42)
+
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Stock shelf"
@@ -445,7 +534,7 @@ local function tent(i)
 	upgrade.Enabled = false
 	upgrade.Parent = plaque
 
-	return { index = i, model = m, cf = cf, slots = slots, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()

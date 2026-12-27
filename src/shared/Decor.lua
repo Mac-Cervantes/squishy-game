@@ -27,6 +27,8 @@ Decor.List = {
 	-- Daily Prizes only (Config.Calendar): not for sale, listed in the shop once you have them
 	{ id = "StarBalloon", name = "Star Balloon", about = "A shiny star balloon from your Daily Prizes.", calendar = 4 },
 	{ id = "Teddy", name = "Giant Teddy", about = "A huge cuddly bear from your Daily Prizes.", calendar = 7 },
+	-- the prize for finding 20 different squishies (Config.Goals): never bought
+	{ id = "Medal", name = "Collector Medal", about = "A big gold medal on your tent. Find 20 different squishies!", goal = 20 },
 	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
@@ -49,7 +51,7 @@ end
 
 -- true if the row should be shown in the shop
 function Decor.onSale(item)
-	return item.coins ~= nil or item.dex ~= nil or item.quest or (item.pass or 0) > 0
+	return item.coins ~= nil or item.dex ~= nil or item.goal ~= nil or item.quest or (item.pass or 0) > 0
 end
 
 return Decor

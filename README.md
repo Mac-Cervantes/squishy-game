@@ -63,6 +63,14 @@ stops at Rare. Old saves are carried over on joining (`migrate` in Main.server.l
 list (`Panels.showOdds`) and the double-sided board by the machines (`World.lua`, `oddsBoard`) both read
 `Squishies.odds`. Where older notes in this file say Epic, Legendary, `min` or a colour roll, this replaces them.
 
+## Shelf spots and goals (2026-12-27)
+
+A new player's shelf has three spots (`Config.StartSpots`); a green pad on the tent floor sells spots 4 to 8
+(`Config.SpotPrices`, stepping on it buys; `buySpot` and `showSpots` in Main.server.lua, the pad and cubby tags
+in `World.lua`). Players from before keep all eight. A "next goal" line under the Coin counter counts different
+squishies toward `Config.Goals`; each goal's prize is collected on a card (`Panels.showGoal`, remote
+`CollectGoal`).
+
 ## Build and publish
 
     rojo build -o SquishyCarnival.rbxl

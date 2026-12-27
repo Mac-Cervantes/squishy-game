@@ -452,6 +452,8 @@ function Panels.showShop(playerGui, state, onBuy, opts)
 				text, colour = "Owned", Color3.fromRGB(150, 160, 175)
 			elseif item.quest then
 				text, colour = "🎁 " .. tostring(#(state.jobs or {})) .. "/4", Color3.fromRGB(120, 150, 255)
+			elseif item.goal then
+				text, colour = "Dex " .. tostring(math.min(state.dex or 0, item.goal)) .. "/" .. tostring(item.goal), Color3.fromRGB(120, 150, 255)
 			elseif item.dex then
 				text, colour = "Dex " .. tostring(math.min(state.dex or 0, item.dex)) .. "/" .. tostring(item.dex), Color3.fromRGB(120, 150, 255)
 			elseif item.coins then
@@ -531,6 +533,35 @@ function Panels.showWelcome(playerGui, coins, gift, onCollect)
 		onCollect()
 		Panels.close()
 	end)
+end
+
+-- A goal's prize card (Config.Goals): what was reached, the prize as a picture drawn from plain shapes, one
+-- Collect button, and the goal that comes next. goal = the entry reached, nextGoal = the one after it or nil.
+function Panels.showGoal(playerGui, goal, nextGoal, prizeName, onCollect)
+	open(playerGui, "goal", "Goal done!")
+	Ui.new("TextLabel", { Name = "Reached", Size = UDim2.fromScale(0.9, 0.15), Position = UDim2.fromScale(0.05, 0), Text = tostring(goal.need) .. " different squishies", TextColor3 = Ui.Ink }, body)
+	local tile = Ui.new("Frame", { Name = "Prize", Size = UDim2.fromScale(0.56, 0.3), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), BackgroundColor3 = Ui.Ink }, body)
+	Ui.corner(tile, 0.3)
+	local pic = Ui.new("Frame", { Size = UDim2.fromScale(0.7, 0.7), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.06, 0.5), BackgroundColor3 = Ui.Gold }, tile)
+	Ui.corner(pic, 0.5)
+	Ui.stroke(pic, Color3.fromRGB(190, 120, 20), 3)
+	if goal.capsule then -- a capsule: pink over white with a dark seam
+		Ui.gradient(pic, Ui.Pink, Color3.new(1, 1, 1))
+		pic.BackgroundColor3 = Color3.new(1, 1, 1)
+		Ui.new("Frame", { Size = UDim2.fromScale(1, 0.07), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = Ui.Ink }, pic)
+	elseif goal.decor then -- a medal: a pale middle on the gold
+		local mid = Ui.new("Frame", { Size = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(255, 236, 170) }, pic)
+		Ui.corner(mid, 0.5)
+	end
+	Ui.new("TextLabel", { Name = "PrizeText", Size = UDim2.fromScale(0.66, 0.7), Position = UDim2.fromScale(0.3, 0.15), Text = prizeName, TextColor3 = Color3.fromRGB(255, 226, 122) }, tile)
+	local go = Ui.button("Collect", Ui.Green, body, { Name = "Collect", Size = UDim2.fromScale(0.42, 0.22), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.56) })
+	go.MouseButton1Click:Connect(function()
+		onCollect()
+		Panels.close()
+	end)
+	if nextGoal then
+		Ui.new("TextLabel", { Name = "Next", Size = UDim2.fromScale(0.9, 0.1), Position = UDim2.fromScale(0.05, 0.84), Text = "Next goal: " .. tostring(nextGoal.need) .. " different squishies", TextColor3 = Color3.fromRGB(110, 100, 130) }, body)
+	end
 end
 
 -- Daily Prizes: seven tiles in a row, today's lit green, the ones still to come with a small padlock. All

@@ -47,6 +47,8 @@ local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press jus
 local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Collect on the welcome-back card
 local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
 local PrizeReveal = remote("RemoteEvent", "PrizeReveal") -- server: you just won this squishy outside a capsule; play its reveal card
+local CollectGoal = remote("RemoteEvent", "CollectGoal") -- client: I tapped Collect on a goal's prize card
+local SpotBought = remote("RemoteEvent", "SpotBought") -- server: your step on the pad opened shelf spot N
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -144,6 +146,9 @@ local function state(player, full)
 		tut = data.tut,
 		tent = tent and tent.index or 0,
 		shelfCount = #data.shelf,
+		spots = data.spots, -- shelf spots opened so far
+		spotPrice = Config.spotPrice(data.spots), -- Coins for the next one (nil = all eight are open)
+		goal = data.goal or 0, -- how many of Config.Goals have been collected
 	}
 	-- what the shelf pays each payout, for the small rate line under the Coin counter
 	s.earn = 0
@@ -566,7 +571,36 @@ end
 
 ---------------------------------------------------------------- tent shops
 
+-- The tags in the cubbies that are still to buy, and the green pad that sells the next one. Everyone can
+-- see them in anyone's tent; only the owner's step buys.
+local function showSpots(tent, data)
+	local spots = data and data.spots or Config.ShelfSlots
+	local price = data and Config.spotPrice(spots) or nil
+	for n, tag in tent.spotTags do
+		local closed = n > spots
+		tag.gui.Enabled = closed
+		if closed then
+			local nextOne = n == spots + 1
+			tag.lock.Visible = not nextOne
+			tag.plus.Visible = nextOne
+			tag.price.Text = tostring(Config.spotPrice(n - 1))
+		end
+	end
+	local pad = tent.pad
+	pad.Transparency = price and 0.15 or 1
+	pad.CanTouch = price ~= nil
+	tent.padGui.Enabled = price ~= nil
+	if price then
+		-- on the floor in front of the cubby it opens
+		local x = -5.25 + (spots % 4) * 3.5 -- the cubbies are four to a row (World: tent)
+		pad.CFrame = tent.cf * CFrame.new(x, 0.5, 2.6) * CFrame.Angles(0, 0, math.pi / 2)
+		tent.padName.Text = "Shelf spot " .. tostring(spots + 1)
+		tent.padPrice.Text = tostring(price)
+	end
+end
+
 local function showShelf(tent, player, data)
+	showSpots(tent, data)
 	for i, slot in tent.slots do
 		local item = data and data.shelf[i]
 		slot:SetAttribute("Owner", player and player.UserId or 0)
@@ -584,7 +618,7 @@ local function stock(player)
 	end
 	local all = ranked(data)
 	data.shelf = {}
-	for i = 1, math.min(Config.ShelfSlots, #all) do
+	for i = 1, math.min(data.spots or Config.ShelfSlots, Config.ShelfSlots, #all) do
 		data.shelf[i] = { all[i][1], all[i][2] }
 	end
 	data.unstocked = 0
@@ -729,6 +763,59 @@ local function giveTent(player)
 	end
 	return nil
 end
+
+-- Stepping on the green pad in your own tent buys the next shelf spot (Mac, 2026-12-27). The top is still
+-- Config.ShelfSlots spots, so the most a shelf can earn is what it always was.
+local lastPad = {} -- [player] = time of the last step that did something
+local function buySpot(player)
+	local data, tent = Data.get(player), tentOf[player]
+	local price = data and Config.spotPrice(data.spots)
+	local now = os.clock()
+	if not tent or not price or data.tut < 2 or (lastPad[player] and now - lastPad[player] < 1.5) then
+		return
+	end
+	lastPad[player] = now
+	if data.coins < price then
+		Toast:FireClient(player, "Shelf spot " .. tostring(data.spots + 1) .. ": " .. tostring(price) .. " Coins")
+		return
+	end
+	data.coins -= price
+	data.spots += 1
+	economy(player, data, false, price, Enum.AnalyticsEconomyTransactionType.Shop, "Shelf spot")
+	stock(player) -- the next best squishy moves into the new spot at once
+	showSpots(tent, data)
+	SpotBought:FireClient(player, data.spots)
+end
+for _, tent in world.tents do
+	tent.pad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player and tent.owner == player then
+			buySpot(player)
+		end
+	end)
+end
+
+-- The next goal (Config.Goals): the prize is handed over when the player presses Collect on its card.
+CollectGoal.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	local goal = data and Config.Goals[(data.goal or 0) + 1]
+	if not goal or Squishies.dexCount(data.inv) < goal.need then
+		return
+	end
+	data.goal = (data.goal or 0) + 1
+	if goal.coins then
+		data.coins += goal.coins
+		economy(player, data, true, goal.coins, Enum.AnalyticsEconomyTransactionType.Gameplay, "Goal")
+	end
+	if goal.capsule then
+		data.free += 1
+	end
+	if goal.decor and not Decor.ById[goal.decor].dex then
+		data.decor[goal.decor] = true -- (the Trophy Case and Champion Statue come with the Dex count itself)
+		showDecor(player)
+	end
+	push(player, goal.decor ~= nil)
+end)
 
 for _, tent in world.tents do
 	tent.prompt.Triggered:Connect(function(player)
@@ -1077,6 +1164,7 @@ Players.PlayerRemoving:Connect(function(player)
 	tentOf[player] = nil
 	passes[player] = nil
 	lastEmote[player] = nil
+	lastPad[player] = nil
 	lastOpen[player] = nil
 	lastPull[player] = nil
 	Data.release(player)

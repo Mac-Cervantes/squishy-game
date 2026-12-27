@@ -39,6 +39,8 @@ local function fresh()
 		cal = 0, -- Daily Prizes collected so far, 0 to 7 (Config.Calendar)
 		calDay = 0, -- the day (Away.day) the last one was collected
 		decor = {}, -- decor[id] = true for Gift Shop decorations bought with Coins (Robux ones are game passes)
+		spots = Config.StartSpots, -- shelf spots opened so far (Config.SpotPrices); saves from before this have all eight
+		goal = 0, -- how many of Config.Goals have been collected
 		ladder = 2, -- which rarity ladder inv is in: 1 = the old five rarities plus a separate colour roll, 2 = the one ladder of six levels (Main: migrate)
 	}
 end
@@ -73,6 +75,9 @@ function Data.load(player)
 		data = fresh()
 	elseif data.funnel == nil and (data.opened or 0) > 0 then
 		data.funnel = 99 -- played before the funnel was counted: never count them half way through
+	end
+	if type(data) == "table" and data.spots == nil and (data.opened or 0) > 0 then
+		data.spots = Config.ShelfSlots -- played before shelf spots were sold: nothing is taken away
 	end
 	if data.ladder == nil then
 		data.ladder = 1 -- a save from before the one ladder: Main carries it over on joining
