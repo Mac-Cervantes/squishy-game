@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* Sample picture only: a "next goal" line and its prize card, drawn over preview pictures. Nothing here is in the game. */
+body{margin:0;background:#0b0d2a;font-family:'Arial Rounded MT Bold','Helvetica Neue',Arial,sans-serif;font-weight:800;color:#fff;width:1560px}
+h2{margin:0;padding:26px 34px 6px;font-size:50px}p{margin:0;padding:0 34px 20px;font-size:30px;font-weight:400;opacity:.92}
+.ph{position:relative;width:1560px;height:720px;background-size:cover;overflow:hidden}
+.pill{position:absolute;border-radius:40px;background:#241a3aee;border:4px solid #ffc93c}
+.coin{display:inline-block;border-radius:50%;background:#ffc93c;border:4px solid #c98a00;vertical-align:middle}
+.btn{position:absolute;border-radius:30px;border:4px solid #241a3a;display:flex;align-items:center;justify-content:center}
+.goal{position:absolute;right:22px;top:128px;width:470px;border-radius:26px;background:#1c1535ee;border:4px solid #7dd3ff;padding:12px 18px 14px;box-sizing:border-box}
+.bar{height:18px;border-radius:9px;background:#3a3460;margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#4dff86,#b8ffd2);border-radius:9px}
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;border-radius:44px;background:#fff6ea;color:#241a3a;border:8px solid #ffc93c;text-align:center;padding:30px 30px 34px;box-shadow:0 20px 60px #000a}
+.chips{display:flex;gap:14px;padding:6px 34px 34px}.chip{flex:1;border-radius:24px;background:#1c1535;border:4px solid #4a4468;padding:16px 8px;text-align:center}
+.chip b{display:block;font-size:44px;color:#ffe27a}.chip span{font-size:25px;font-weight:400}.chip small{display:block;font-size:19px;font-weight:400;opacity:.7;margin-top:4px}
+</style></head><body>
+<h2>A "next goal" line</h2><p>One small line under your Coins. It always says what to aim for next.</p>
+<div class="ph" style="background-image:url(bgm.png)">
+  <div class="pill" style="right:22px;top:10px;width:310px;height:60px"><span class="coin" style="width:40px;height:40px;margin:6px 0 0 14px"></span><span style="font-size:38px;margin-left:22px;position:relative;top:6px">62</span></div>
+  <div style="position:absolute;right:100px;top:84px;font-size:24px;color:#ffc93c">+5 every 5 sec</div>
+  <div class="goal"><div style="display:flex;align-items:center;gap:12px">
+    <svg width="44" height="44" viewBox="0 0 24 24"><path fill="#ffd23c" stroke="#fff3b0" d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.2L12 17.6 5.6 21.2 7 14 1.7 9l7.2-.9z"/></svg>
+    <div style="flex:1;font-size:27px;line-height:1.1">Find 5 different squishies</div>
+    <div style="font-size:30px;color:#b8ffd2">3/5</div></div>
+    <div class="bar"><i style="width:60%"></i></div>
+    <div style="font-size:22px;font-weight:400;margin-top:8px;opacity:.95">Prize: <span class="coin" style="width:20px;height:20px;border-width:2px"></span> <b style="color:#ffe27a">100 Coins</b></div>
+  </div>
+  <div class="btn" style="left:18px;top:268px;width:194px;height:68px;background:#7c8cff;font-size:30px">Dex 3/143</div>
+  <div class="btn" style="left:50%;transform:translateX(-50%);bottom:30px;width:520px;height:92px;background:#ff6f9c;font-size:32px;border-radius:40px">Open capsule: 25 Coins</div>
+</div>
+<h2>When you reach it</h2><p>A small prize, then the next goal shows straight away.</p>
+<div class="ph" style="background-image:url(bgt.png)"><div style="position:absolute;inset:0;background:#0b0d2a99"></div>
+  <div class="card">
+    <div style="font-size:30px;color:#c2409a">GOAL DONE!</div>
+    <div style="font-size:54px;margin:6px 0 16px">5 different squishies</div>
+    <div style="display:inline-flex;align-items:center;gap:18px;background:#241a3a;color:#ffe27a;border-radius:30px;padding:14px 40px;font-size:60px"><span class="coin" style="width:64px;height:64px;border-width:6px"></span>+100</div>
+    <div style="margin:22px auto 0;width:360px;height:84px;border-radius:36px;background:#4dd17a;border:5px solid #241a3a;color:#fff;font-size:40px;line-height:84px">Collect</div>
+    <div style="font-size:27px;font-weight:400;margin-top:20px">Next goal: find <b>10</b> different to win the <b>Trophy Case</b></div>
+  </div>
+</div>
+<h2>The goals</h2><p>Different squishies found, and what each goal gives.</p>
+<div class="chips">
+  <div class="chip"><b>5</b><span>100 Coins</span><small>new</small></div>
+  <div class="chip"><b>10</b><span>Trophy Case</span><small>already in the game</small></div>
+  <div class="chip"><b>15</b><span>Free capsule</span><small>new</small></div>
+  <div class="chip"><b>20</b><span>A new decoration</span><small>new</small></div>
+  <div class="chip"><b>30</b><span>Champion Statue</span><small>already in the game</small></div>
+</div>
+<script>Promise.all([...document.images].map(i=>i.decode?.())).then(()=>document.fonts.ready).then(()=>setTimeout(()=>window.done=true,400))</script>
+</body></html>

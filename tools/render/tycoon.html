@@ -30,6 +30,8 @@ function mat(p, over) {
   if (p.t > 0) { m.transparent = true; m.opacity = 1 - p.t; m.depthWrite = false; }
   mats.set(k, m); return m;
 }
+// ?spots=a.b.c  the cubbies (0-3 top row, 4-7 bottom row, by the tent's x) that keep their squishy: a sample of a shelf whose other spots are still to buy
+const SPOTS = q.get('spots'), KEEP = new Set((SPOTS || '').split('.').map(Number));
 const parts = await (await fetch('scene-' + (q.get('scene') || 'base') + '.json')).json();
 const floors = parts.filter(p => p.z[0] === 20 && Math.abs(p.z[1] - 0.4) < 1e-6 && p.z[2] === 15)
   .sort((a, b) => Math.hypot(a.p[0] - 13.3, a.p[2] - 66.7) - Math.hypot(b.p[0] - 13.3, b.p[2] - 66.7));
@@ -47,6 +49,11 @@ for (const p of parts) {
     const shelf = Math.abs(l.x) < 7.6 && l.z > 4.2 && l.z < 6.75 && l.y < 10;
     if (p === F) over = [0.36, 0.6, 0.33];
     else if (inside && !shelf) continue;
+  }
+  if (SPOTS && p.m === 'Neon' && p.z[2] < 0.05 && l.z > 5 && l.z < 7 && Math.abs(l.x) < 9 && l.y < 13) continue; // no rainbow rays behind a sample shelf
+  if (SPOTS && l.z > 2.6 && l.z < 6.85 && Math.max(...p.z) < 4.3 && Math.abs(l.x) < 7 && l.y > 2.75 && l.y < 11.05) {
+    const col = Math.min(3, Math.floor((l.x + 7) / 3.5)), row = l.y > 6.8 ? 0 : 1; // row 0 = the top row
+    if (!KEEP.has(row * 4 + col)) continue;
   }
   if (ON.has('clearfront') && l.z < -7.6 && l.z > -17 && Math.abs(l.x) < 12.5 && l.y < 12.5 && l.y > 0.05) continue;
   const geo = p.s === 'Ball' || p.s === 'Ellipsoid' ? geoBall : p.s === 'Cylinder' ? geoCylX : geoBox;
@@ -199,6 +206,19 @@ if (ON.has('stars') || q.get('stars')) { // tent level: five stars over the name
   const t = tex(1000, 240, (g, w, h) => { rr(g, 6, 6, w - 12, h - 12, 110); g.fillStyle = '#1c1535'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#ffc93c'; g.stroke();
     for (let i = 0; i < 5; i++) { if (i < n) { g.shadowColor = '#ffd75e'; g.shadowBlur = 30; } else g.shadowBlur = 0; star(g, 140 + i * 180, 124, 78, i < n ? '#ffd23c' : '#4a4468', i < n ? '#fff3b0' : '#6a648c'); } });
   const sy = +(q.get('sy') || 2.6), sz2 = sy < 0 ? -0.5 : 0; box(0, boardY + sy, -9.0 + sz2, 9.4, 2.3, 0.3, DARK); board(t, 0, boardY + sy, -9.17 + sz2, 9.4, 2.26);
+}
+// ?locks=cubby~price~N;...  a price tag in an empty cubby (N = the next one to buy, lit green)
+for (const t0 of (q.get('locks') || '').split(';').filter(Boolean)) { const a = t0.split('~'), i = +a[0], next = a[2] === 'N';
+  const x = -5.25 + (i % 4) * 3.5, y = i < 4 ? 9.0 : 4.7;
+  box(x, y, 6.6, 3.1, 3.9, 0.1, next ? 0x4dff86 : 0x6a6f96, { glow: 1, op: next ? 0.22 : 0.3 });
+  const t = tex(360, 400, (g, w, h) => { g.textAlign = 'center';
+    const c = next ? '#4dff86' : '#d5d8ee';
+    if (next) { g.font = FONT.replace('%', 250); g.fillStyle = c; g.fillText('+', w / 2, 215); }
+    else { g.lineWidth = 26; g.strokeStyle = c; g.beginPath(); g.arc(w / 2, 110, 62, Math.PI, 0); g.lineTo(w / 2 + 62, 150); g.moveTo(w / 2 - 62, 110); g.lineTo(w / 2 - 62, 150); g.stroke(); rr(g, w / 2 - 100, 140, 200, 130, 28); g.fillStyle = c; g.fill(); }
+    g.font = FONT.replace('%', 96); const tw = g.measureText(a[1]).width;
+    g.beginPath(); g.arc(w / 2 - tw / 2 - 16, 340, 40, 0, 7); g.fillStyle = '#ffc93c'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#c98a00'; g.stroke();
+    g.fillStyle = next ? '#ffe27a' : '#e6e8f6'; g.lineWidth = 12; g.strokeStyle = '#1c1535'; g.strokeText(a[1], w / 2 + 34, 374); g.fillText(a[1], w / 2 + 34, 374); });
+  board(t, x, y, 5.0, 2.6, 2.9);
 }
 // pads: ?pads=x,z,name,price[,L];...
 for (const s of (q.get('pads') || '').split(';').filter(Boolean)) { const a = s.split('~'); pad(+a[0], +a[1], a[2], a[3], { locked: a[4] === 'L', h: a[5] ? +a[5] : undefined }); }
