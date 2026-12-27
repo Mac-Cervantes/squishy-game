@@ -182,8 +182,8 @@ function Builder.build(id, rarity, opts)
 			rec.haloY = y
 		end
 	end
-	if not opts.shadow and rarity >= 5 then
-		-- gold rays fanned out behind it
+	if not opts.shadow and rarity == 5 then
+		-- gold rays fanned out behind it: Rainbow only (Mac, 2026-12-27: "Remove the rays from the glow tier")
 		for i = 1, 12 do
 			local long = (i % 2 == 0 and 1.15 or 0.8) * math.max(top, wide)
 			local rec = add(3, Color3.fromRGB(255, 200, 60), Vector3.new(0.16, long, 0.05), CFrame.new(0, top * 0.5, -wide * 0.3) * CFrame.Angles(0, 0, i / 12 * math.pi * 2) * CFrame.new(0, long / 2, 0), true, false)
@@ -282,12 +282,22 @@ function Builder.place(obj, cf, scale, squash)
 	obj.cf, obj.scale = cf, scale / obj.baseScale
 end
 
--- Call every frame for Epic and Legendary: the sparkles drift round it and the rays turn.
+-- Call every frame for Gold and up: the sparkles drift round it, Rainbow's rays turn, Glow's orbs wander like fireflies.
 function Builder.animate(obj, t)
 	if obj.rarity >= 4 and obj.cf then
 		local s = (obj.scale or 1) * obj.baseScale
 		for _, rec in obj.parts do
-			if rec.halo then
+			if rec.halo and obj.rarity == 6 then
+				-- Glow: fireflies (Mac, 2026-12-27: "Make the orbs move like fireflies for the glow tier"). Each orb
+				-- wanders on its own slow, uneven path near its place round the squishy and blinks on and off.
+				local k = rec.halo
+				local a = k + math.sin(t * 0.31 + k * 2.7) * 0.9 + math.sin(t * 0.83 + k * 5.1) * 0.35
+				local r = rec.haloRadius * (0.85 + 0.3 * math.sin(t * 0.47 + k * 3.3))
+				local y = obj.height * (0.5 + 0.38 * math.sin(t * 0.39 + k * 4.1)) + math.sin(t * 1.3 + k * 7) * 0.15
+				rec.part.CFrame = obj.cf * CFrame.new(math.cos(a) * r * s, y * s, math.sin(a) * r * s)
+				local blink = math.sin(t * (1.1 + (k * 1.7) % 0.9) + k * 9)
+				rec.part.Transparency = math.clamp(0.45 - blink * 0.75, 0, 0.9)
+			elseif rec.halo then
 				local a = rec.halo + t * (obj.rarity >= 5 and 1.5 or 0.6)
 				rec.part.CFrame = obj.cf * CFrame.new(math.cos(a) * rec.haloRadius * s, rec.haloY * s + math.sin(t * 3 + rec.halo) * 0.08, math.sin(a) * rec.haloRadius * s)
 			elseif rec.ray then
