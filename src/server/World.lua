@@ -505,6 +505,26 @@ local function tent(i)
 	local padName = guiText(padBack, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = "" })
 	local padPrice = priceRow(padBack, 0.52, 0.42)
 
+	-- a second green pad out the front, right of the lane to the door, sells the tent's next piece once the
+	-- shelf spots are all open (Config.TentPads). Off the straight way in, so nobody buys by walking home.
+	local tpad = part({ Name = "TentPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.4, 3.4), Color = GREEN, Material = Enum.Material.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(6, 0.2, -14.5) * UPRIGHT }, m)
+	local tpadGui = Instance.new("BillboardGui")
+	tpadGui.Name = "Tag"
+	tpadGui.Size = UDim2.fromScale(6.4, 2.5)
+	tpadGui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	tpadGui.MaxDistance = 45
+	tpadGui.LightInfluence = 0
+	tpadGui.Enabled = false
+	tpadGui.Parent = tpad
+	local tpadBack = guiFrame(tpadGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(28, 21, 53), BackgroundTransparency = 0.1 })
+	guiRound(tpadBack, 0.25)
+	local tpadEdge = Instance.new("UIStroke")
+	tpadEdge.Color = GREEN
+	tpadEdge.Thickness = 3
+	tpadEdge.Parent = tpadBack
+	local tpadName = guiText(tpadBack, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = "" })
+	local tpadPrice = priceRow(tpadBack, 0.52, 0.42)
+
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Stock shelf"
@@ -536,7 +556,7 @@ local function tent(i)
 	upgrade.Enabled = false
 	upgrade.Parent = plaque
 
-	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, tpad = tpad, tpadGui = tpadGui, tpadName = tpadName, tpadPrice = tpadPrice, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()
@@ -610,6 +630,76 @@ World.VendorLookFree = {
 	Shirt = 382537702,
 	Pants = 398634487,
 }
+
+-- The showcase: a glass case on a round stage by the Gift Shop with one piece of Gift Shop furniture in it,
+-- a different one each day, and its price (Mac, 2026-12-27: "a featured furniture should be in a showcase as a
+-- incentive for players"). The piece is the real decoration, built by the same code that puts it in a tent.
+-- The prompt opens the Gift Shop window (client). Which piece: Config.Featured, by the day.
+local function showcase(shop)
+	local Decor = require(game:GetService("ReplicatedStorage").Shared.Decor)
+	local list = Config.Featured
+	local item = Decor.ById[list[math.floor(os.time() / 86400) % #list + 1]]
+	local at = CFrame.lookAt(Vector3.new(19, 0, -38), Vector3.new(0, 0, -10)) -- right of the Gift Shop, facing the middle
+	local m = Instance.new("Model")
+	m.Name = "Showcase"
+	m:SetAttribute("Item", item.id)
+	m.Parent = shop
+	column(11, 0.5, at * CFrame.new(0, 0.25, 0), rgb(240, 110, 170), m)
+	column(10.2, 0.3, at * CFrame.new(0, 0.6, 0), CREAM, m)
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		ball(0.5, at * CFrame.new(math.cos(a) * 5.3, 0.6, math.sin(a) * 5.3), i % 2 == 0 and GOLD or rgb(255, 154, 213), m, { Material = Enum.Material.Neon, CanCollide = false })
+	end
+	-- the piece itself, moved from its place in a tent to the middle of the stage
+	local piece = Instance.new("Folder")
+	piece.Name = "Piece"
+	piece.Parent = m
+	TentDecor.kinds[item.id](piece, CFrame.new(), { owned = {}, lift = 0, colour = rgb(240, 110, 170), display = {}, looks = {}, ownerId = 0, stars = 0 })
+	local lo, hi
+	for _, p in piece:GetDescendants() do
+		if p:IsA("BasePart") then
+			local v = p.Position
+			lo = lo and Vector3.new(math.min(lo.X, v.X), 0, math.min(lo.Z, v.Z)) or Vector3.new(v.X, 0, v.Z)
+			hi = hi and Vector3.new(math.max(hi.X, v.X), 0, math.max(hi.Z, v.Z)) or Vector3.new(v.X, 0, v.Z)
+		end
+	end
+	local centre = lo and (lo + hi) / 2 or Vector3.zero
+	-- a tent's floor is 0.4 up, the stage top is 0.75; the daybed stands side-on in a tent, so it is turned to face out
+	local move = at * CFrame.new(0, 0.75 - 0.4, 0) * CFrame.Angles(0, item.id == "Bed" and math.pi / 2 or 0, 0) * CFrame.new(-centre.X, 0, -centre.Z)
+	for _, p in piece:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CFrame = move * p.CFrame
+		end
+	end
+	-- the glass (plain see-through plastic: the Glass material did not show on Mac's phone)
+	local glass = block(Vector3.new(8.6, 9, 8.6), at * CFrame.new(0, 5.25, 0), rgb(190, 230, 255), m, { Name = "Glass" })
+	glass.Transparency = 0.8
+	block(Vector3.new(9, 0.4, 9), at * CFrame.new(0, 9.95, 0), GOLD, m, { CanCollide = false })
+	-- its name and price, from close by only
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "Tag"
+	tag.Size = UDim2.fromScale(8, 2.8)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
+	tag.MaxDistance = 50
+	tag.LightInfluence = 0
+	tag.Parent = glass
+	local back = guiFrame(tag, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(28, 21, 53), BackgroundTransparency = 0.1 })
+	guiRound(back, 0.25)
+	local edge = Instance.new("UIStroke")
+	edge.Color = GOLD
+	edge.Thickness = 3
+	edge.Parent = back
+	guiText(back, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = item.name })
+	priceRow(back, 0.52, 0.42).Text = tostring(item.coins)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Browse"
+	prompt.ObjectText = "Gift Shop"
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Parent = glass
+	return m
+end
 
 local function giftShop()
 	local m = Instance.new("Model")
@@ -971,7 +1061,8 @@ function World.build()
 	end
 	ferrisWheel()
 	bigTop()
-	giftShop()
+	local shop = giftShop()
+	showcase(shop)
 	local pressModel = press()
 	oddsBoard()
 

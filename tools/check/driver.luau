@@ -333,6 +333,54 @@ do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the
 	d.spots = 8
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
 	pump(0.5)
+	-- tent pads (Mac, 2026-12-27: the tycoon pieces as pads out the front; looks only)
+	local D = modules[Shared:FindFirstChild("Decor")].value
+	local tpad = tent:FindFirstChild("TentPad")
+	local tname = find(tpad, function(x) return x._props.Name == "Name" end)
+	check(#C.TentPads == 7 and D.ById.Flag.pad == true and D.onSale(D.ById.Flag) == false, "seven tent pad pieces, none of them in the Gift Shop")
+	NOW += 2
+	local keepCoins = d.coins
+	d.spots = 7
+	d.coins = 100000
+	pad.Touched:Fire(hrp)
+	check(d.spots == 8 and tpad.Transparency < 1 and tpad.CanTouch == true and tpad:FindFirstChild("Tag").Enabled == true and textOf(tname) == "Tent Flag", "with the last shelf spot open, the pad out front sells the Tent Flag")
+	d.coins = 499
+	NOW += 2
+	tpad.Touched:Fire(hrp)
+	check(d.decor.Flag == nil and d.coins == 499, "too few Coins buys no flag")
+	NOW += 2
+	other:FindFirstChild("TentPad").Touched:Fire(hrp)
+	d.coins = 500
+	other:FindFirstChild("TentPad").Touched:Fire(hrp)
+	check(d.decor.Flag == nil, "someone else's pad sells nothing")
+	check(ReplicatedStorage.Remotes.BuyDecor.OnServerInvoke(me, "Flag").error ~= nil and d.decor.Flag == nil, "the Gift Shop refuses a pad piece")
+	local earnBefore = state().earn
+	tpad.Touched:Fire(hrp)
+	check(d.decor.Flag == true and d.coins == 0 and find(tent, function(x) return x._props.Name == "Flag" end) ~= nil and textOf(tname) == "Mailbox", "500 Coins builds the flag and the pad moves on to the Mailbox")
+	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 500 and e.sku == "Tent pad: Flag", "the flag was reported as 500 Coins spent") end
+	check(C.tentStars(d.decor) == 1 and find(tent, function(x) return x._props.Name == "Stars" end) ~= nil, "one piece is one star, and the star board is up")
+	d.coins = 1000000
+	for _ = 1, 6 do
+		NOW += 2
+		tpad.Touched:Fire(hrp)
+	end
+	check(d.decor.Carousel == true and d.coins == 1000000 - 158500 and C.tentStars(d.decor) == 5, "the other six pieces cost 158,500 Coins in all and make five stars")
+	check(tpad.Transparency == 1 and tpad.CanTouch == false and tpad:FindFirstChild("Tag").Enabled == false, "with everything built the pad is gone")
+	check(state().earn == earnBefore, "the pieces earn no Coins (" .. tostring(earnBefore) .. " a payout before and after)")
+	local movers = 0
+	for _, x in tent:GetDescendants() do
+		if x.ClassName == "Folder" and x:GetAttribute("Kind") ~= nil then movers += 1 end
+	end
+	check(movers == 4, "a helper, two customers and the carousel are there to move (" .. movers .. ")")
+	pump(3) -- the client carries them round
+	local case = find(carnival, function(x) return x._props.Name == "Showcase" end)
+	local feat = case and D.ById[case:GetAttribute("Item")]
+	check(feat ~= nil and feat.coins ~= nil and not feat.pad and find(case, function(x) return x._props.Name == "Piece" end) ~= nil and textOf(find(case, function(x) return x._props.Name == "Name" end)) == feat.name, "the showcase by the Gift Shop shows today's furniture and its name (" .. tostring(feat and feat.name) .. ")")
+	for _, id in C.TentPads do d.decor[id] = nil end
+	d.coins = keepCoins
+	NOW += 2
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
 	check(pill.Visible == false, "no goal line once every goal is collected")
 end
 
@@ -873,7 +921,7 @@ check(tent:FindFirstChild("Decor"):FindFirstChild("VIP") ~= nil and string.find(
 for _, item in Decor.List do data.decor[item.id] = true end
 Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Neon.pass, true)
 pump(1)
-check(#tent:FindFirstChild("Decor"):GetChildren() == #Decor.List, "all " .. #Decor.List .. " decorations build without error")
+check(#tent:FindFirstChild("Decor"):GetChildren() == #Decor.List + 1 and tent:FindFirstChild("Decor"):FindFirstChild("Stars") ~= nil, "all " .. #Decor.List .. " decorations build without error, and the star board with them")
 for _, item in Decor.List do if item.id ~= "Rug" then data.decor[item.id] = nil end end
 check(data.opened == capsBefore and data.free == 0, "nothing in the gift shop gives capsules")
 if panels.Enabled then button(panels, "^X$").MouseButton1Click:Fire() end
@@ -1595,10 +1643,10 @@ print("== coming back")
 	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
 	pump(0.3)
 end)()
-if SCENE_ROOM ~= "" then -- the first tent as asked for: base = bare room, full = all Coin furniture, floor2 = everything
+if SCENE_ROOM ~= "" then -- the first tent as asked for: base = bare room, full = all Coin furniture, tycoon = every tent pad piece, floor2 = everything
 	local data = Data.get(me) -- (the player left and came back, so this is a new record)
 	for _, item in Decor.List do
-		data.decor[item.id] = (SCENE_ROOM == "floor2" or (SCENE_ROOM == "full" and item.coins ~= nil and not item.upgrade and item.id ~= "Banner" and item.id ~= "Balloons")) or nil
+		data.decor[item.id] = (SCENE_ROOM == "floor2" or (SCENE_ROOM == "tycoon" and item.pad == true) or (SCENE_ROOM == "full" and item.coins ~= nil and not item.upgrade and not item.pad and item.id ~= "Banner" and item.id ~= "Balloons")) or nil
 	end
 	data.colour = SCENE_PAINT
 	Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Neon.pass, true)

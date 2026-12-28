@@ -37,6 +37,15 @@ Decor.List = {
 	-- Display only: the extra spots show squishies but earn no Coins (Mac: no runaway Coins). Prices are guesses.
 	{ id = "BigCase", name = "Grand Trophy Case", about = "Shows your 3 rarest squishies out front.", coins = 30000, upgrade = true, icon = "🏆" },
 	{ id = "Floor2", name = "Second Floor", about = "Stairs up to 8 more display spots.", coins = 50000, upgrade = true, icon = "🏠" },
+	-- tent pads (pad = true): bought by stepping on the green pad out the front of your own tent, in the order
+	-- of Config.TentPads; never in the Gift Shop. For looks only. Prices are guesses.
+	{ id = "Flag", name = "Tent Flag", about = "A tall flag by your tent.", coins = 500, pad = true },
+	{ id = "Mailbox", name = "Mailbox", about = "A little mailbox by the door.", coins = 1500, pad = true },
+	{ id = "PoleLights", name = "Candy Pole Lights", about = "Two candy poles with strings of lights.", coins = 4000, pad = true },
+	{ id = "FancyRoom", name = "Fancy Floor and Walls", about = "A striped floor and striped wallpaper.", coins = 8000, pad = true },
+	{ id = "Helper", name = "Helper Squishy", about = "A little helper who tidies your tent.", coins = 15000, pad = true },
+	{ id = "Customers", name = "Customers", about = "Visitors who come to look at your shelf.", coins = 30000, pad = true },
+	{ id = "Carousel", name = "Rooftop Carousel", about = "A squishy carousel on your roof.", coins = 100000, pad = true },
 	{ id = "Neon", name = "Neon Sign", about = "A glowing sign above your shelf.", robux = 59, pass = 2131687512 },
 	{ id = "Trophy", name = "Golden Star Stand", about = "A golden stand with a shining star.", robux = 79, pass = 2132329588 },
 	{ id = "Starter", name = "Starter Decor Pack", about = "A big balloon arch over your tent door.", robux = 99, pass = 2129995380 },
@@ -51,7 +60,7 @@ end
 
 -- true if the row should be shown in the shop
 function Decor.onSale(item)
-	return item.coins ~= nil or item.dex ~= nil or item.goal ~= nil or item.quest or (item.pass or 0) > 0
+	return (item.coins ~= nil and not item.pad) or item.dex ~= nil or item.goal ~= nil or item.quest or (item.pass or 0) > 0
 end
 
 return Decor

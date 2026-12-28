@@ -446,7 +446,7 @@ function Panels.showShop(playerGui, state, onBuy, opts)
 		note.TextWrapped = true
 	end
 	for _, item in Decor.List do
-		if (item.upgrade == true) == upgrades and (Decor.onSale(item) or has[item.id]) then
+		if not item.pad and (item.upgrade == true) == upgrades and (Decor.onSale(item) or has[item.id]) then
 			local row = Ui.new("Frame", { LayoutOrder = item.index, Size = UDim2.new(1, -24, 0, h), BackgroundColor3 = Color3.new(1, 1, 1) }, body)
 			row.Name = "Item_" .. item.id
 			Ui.corner(row, 0.2)

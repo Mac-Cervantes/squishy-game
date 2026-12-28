@@ -79,6 +79,39 @@ function Config.spotPrice(spots)
 	return Config.SpotPrices[(spots or Config.ShelfSlots) - Config.StartSpots + 1]
 end
 
+-- Tent pads (Mac, 2026-12-27, "Yes go ahead", on the tycoon mock-ups, without the Open sign and the checkout
+-- counter): once every shelf spot is open, a green pad out the front of your tent sells the next piece of the
+-- tent, one at a time, in this order. They are for looks only and earn no Coins. Prices are in Decor.List.
+Config.TentPads = { "Flag", "Mailbox", "PoleLights", "FancyRoom", "Helper", "Customers", "Carousel" }
+-- Tent stars, shown over the name board for the whole plaza: TentStars[n] = pads bought for n stars.
+Config.TentStars = { 1, 2, 4, 6, 7 }
+-- the next pad piece for a player who owns `decor` (nil = all bought)
+function Config.nextPad(decor)
+	for _, id in Config.TentPads do
+		if not decor[id] then
+			return id
+		end
+	end
+	return nil
+end
+function Config.tentStars(decor)
+	local n, stars = 0, 0
+	for _, id in Config.TentPads do
+		if decor[id] then
+			n += 1
+		end
+	end
+	for s, need in Config.TentStars do
+		if n >= need then
+			stars = s
+		end
+	end
+	return stars
+end
+-- The Gift Shop's showcase shows one of these each day (Mac: "a featured furniture should be in a showcase as a
+-- incentive for players"). Floor-standing furniture only: it stands on a stage, with no wall to hang on.
+Config.Featured = { "Bed", "TeaSet", "Lamp", "FloorLamp", "Plant" }
+
 -- The next goal line (same ask): one small line under the Coin counter that always says what to aim for next.
 -- need = different squishies in the Dex; the prize is handed over on a card with one Collect button.
 -- coins = Coins, capsule = one free Basic capsule, decor = a decoration (Decor.List). The Trophy Case and the

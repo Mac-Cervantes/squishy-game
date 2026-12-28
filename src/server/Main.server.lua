@@ -48,6 +48,7 @@ local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Colle
 local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
 local PrizeReveal = remote("RemoteEvent", "PrizeReveal") -- server: you just won this squishy outside a capsule; play its reveal card
 local CollectGoal = remote("RemoteEvent", "CollectGoal") -- client: I tapped Collect on a goal's prize card
+local PadBought = remote("RemoteEvent", "PadBought") -- server: your step on the pad out front built a tent piece (name, stars or nil)
 local SpotBought = remote("RemoteEvent", "SpotBought") -- server: your step on the pad opened shelf spot N
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
@@ -250,7 +251,7 @@ local function showDecor(player)
 		local data = Data.get(player)
 		local colour = data and Config.TentColours[data.colour] or tent.colour
 		paint(tent, colour)
-		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, lookFor = Builder.lookFor, ownerId = player.UserId })
+		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, lookFor = Builder.lookFor, ownerId = player.UserId, stars = data and Config.tentStars(data.decor) or 0 })
 		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
 	end
 end
@@ -597,6 +598,16 @@ local function showSpots(tent, data)
 		tent.padName.Text = "Shelf spot " .. tostring(spots + 1)
 		tent.padPrice.Text = tostring(price)
 	end
+	-- the pad out the front: the tent's next piece (Config.TentPads), once every shelf spot is open
+	local nextId = data and data.tut >= 2 and spots >= Config.ShelfSlots and Config.nextPad(data.decor) or nil
+	local piece = nextId and Decor.ById[nextId]
+	tent.tpad.Transparency = piece and 0.15 or 1
+	tent.tpad.CanTouch = piece ~= nil
+	tent.tpadGui.Enabled = piece ~= nil
+	if piece then
+		tent.tpadName.Text = piece.name
+		tent.tpadPrice.Text = tostring(piece.coins)
+	end
 end
 
 local function showShelf(tent, player, data)
@@ -786,7 +797,38 @@ local function buySpot(player)
 	showSpots(tent, data)
 	SpotBought:FireClient(player, data.spots)
 end
+-- Stepping on the green pad out the front of your own tent builds the tent's next piece (Config.TentPads).
+-- For looks only: nothing here earns Coins.
+local function buyPad(player)
+	local data, tent = Data.get(player), tentOf[player]
+	local id = data and (data.spots or Config.ShelfSlots) >= Config.ShelfSlots and Config.nextPad(data.decor) or nil
+	local item = id and Decor.ById[id]
+	local now = os.clock()
+	if not tent or not item or data.tut < 2 or (lastPad[player] and now - lastPad[player] < 1.5) then
+		return
+	end
+	lastPad[player] = now
+	if data.coins < item.coins then
+		Toast:FireClient(player, item.name .. ": " .. tostring(item.coins) .. " Coins")
+		return
+	end
+	local before = Config.tentStars(data.decor)
+	data.coins -= item.coins
+	data.decor[id] = true
+	economy(player, data, false, item.coins, Enum.AnalyticsEconomyTransactionType.Shop, "Tent pad: " .. id)
+	showDecor(player)
+	showSpots(tent, data)
+	local stars = Config.tentStars(data.decor)
+	PadBought:FireClient(player, item.name, stars > before and stars or nil)
+	push(player)
+end
 for _, tent in world.tents do
+	tent.tpad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player and tent.owner == player then
+			buyPad(player)
+		end
+	end)
 	tent.pad.Touched:Connect(function(hit)
 		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
 		if player and tent.owner == player then
@@ -862,6 +904,9 @@ BuyDecor.OnServerInvoke = function(player, id)
 	end
 	if not item.coins then
 		return { error = "That one is bought with Robux." }
+	end
+	if item.pad then
+		return { error = "Step on the green pad by your tent." }
 	end
 	if data.decor[id] then
 		return { error = "You already have it!" }

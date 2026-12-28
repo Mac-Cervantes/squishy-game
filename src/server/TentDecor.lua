@@ -432,7 +432,7 @@ function build.VIP(f, cf, ctx)
 		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6 + RAISE, -6.9), GOLD, Enum.Material.Metal)
 	end
 	-- crown on the roof
-	local top = cf * CFrame.new(0, 18.6 + RAISE + ctx.lift, 0)
+	local top = cf * CFrame.new(0, 18.6 + RAISE + ctx.lift + (ctx.owned.Carousel and 11.2 or 0), 0) -- on top of a carousel
 	column(f, 2.6, 0.9, top, GOLD, Enum.Material.Metal)
 	for i = 0, 4 do
 		local a = i / 5 * math.pi * 2
@@ -479,7 +479,8 @@ end
 
 function build.GoldCase(f, cf, ctx)
 	-- a golden squishy statue on the roof's front edge, for everyone to see
-	local at = cf * CFrame.new(0, 13.6 + RAISE + ctx.lift, -9.4)
+	-- (it steps to the end of the name board once the tent has stars, so it does not hide them)
+	local at = cf * CFrame.new((ctx.stars or 0) > 0 and 5.6 or 0, 13.6 + RAISE + ctx.lift, -9.4)
 	column(f, 2.4, 0.5, at * CFrame.new(0, 0.25, 0), GOLD, Enum.Material.Metal)
 	ball(f, 2.6, at * CFrame.new(0, 1.7, 0), GOLD, Enum.Material.Metal)
 	ball(f, 1.7, at * CFrame.new(0, 3.4, 0), GOLD, Enum.Material.Metal)
@@ -589,6 +590,203 @@ function build.Floor2(f, cf, ctx)
 	end
 end
 
+---------------------------------------------------------------- tent pads
+
+-- The pieces the green pad out the front sells, one at a time (Config.TentPads; Mac said yes to the tycoon
+-- mock-ups on 2026-12-27, without the Open sign and the checkout counter). For looks only: none earns Coins.
+-- Things that move are moved by each client (Main.client: movers): the server builds them standing still in a
+-- folder tagged "TentMover" with a part named Root, and says how they move in the folder's Kind.
+local function mover(f, kind, cf, root, seed)
+	local r = part(f, { Name = "Root", Size = Vector3.new(1, 1, 1), Transparency = 1, CFrame = root })
+	f:SetAttribute("Kind", kind)
+	f:SetAttribute("Home", cf)
+	f:SetAttribute("Seed", seed or 0)
+	CollectionService:AddTag(f, "TentMover")
+	return r
+end
+
+function build.Flag(f, cf, ctx)
+	-- a tall pole right of the door; the flag flies across the front of the tent, where the plaza can see it
+	local at = cf * CFrame.new(11.6, 0, -9.6)
+	column(f, 0.3, 16, at * CFrame.new(0, 8, 0), CREAM)
+	column(f, 1.1, 0.4, at * CFrame.new(0, 0.2, 0), rgb(120, 85, 55))
+	ball(f, 0.8, at * CFrame.new(0, 16.2, 0), GOLD, Enum.Material.Metal)
+	for i = 0, 5 do
+		local tall = 2.6 - i * 0.14
+		block(f, Vector3.new(0.8, tall, 0.12), at * CFrame.new(-0.5 - i * 0.78, 14.4 + math.sin(i * 1.1) * 0.16, 0), i % 2 == 0 and ctx.colour or CREAM)
+	end
+end
+
+function build.Mailbox(f, cf, ctx)
+	local at = cf * CFrame.new(10.4, 0, -12)
+	local BLUE = rgb(74, 163, 255)
+	column(f, 0.35, 3, at * CFrame.new(0, 1.5, 0), CREAM)
+	block(f, Vector3.new(1.3, 0.7, 2), at * CFrame.new(0, 3.35, 0), BLUE)
+	part(f, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 1.3, 1.3), CFrame = at * CFrame.new(0, 3.7, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = BLUE })
+	block(f, Vector3.new(0.9, 0.45, 0.06), at * CFrame.new(0, 3.5, -1.02), CREAM) -- the letter slot
+	block(f, Vector3.new(0.1, 0.9, 0.12), at * CFrame.new(0.72, 4, -0.4), RED) -- the little flag, up
+	block(f, Vector3.new(0.1, 0.4, 0.6), at * CFrame.new(0.72, 4.3, -0.15), RED)
+end
+
+function build.PoleLights(f, cf, ctx)
+	-- two candy poles out the front, with bulbs strung up to the roof corners and across between the poles.
+	-- The bulbs glow but cast no light of their own (lights glared white on a phone).
+	local function bulbs(a, b, n, sag)
+		for i = 1, n - 1 do
+			local t = i / n
+			local p = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+			ball(f, 0.45, cf * CFrame.new(p), BRIGHT[i % #BRIGHT + 1], Enum.Material.Neon)
+		end
+	end
+	for _, sx in { -1, 1 } do
+		column(f, 0.5, 10, cf * CFrame.new(sx * 9, 5, -16.5), CREAM)
+		for i = 0, 5 do
+			column(f, 0.54, 0.6, cf * CFrame.new(sx * 9, 1 + i * 1.7, -16.5), RED)
+		end
+		ball(f, 1, cf * CFrame.new(sx * 9, 10.4, -16.5), GOLD, Enum.Material.Neon)
+		bulbs(Vector3.new(sx * 9, 10.2, -16.5), Vector3.new(sx * 9.4, 10 + RAISE, -8.8), 10, 1.4)
+	end
+	bulbs(Vector3.new(-9, 10.2, -16.5), Vector3.new(9, 10.2, -16.5), 14, 1.8)
+end
+
+function build.FancyRoom(f, cf, ctx)
+	-- a candy-striped floor and striped wallpaper over the plain room, in soft shades of the tent's paint
+	local T = themeFor(ctx.colour)
+	local tone = ctx.colour:Lerp(WHITE, 0.72)
+	for i = 0, 5 do
+		block(f, Vector3.new(3.2, 0.04, 14.3), cf * CFrame.new(-8 + i * 3.2, 0.42, -0.25), i % 2 == 0 and tone or CREAM, Enum.Material.Fabric)
+	end
+	local low, high = 3.5, 8.7 + RAISE -- from the top of the panelling to the tent's own stripes
+	local tall, mid = high - low, (low + high) / 2
+	for i = 0, 7 do -- back wall (the shelf covers the middle of it)
+		block(f, Vector3.new(1.2, tall, 0.04), cf * CFrame.new(-8.4 + i * 2.4, mid, 6.93), tone)
+	end
+	for _, sx in { -1, 1 } do
+		for i = 0, 5 do
+			local z = -6.2 + i * 2.4
+			if not (sx == 1 and z > -4.2 and z < 1) then -- the window is in the right wall
+				block(f, Vector3.new(0.04, tall, 1.2), cf * CFrame.new(sx * 9.52, mid, z), tone)
+			end
+		end
+		block(f, Vector3.new(0.14, 0.3, 14.3), cf * CFrame.new(sx * 9.44, high + 0.2, -0.25), GOLD, Enum.Material.Metal)
+	end
+	block(f, Vector3.new(19.2, 0.3, 0.14), cf * CFrame.new(0, high + 0.2, 6.84), GOLD, Enum.Material.Metal)
+	-- (T is kept so a later theme can swap the cream)
+	local _ = T
+end
+
+-- A round little helper in a red cap with a feather duster. It waddles round the tent floor (client).
+function build.Helper(f, cf, ctx)
+	local MINT, DARK, ROSE = rgb(191, 232, 214), rgb(43, 33, 64), rgb(242, 155, 181)
+	local at = cf * CFrame.new(-5, 0.4, -4.5) * CFrame.Angles(0, math.pi, 0) -- its front is -Z; it starts facing the door
+	mover(f, "helper", cf, at, 0)
+	soft(f, Vector3.new(2.3, 1.9, 2.1), at * CFrame.new(0, 1.05, 0), MINT)
+	for _, sx in { -1, 1 } do
+		soft(f, Vector3.new(0.8, 0.4, 1), at * CFrame.new(sx * 0.6, 0.2, -0.3), rgb(159, 217, 192))
+		soft(f, Vector3.new(0.3, 0.4, 0.2), at * CFrame.new(sx * 0.42, 1.3, -0.95), DARK)
+		ball(f, 0.12, at * CFrame.new(sx * 0.42 + 0.06, 1.4, -1.03), WHITE)
+		soft(f, Vector3.new(0.36, 0.22, 0.14), at * CFrame.new(sx * 0.75, 0.98, -0.85), ROSE)
+	end
+	soft(f, Vector3.new(0.3, 0.16, 0.1), at * CFrame.new(0, 1, -1.04), rgb(122, 59, 82))
+	column(f, 1.5, 0.3, at * CFrame.new(0, 2.02, -0.05), RED)
+	column(f, 1.15, 0.5, at * CFrame.new(0, 2.3, 0), RED)
+	block(f, Vector3.new(1.1, 0.12, 0.8), at * CFrame.new(0, 1.93, -0.75), RED)
+	ball(f, 0.3, at * CFrame.new(0, 2.6, 0), GOLD)
+	ball(f, 0.6, at * CFrame.new(-1.15, 1, -0.35), MINT) -- its hand
+	column(f, 0.14, 1.6, at * CFrame.new(-1.5, 1.7, -0.6) * CFrame.Angles(0, 0, 0.5), WOOD)
+	for _, o in { { 0, 0, 0 }, { 0.25, 0.1, 0.1 }, { -0.2, 0.15, -0.1 }, { 0.05, 0.3, 0.15 } } do
+		soft(f, Vector3.new(0.7, 0.8, 0.7), at * CFrame.new(-1.95 - o[1], 2.5 + o[2], -0.8 - o[3]), rgb(255, 230, 163))
+	end
+end
+
+-- Two small visitors who walk in from the plaza, look at the shelf and walk out again (client). They buy
+-- nothing and pay nothing: the shelf earns what it always did.
+local VISITORS = {
+	{ shirt = rgb(74, 163, 255), pants = rgb(47, 63, 122), skin = rgb(246, 210, 168), hair = rgb(90, 58, 34) },
+	{ shirt = rgb(255, 143, 192), pants = rgb(122, 79, 192), skin = rgb(224, 172, 126), hair = rgb(43, 33, 64), long = true },
+}
+function build.Customers(f, cf, ctx)
+	local DARK = rgb(43, 33, 64)
+	for n, look in VISITORS do
+		local g = Instance.new("Folder")
+		g.Name = "Visitor" .. n
+		g.Parent = f
+		local S = 0.8 -- smaller than a player
+		local at = cf * CFrame.new(n == 1 and -4 or 3, 0.4, 0.8) -- front is -Z; the client turns it to walk
+		mover(g, "customer", cf, at, n)
+		local function b(size, x, y, z, colour)
+			return block(g, size * S, at * CFrame.new(x * S, y * S, z * S), colour)
+		end
+		for _, sx in { -1, 1 } do
+			b(Vector3.new(0.96, 2, 1), sx * 0.52, 1, 0, look.pants)
+			b(Vector3.new(0.95, 2, 0.95), sx * 1.5, 3, 0, look.skin)
+			soft(g, Vector3.new(0.2, 0.28, 0.1) * S, at * CFrame.new(sx * 0.3 * S, 4.8 * S, -0.72 * S), DARK)
+		end
+		b(Vector3.new(2, 2, 1), 0, 3, 0, look.shirt)
+		column(g, 1.5 * S, 1.3 * S, at * CFrame.new(0, 4.7 * S, 0), look.skin)
+		soft(g, Vector3.new(0.5, 0.3, 0.1) * S, at * CFrame.new(0, 4.4 * S, -0.73 * S), rgb(200, 80, 105)) -- a happy open smile
+		for _, sx in { -1, 1 } do
+			soft(g, Vector3.new(0.3, 0.2, 0.08) * S, at * CFrame.new(sx * 0.52 * S, 4.5 * S, -0.7 * S), rgb(255, 160, 175)) -- rosy cheeks
+		end
+		soft(g, Vector3.new(1.6, 0.9, 1.6) * S, at * CFrame.new(0, 5.35 * S, 0.05 * S), look.hair)
+		if look.long then
+			b(Vector3.new(1.5, 1.6, 0.35), 0, 4.6, 0.7, look.hair)
+		end
+	end
+end
+
+-- The big showpiece: a squishy carousel on top of the roof. The part with the riders turns (client).
+function build.Carousel(f, cf, ctx)
+	local base = cf * CFrame.new(0, 17.6 + RAISE + ctx.lift, 0) -- just above the roof's point
+	column(f, 11, 0.6, base * CFrame.new(0, 0.3, 0), RED)
+	column(f, 10.4, 0.2, base * CFrame.new(0, 0.65, 0), GOLD, Enum.Material.Metal)
+	local g = Instance.new("Folder")
+	g.Name = "Turning"
+	g.Parent = f
+	mover(g, "spin", cf, base, 0)
+	column(g, 1, 7, base * CFrame.new(0, 4, 0), GOLD, Enum.Material.Metal)
+	for i = 0, 3 do
+		column(g, 1.06, 0.4, base * CFrame.new(0, 1.6 + i * 1.5, 0), CREAM)
+	end
+	local riders = { rgb(242, 155, 181), rgb(255, 230, 163), rgb(191, 224, 247), rgb(191, 232, 214), rgb(217, 200, 245), rgb(255, 179, 122) }
+	for i, colour in riders do
+		local a = i / #riders * math.pi * 2
+		local at = base * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -4.4) -- faces outward
+		column(g, 0.16, 6.6, at * CFrame.new(0, 3.9, 0), GOLD, Enum.Material.Metal)
+		local s = at * CFrame.new(0, 2.3 + (i % 2), 0)
+		soft(g, Vector3.new(2.3, 2, 2.3), s, colour)
+		for _, sx in { -1, 1 } do
+			soft(g, Vector3.new(0.28, 0.38, 0.16), s * CFrame.new(sx * 0.42, 0.25, -1.02), rgb(43, 33, 64))
+			soft(g, Vector3.new(0.6, 0.9, 0.5), s * CFrame.new(sx * 0.7, 1, 0), colour)
+		end
+	end
+	column(g, 12, 0.5, base * CFrame.new(0, 7.3, 0), CREAM)
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		ball(g, 0.5, base * CFrame.new(math.cos(a) * 6, 7, math.sin(a) * 6), i % 2 == 0 and rgb(255, 241, 184) or rgb(255, 154, 213), Enum.Material.Neon)
+	end
+	-- the canopy: discs stepped up to a point, like the tent's own roof
+	for i, d in { 12.4, 9.6, 6.8, 4, 1.6 } do
+		column(g, d, 0.7, base * CFrame.new(0, 7.2 + i * 0.7, 0), i % 2 == 1 and ctx.colour or CREAM)
+	end
+	ball(g, 1.3, base * CFrame.new(0, 11.4, 0), GOLD, Enum.Material.Neon)
+end
+
+-- Tent stars (Config.TentStars): five stars over the name board, lit for how much of the tent is built, so the
+-- whole plaza can see how far its owner has got. Drawn from parts (two crossed squares), not text, so they
+-- show on every phone. No stars yet = no board.
+local function starBoard(f, cf, ctx)
+	local at = cf * CFrame.new(0, 14.7 + RAISE + ctx.lift, -9)
+	block(f, Vector3.new(8.4, 2.1, 0.3), at, rgb(40, 30, 60))
+	for i = 1, 5 do
+		local lit = i <= ctx.stars
+		for turn = 0, 1 do
+			block(f, Vector3.new(1.05, 1.05, 0.16), at * CFrame.new(-3.2 + (i - 1) * 1.6, 0, -0.2) * CFrame.Angles(0, 0, turn * math.pi / 4),
+				lit and rgb(255, 215, 80) or rgb(86, 76, 118), lit and Enum.Material.Neon or Enum.Material.SmoothPlastic)
+		end
+	end
+end
+
 -- owned = { [id] = true }. Rebuilds the tent's decorations from scratch.
 -- more = { colour = the tent's colour now, display = ranked list of { id, rarity }, ownerId = UserId }
 function TentDecor.show(tent, owned, more)
@@ -608,7 +806,7 @@ function TentDecor.show(tent, owned, more)
 		return
 	end
 	more = more or {}
-	local ctx = { owned = owned, lift = lift, colour = more.colour or tent.colour, display = more.display or {}, looks = more.looks or {}, ownerId = more.ownerId or 0 }
+	local ctx = { owned = owned, lift = lift, colour = more.colour or tent.colour, display = more.display or {}, looks = more.looks or {}, ownerId = more.ownerId or 0, stars = more.stars or 0 }
 	local f = Instance.new("Folder")
 	f.Name = "Decor"
 	for id in owned do
@@ -618,6 +816,12 @@ function TentDecor.show(tent, owned, more)
 			g.Parent = f
 			build[id](g, tent.cf, ctx)
 		end
+	end
+	if ctx.stars > 0 then
+		local g = Instance.new("Folder")
+		g.Name = "Stars"
+		g.Parent = f
+		starBoard(g, tent.cf, ctx)
 	end
 	f.Parent = tent.model
 end

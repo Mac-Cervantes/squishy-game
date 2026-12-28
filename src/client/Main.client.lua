@@ -659,6 +659,19 @@ carnival:WaitForChild("GiftShop"):WaitForChild("Till"):WaitForChild("ProximityPr
 		showShop()
 	end
 end)
+-- the showcase beside it (today's featured furniture) opens the same window
+task.spawn(function()
+	local case = carnival.GiftShop:WaitForChild("Showcase", 60)
+	local glass = case and case:WaitForChild("Glass", 60)
+	local prompt = glass and glass:WaitForChild("ProximityPrompt", 60)
+	if prompt then
+		prompt.Triggered:Connect(function()
+			if not opening and not Panels.isOpen() then
+				showShop()
+			end
+		end)
+	end
+end)
 
 -- The gift shop girl waves and shows a hello bubble while you are close, with a chime as you walk up.
 task.spawn(function()
@@ -819,6 +832,11 @@ goalPill.MouseButton1Click:Connect(function()
 	else
 		Ui.popIn(goalPill, goalPill.Size, 0.25)
 	end
+end)
+-- the pad out the front of your tent just built the next piece
+Remotes:WaitForChild("PadBought").OnClientEvent:Connect(function(name, stars)
+	Audio.play("bell")
+	toast(name .. " is yours!" .. (stars and (" Your tent has " .. tostring(stars) .. (stars == 1 and " star!" or " stars!")) or ""), Ui.Green)
 end)
 -- the pad in your tent just opened a shelf spot
 Remotes:WaitForChild("SpotBought").OnClientEvent:Connect(function(n)
@@ -1530,6 +1548,92 @@ end
 local slow = 0
 local clock = 0
 
+---------------------------------------------------------------- things that move in tents
+
+-- The helper squishy, the customers and the rooftop carousel (TentDecor: tent pads). The server builds each
+-- one standing still in a folder tagged "TentMover"; here every part is carried along with the folder's Root.
+-- Only the ones near you move, so a full plaza stays cheap on a phone.
+local movers = {} -- [folder] = { root, home, kind, seed, start, parts = { { part, offset from the root } } }
+local function addMover(folder)
+	task.delay(1, function() -- its parts arrive just after the tag does
+		local root = folder:FindFirstChild("Root")
+		local home = folder:GetAttribute("Home")
+		if not root or typeof(home) ~= "CFrame" or movers[folder] then
+			return
+		end
+		local rec = { root = root, home = home, kind = folder:GetAttribute("Kind"), seed = folder:GetAttribute("Seed") or 0, start = root.CFrame, parts = {} }
+		for _, p in folder:GetChildren() do
+			if p:IsA("BasePart") and p ~= root then
+				table.insert(rec.parts, { p, root.CFrame:ToObjectSpace(p.CFrame) })
+			end
+		end
+		movers[folder] = rec
+	end)
+end
+for _, folder in CollectionService:GetTagged("TentMover") do
+	addMover(folder)
+end
+CollectionService:GetInstanceAddedSignal("TentMover"):Connect(addMover)
+
+local HELPER_PATH = { Vector3.new(-5, 0.4, -4.5), Vector3.new(5, 0.4, -4.5), Vector3.new(5, 0.4, -0.5), Vector3.new(-5, 0.4, -0.5) }
+-- where a mover's Root is at time t, or nil while it is out of sight
+local function moverAt(rec, t)
+	if rec.kind == "spin" then
+		return rec.start * CFrame.Angles(0, t * 0.35, 0)
+	elseif rec.kind == "helper" then
+		-- round and round the floor at a waddle
+		local lap = 0
+		for i, p in HELPER_PATH do
+			lap += (HELPER_PATH[i % #HELPER_PATH + 1] - p).Magnitude
+		end
+		local s = (t * 2.2) % lap
+		for i, p in HELPER_PATH do
+			local q = HELPER_PATH[i % #HELPER_PATH + 1]
+			local long = (q - p).Magnitude
+			if s <= long then
+				local at = p:Lerp(q, s / long) + Vector3.new(0, math.abs(math.sin(t * 7)) * 0.12, 0)
+				return rec.home * CFrame.lookAt(at, at + (q - p)) * CFrame.Angles(0, 0, math.sin(t * 7) * 0.1)
+			end
+			s -= long
+		end
+		return nil
+	elseif rec.kind == "customer" then
+		-- in from the plaza, a look at the shelf, and out again
+		local u = (t + rec.seed * 11) % 26
+		local door = Vector3.new(rec.seed == 1 and -2 or 2, 0, -19)
+		local stand = Vector3.new(rec.seed == 1 and -4 or 3, 0.4, 0.8)
+		local step = Vector3.new(0, math.abs(math.sin(t * 9)) * 0.14, 0)
+		if u < 8 then
+			local at = door:Lerp(stand, u / 8) + step
+			return rec.home * CFrame.lookAt(at, at + (stand - door) * Vector3.new(1, 0, 1))
+		elseif u < 14 then
+			local at = stand + Vector3.new(0, math.abs(math.sin(t * 3)) * 0.08, 0)
+			return rec.home * CFrame.lookAt(at, at + Vector3.new(0, 0, 1))
+		elseif u < 22 then
+			local at = stand:Lerp(door, (u - 14) / 8) + step
+			return rec.home * CFrame.lookAt(at, at + (door - stand) * Vector3.new(1, 0, 1))
+		end
+		return rec.home * CFrame.new(0, -60, 0) -- away for a moment
+	end
+	return nil
+end
+local function stepMovers(t)
+	local cam = workspace.CurrentCamera
+	local eye = cam and cam.CFrame.Position
+	for folder, rec in movers do
+		if rec.root.Parent == nil or folder.Parent == nil then
+			movers[folder] = nil
+		elseif eye and (rec.home.Position - eye).Magnitude < 110 then
+			local cf = moverAt(rec, t)
+			if cf then
+				for _, row in rec.parts do
+					row[1].CFrame = cf * row[2]
+				end
+			end
+		end
+	end
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	clock += dt
@@ -1544,6 +1648,7 @@ RunService.RenderStepped:Connect(function(dt)
 		stepBuddy(who, dt, clock)
 		stepShow(who, clock)
 	end
+	stepMovers(clock)
 
 	-- squishies settle and bounce on their shelves
 	for slot, rec in shelf do
