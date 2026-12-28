@@ -1764,7 +1764,14 @@ end)
 
 Remotes:WaitForChild("StateChanged").OnClientEvent:Connect(setState)
 
-Remotes:WaitForChild("Toast").OnClientEvent:Connect(function(text, rarity)
+Remotes:WaitForChild("Toast").OnClientEvent:Connect(function(text, rarity, kind)
+	if kind == "no" then
+		-- a "you can't" message: red words and a dull thunk, never the happy bell a purchase rings (Mac: "The
+		-- bell dings like when I was able to buy it")
+		toast(text, Color3.fromRGB(255, 110, 120))
+		Audio.play("thunk")
+		return
+	end
 	toast(text, rarity and Config.Rarities[rarity] and Config.Rarities[rarity].color or nil)
 	Audio.play("bell")
 end)

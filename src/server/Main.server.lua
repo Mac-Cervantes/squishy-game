@@ -572,6 +572,15 @@ end
 
 ---------------------------------------------------------------- tent shops
 
+-- 4000 -> "4,000"
+local function commas(n)
+	local s = tostring(math.floor(n))
+	local out = string.gsub(string.reverse(s), "(%d%d%d)", "%1,")
+	out = string.reverse(out)
+	return (string.gsub(out, "^,", ""))
+end
+
+local PAD_GREEN, PAD_RED = Color3.fromRGB(77, 255, 134), Color3.fromRGB(255, 70, 85)
 -- The tags in the cubbies that are still to buy, and the green pad that sells the next one. Everyone can
 -- see them in anyone's tent; only the owner's step buys.
 local function showSpots(tent, data)
@@ -606,8 +615,17 @@ local function showSpots(tent, data)
 	tent.tpadGui.Enabled = piece ~= nil
 	if piece then
 		tent.tpadName.Text = piece.name
-		tent.tpadPrice.Text = tostring(piece.coins)
+		tent.tpadPrice.Text = commas(piece.coins) .. " Coins"
 	end
+	-- Red while its owner cannot pay yet, green once they can, as in other tycoon games (Mac, 2026-12-28:
+	-- "Other tycoon games have a red button when it's too expensive"). Kept up to date by the loop below.
+	local coins = data and data.coins or 0
+	local spotOk = price == nil or coins >= price
+	local pieceOk = piece == nil or coins >= piece.coins
+	tent.pad.Color = spotOk and PAD_GREEN or PAD_RED
+	tent.padEdge.Color = spotOk and PAD_GREEN or PAD_RED
+	tent.tpad.Color = pieceOk and PAD_GREEN or PAD_RED
+	tent.tpadEdge.Color = pieceOk and PAD_GREEN or PAD_RED
 end
 
 local function showShelf(tent, player, data)
@@ -787,7 +805,7 @@ local function buySpot(player)
 	end
 	lastPad[player] = now
 	if data.coins < price then
-		Toast:FireClient(player, "Shelf spot " .. tostring(data.spots + 1) .. ": " .. tostring(price) .. " Coins")
+		Toast:FireClient(player, "Not enough Coins! You need " .. commas(price - data.coins) .. " more for shelf spot " .. tostring(data.spots + 1) .. ".", false, "no")
 		return
 	end
 	data.coins -= price
@@ -809,7 +827,8 @@ local function buyPad(player)
 	end
 	lastPad[player] = now
 	if data.coins < item.coins then
-		Toast:FireClient(player, item.name .. ": " .. tostring(item.coins) .. " Coins")
+		-- (it used to say "Candy Pole Lights: 4000 Coins", which read to Mac as "you have the Candy Pole Lights")
+		Toast:FireClient(player, "Not enough Coins! You need " .. commas(item.coins - data.coins) .. " more for the " .. item.name .. ".", false, "no")
 		return
 	end
 	local before = Config.tentStars(data.decor)
@@ -836,6 +855,19 @@ for _, tent in world.tents do
 		end
 	end)
 end
+
+-- the pads turn green the moment their owner can pay, and red again when the Coins are spent elsewhere
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for player, tent in tentOf do
+			local data = Data.get(player)
+			if data and tent.owner == player then
+				showSpots(tent, data)
+			end
+		end
+	end
+end)
 
 -- The next goal (Config.Goals): the prize is handed over when the player presses Collect on its card.
 CollectGoal.OnServerEvent:Connect(function(player)

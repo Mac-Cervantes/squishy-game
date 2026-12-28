@@ -348,6 +348,13 @@ do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the
 	NOW += 2
 	tpad.Touched:Fire(hrp)
 	check(d.decor.Flag == nil and d.coins == 499, "too few Coins buys no flag")
+	d.coins = 300 -- the shelf pays out while the clock runs, so start well short
+	pump(1.5)
+	check(d.coins < 500 and tpad.Color.R > 0.9 and tpad.Color.G < 0.4, "the pad is red while the flag costs more than you have")
+	d.coins = 500
+	pump(1.5)
+	check(tpad.Color.G > 0.9 and tpad.Color.R < 0.4, "and green once you have the 500 Coins")
+	d.coins = 499
 	NOW += 2
 	other:FindFirstChild("TentPad").Touched:Fire(hrp)
 	d.coins = 500
@@ -357,6 +364,7 @@ do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the
 	local earnBefore = state().earn
 	tpad.Touched:Fire(hrp)
 	check(d.decor.Flag == true and d.coins == 0 and find(tent, function(x) return x._props.Name == "Flag" end) ~= nil and textOf(tname) == "Mailbox", "500 Coins builds the flag and the pad moves on to the Mailbox")
+	check(textOf(find(tpad, function(x) return x._props.Name == "Price" end)) == "1,500 Coins" and (tpad.CFrame.Rotation * tpad:FindFirstChild("Tag").StudsOffsetWorldSpace).Y > 4 and (pad.CFrame.Rotation * pad:FindFirstChild("Tag").StudsOffsetWorldSpace).Y > 3, "the pad's tag shows the price in words, 1,500 Coins, and both pads' tags stand up off the ground")
 	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 500 and e.sku == "Tent pad: Flag", "the flag was reported as 500 Coins spent") end
 	check(C.tentStars(d.decor) == 1 and find(tent, function(x) return x._props.Name == "Stars" end) ~= nil, "one piece is one star, and the star board is up")
 	d.coins = 1000000

@@ -491,7 +491,7 @@ local function tent(i)
 	local padGui = Instance.new("BillboardGui")
 	padGui.Name = "Tag"
 	padGui.Size = UDim2.fromScale(5, 2.3)
-	padGui.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
+	padGui.StudsOffsetWorldSpace = Vector3.new(3.1, 0, 0) -- the pad's X points up (see the tent pad below)
 	padGui.MaxDistance = 40
 	padGui.LightInfluence = 0
 	padGui.Enabled = false
@@ -511,7 +511,9 @@ local function tent(i)
 	local tpadGui = Instance.new("BillboardGui")
 	tpadGui.Name = "Tag"
 	tpadGui.Size = UDim2.fromScale(6.4, 2.5)
-	tpadGui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	-- This offset follows the part's own turn, and the pad is a cylinder lying on its side: its X points up.
+	-- (0, 3.4, 0) pushed the tag sideways along the ground instead (Mac: "The pad text box in in the ground").
+	tpadGui.StudsOffsetWorldSpace = Vector3.new(4.2, 0, 0)
 	tpadGui.MaxDistance = 45
 	tpadGui.LightInfluence = 0
 	tpadGui.Enabled = false
@@ -523,7 +525,9 @@ local function tent(i)
 	tpadEdge.Thickness = 3
 	tpadEdge.Parent = tpadBack
 	local tpadName = guiText(tpadBack, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = "" })
-	local tpadPrice = priceRow(tpadBack, 0.52, 0.42)
+	-- the price as plain words under the name (in Mac's first screenshot the tag was half in the ground and no
+	-- price showed)
+	local tpadPrice = guiText(tpadBack, { Name = "Price", Size = UDim2.fromScale(0.9, 0.4), Position = UDim2.fromScale(0.05, 0.52), Text = "", TextColor3 = rgb(255, 226, 122) })
 
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
@@ -556,7 +560,7 @@ local function tent(i)
 	upgrade.Enabled = false
 	upgrade.Parent = plaque
 
-	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, tpad = tpad, tpadGui = tpadGui, tpadName = tpadName, tpadPrice = tpadPrice, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, tpad = tpad, tpadGui = tpadGui, tpadName = tpadName, tpadPrice = tpadPrice, padEdge = padEdge, tpadEdge = tpadEdge, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()
