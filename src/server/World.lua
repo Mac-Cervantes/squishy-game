@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local TentDecor = require(script.Parent.TentDecor)
 
 local World = {}
 World.MachineScale = 1.3
@@ -326,6 +327,72 @@ local function lightPoles()
 	end
 end
 
+-- Shelf spots that are still to buy (Config.SpotPrices). Each cubby gets a small tag, drawn from plain shapes
+-- (emoji have shown as empty boxes on iPhone): a padlock and its price, or a green plus on the next one to
+-- buy. The server switches them (Main: showSpots). They show from close by only.
+local GREEN = rgb(77, 255, 134)
+local function guiFrame(parent, props)
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	for k, v in props do
+		f[k] = v
+	end
+	f.Parent = parent
+	return f
+end
+local function guiRound(o, scale)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(scale, 0)
+	c.Parent = o
+end
+local function guiText(parent, props)
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.BorderSizePixel = 0
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	for k, v in props do
+		t[k] = v
+	end
+	t.Parent = parent
+	local s = Instance.new("UIStroke")
+	s.Color = rgb(40, 28, 60)
+	s.Thickness = 2
+	s.Parent = t
+	return t
+end
+-- a gold coin and a number, side by side
+local function priceRow(parent, y, h)
+	local row = guiFrame(parent, { Name = "PriceRow", Size = UDim2.fromScale(1, h), Position = UDim2.fromScale(0, y), BackgroundTransparency = 1 })
+	local coin = guiFrame(row, { Name = "Coin", Size = UDim2.fromScale(0.8, 0.8), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.36, 0.5), BackgroundColor3 = GOLD })
+	guiRound(coin, 0.5)
+	return guiText(row, { Name = "Price", Size = UDim2.fromScale(0.6, 1), Position = UDim2.fromScale(0.4, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(255, 226, 122) })
+end
+local function spotTag(cf, parent)
+	local holder = part({ Name = "SpotTag", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf }, parent)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromScale(2.6, 3)
+	gui.MaxDistance = 40
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	gui.Parent = holder
+	-- the padlock: a hoop with a block over its lower half
+	local lock = guiFrame(gui, { Name = "Lock", Size = UDim2.fromScale(1, 0.62), BackgroundTransparency = 1 })
+	local hoop = guiFrame(lock, { Size = UDim2.fromScale(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), BackgroundTransparency = 1 })
+	guiRound(hoop, 0.5)
+	local ring = Instance.new("UIStroke")
+	ring.Color = rgb(214, 217, 238)
+	ring.Thickness = 4
+	ring.Parent = hoop
+	local body = guiFrame(lock, { Size = UDim2.fromScale(0.78, 0.52), SizeConstraint = Enum.SizeConstraint.RelativeYY, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.98), BackgroundColor3 = rgb(214, 217, 238) })
+	guiRound(body, 0.2)
+	local plus = guiText(gui, { Name = "Plus", Size = UDim2.fromScale(1, 0.62), Text = "+", TextColor3 = GREEN, Visible = false })
+	local price = priceRow(gui, 0.66, 0.32)
+	return { gui = gui, lock = lock, plus = plus, price = price }
+end
+
 local function tent(i)
 	local a = tentAngle(i)
 	local pos = Vector3.new(math.sin(a) * TENT_RADIUS, 0, math.cos(a) * TENT_RADIUS)
@@ -348,46 +415,54 @@ local function tent(i)
 		return p
 	end
 
-	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), rgb(196, 150, 110), m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
+	local R = Config.TentRaise -- taller walls: everything from the wall tops up sits this much higher
+	block(Vector3.new(20, 0.4, 15), cf * CFrame.new(0, 0.2, 0), Config.RoomThemes[1].floor, m, { Name = "Floor", Material = Enum.Material.WoodPlanks })
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			column(0.7, 10, cf * CFrame.new(sx * 9.4, 5.2, sz * 6.9), CREAM, m)
+			column(0.7, 10 + R, cf * CFrame.new(sx * 9.4, 5.2 + R / 2, sz * 6.9), CREAM, m)
 		end
 	end
 	-- striped roof, stepped up to a point
 	local sizes = { { 22, 17 }, { 17, 13 }, { 12, 9 }, { 7, 5 }, { 2.5, 2 } }
 	for j, s in sizes do
-		onRoof(tinted(block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false }), j % 2 == 1))
+		onRoof(tinted(block(Vector3.new(s[1], 1.3, s[2]), cf * CFrame.new(0, 10.3 + R + j * 1.25, 0), j % 2 == 1 and colour or CREAM, m, { CanCollide = false }), j % 2 == 1))
 	end
-	onRoof(ball(1.2, cf * CFrame.new(0, 17.6, 0), GOLD, m, { CanCollide = false }))
+	onRoof(ball(1.2, cf * CFrame.new(0, 17.6 + R, 0), GOLD, m, { CanCollide = false }))
 	-- scalloped edge along the front
 	for j = 0, 10 do
-		tinted(ball(2, cf * CFrame.new(-10 + j * 2, 10.4, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false }), j % 2 == 1)
+		tinted(ball(2, cf * CFrame.new(-10 + j * 2, 10.4 + R, -8.3), j % 2 == 0 and CREAM or colour, m, { CanCollide = false }), j % 2 == 1)
 	end
 	-- striped back wall
 	for j = 0, 9 do
-		tinted(block(Vector3.new(2, 10, 0.4), cf * CFrame.new(-9 + j * 2, 5.4, 7.2), j % 2 == 0 and colour or CREAM, m), j % 2 == 0)
+		tinted(block(Vector3.new(2, 10 + R, 0.4), cf * CFrame.new(-9 + j * 2, 5.4 + R / 2, 7.2), j % 2 == 0 and colour or CREAM, m), j % 2 == 0)
 	end
 	-- striped side walls, so the only way in is the open front
 	for _, sx in { -1, 1 } do
 		for j = 0, 6 do
-			tinted(block(Vector3.new(0.4, 10, 2), cf * CFrame.new(sx * 9.8, 5.4, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m), j % 2 == 1)
+			tinted(block(Vector3.new(0.4, 10 + R, 2), cf * CFrame.new(sx * 9.8, 5.4 + R / 2, -5.6 + j * 2), j % 2 == 0 and CREAM or colour, m), j % 2 == 1)
 		end
 	end
-	local lamp = ball(1.2, cf * CFrame.new(0, 9.6, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
+	local lamp = ball(1.2, cf * CFrame.new(0, 9.6 + R, 0), rgb(255, 236, 190), m, { Material = Enum.Material.Neon, CanCollide = false })
 	light(lamp, rgb(255, 228, 190), 22, 0.6)
+	-- a soft fill light low in the room, toward the door: the lamp alone left the floor and the front half dark
+	-- (Mac, 2026-12-27: "It's dark in the tent"). Kept gentle; a bright one glared white on a phone.
+	local fill = Instance.new("Attachment")
+	fill.Name = "Fill"
+	fill.Position = Vector3.new(0, -(5 + R), -3)
+	fill.Parent = lamp
+	-- 0.7 at range 20 washed the white room out to pure white on Mac's phone (2026-12-27: "Tents are too bright
+	-- now"); this sits between that and the old dark.
+	light(fill, rgb(255, 236, 210), 16, 0.28)
 	for j = 0, 8 do
-		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3, -7.6), i + j, m, 0.6)
+		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3 + R, -7.6), i + j, m, 0.6)
 	end
 
-	-- the shelf: two boards, four spots each
-	-- a glass shelf (Mac: "Change the shelf to glass"), so boards never hide the squishies or their stars.
-	-- SmoothPlastic made see-through: the Glass material did not show on Mac's phone.
-	local GLASS = rgb(190, 230, 255)
+	-- the inside is a cozy room: wallpaper, panelling, a window and a white cubby shelf with two boards, four
+	-- spots each (the boards sit where the glass ones did, so the squishies and their stars are where they were)
+	local room = TentDecor.room(m, cf, colour)
 	local slots = {}
 	for row = 0, 1 do
-		local y = 2.9 + row * 3.5
-		block(Vector3.new(15, 0.3, 2.6), cf * CFrame.new(0, y + 0.05, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Board" })
+		local y = 2.9 + row * 4.3
 		for col = 0, 3 do
 			local slot = part({
 				Name = "Slot",
@@ -402,13 +477,34 @@ local function tent(i)
 			slot:SetAttribute("Squishy", "")
 			slot:SetAttribute("Rarity", 0)
 			slot:SetAttribute("Owner", 0)
+			slot:SetAttribute("Cubby", 4) -- clear height: the client floats the squishy in the middle of it
 			CollectionService:AddTag(slot, "SquishySlot")
 			table.insert(slots, slot)
 		end
 	end
-	for _, sx in { -1, 1 } do
-		block(Vector3.new(0.3, 7.2, 2.6), cf * CFrame.new(sx * 7.5, 3.8, 5.6), GLASS, m, { Material = Enum.Material.SmoothPlastic, Transparency = 0.6, Reflectance = 0.15, Name = "Side" })
+	-- one tag in each cubby, and one green pad on the floor in front of the shelf that sells the next spot
+	local spotTags = {}
+	for n, slot in slots do
+		spotTags[n] = spotTag(slot.CFrame * CFrame.new(0, 1.9, 0.9), m)
 	end
+	local pad = part({ Name = "SpotPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.2, 3.2), Color = GREEN, Material = Enum.Material.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 0.5, 2.6) * UPRIGHT }, m)
+	local padGui = Instance.new("BillboardGui")
+	padGui.Name = "Tag"
+	padGui.Size = UDim2.fromScale(5, 2.3)
+	padGui.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
+	padGui.MaxDistance = 40
+	padGui.LightInfluence = 0
+	padGui.Enabled = false
+	padGui.Parent = pad
+	local padBack = guiFrame(padGui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(28, 21, 53), BackgroundTransparency = 0.1 })
+	guiRound(padBack, 0.25)
+	local padEdge = Instance.new("UIStroke")
+	padEdge.Color = GREEN
+	padEdge.Thickness = 3
+	padEdge.Parent = padBack
+	local padName = guiText(padBack, { Name = "Name", Size = UDim2.fromScale(0.9, 0.42), Position = UDim2.fromScale(0.05, 0.08), Text = "" })
+	local padPrice = priceRow(padBack, 0.52, 0.42)
+
 	local till = part({ Name = "Shelf", Size = Vector3.new(15, 7, 3), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CFrame = cf * CFrame.new(0, 4, 5.4) }, m)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Stock shelf"
@@ -420,7 +516,7 @@ local function tent(i)
 	prompt.Enabled = false
 	prompt.Parent = till
 
-	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
+	local board = block(Vector3.new(13, 2.4, 0.5), cf * CFrame.new(0, 12.2 + R, -8.9), rgb(60, 36, 80), m, { Name = "Sign", CanCollide = false })
 	local label = sign(board, Enum.NormalId.Front, "Open shop", rgb(255, 232, 150))
 	-- Shop names show only from close by, so the ride sign is the one thing you can read from across the plaza
 	-- (Mac: "the ride entrance gets lost in the background tents"). Each client keeps its own tent's name on.
@@ -440,7 +536,7 @@ local function tent(i)
 	upgrade.Enabled = false
 	upgrade.Parent = plaque
 
-	return { index = i, model = m, cf = cf, slots = slots, shelf = till, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
+	return { index = i, model = m, cf = cf, slots = slots, spotTags = spotTags, pad = pad, padGui = padGui, padName = padName, padPrice = padPrice, shelf = till, ceiling = room.ceiling, paintRoom = room.paint, prompt = prompt, label = label, owner = nil, tints = tints, roof = roof, colour = colour, entry = (cf * CFrame.new(0, 3.5, -3)).Position }
 end
 
 local function ferrisWheel()
@@ -736,6 +832,114 @@ local function press()
 	return m
 end
 
+-- The odds board (Mac, 2026-12-26, on the rarity ladder chart: "Put that as a double sided board by the
+-- gumball machine"). It stands beside the two machines, where the red and purple halves of the rug meet. Each
+-- side shows the ladder for the machine it faces: the Coin machine's capsule on the side toward the plaza, the
+-- Gold machine's on the side toward the Gift Shop. Stars, a name and the chance; top tier first. The exact
+-- chance of every squishy is on the Odds list. It can only be read from close by, like the other signs.
+local function oddsFace(target, face, title, chances)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Odds"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.MaxDistance = 90
+	gui.Parent = target
+	local function label(parent, props)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.BorderSizePixel = 0
+		l.TextScaled = true
+		l.Font = Enum.Font.FredokaOne
+		l.TextColor3 = Color3.new(1, 1, 1)
+		for k, v in props do
+			l[k] = v
+		end
+		l.Parent = parent
+		return l
+	end
+	label(gui, { Name = "Title", Size = UDim2.fromScale(0.9, 0.12), Position = UDim2.fromScale(0.05, 0.02), Text = title, TextColor3 = rgb(58, 42, 84) })
+	local rows = {}
+	for level = #Config.Rarities, 1, -1 do
+		local chance = chances and (chances[level] or 0) or Config.Rarities[level].chance
+		if chance > 0 then
+			table.insert(rows, { level = level, chance = chance })
+		end
+	end
+	local ORDER = { 3, 2, 4, 1, 5 } -- the lit stars spread out from the middle, as everywhere else
+	for i, r in rows do
+		local rar = Config.Rarities[r.level]
+		local special = rar.special and Config.Specials[rar.special] or nil
+		local bar = Instance.new("Frame")
+		bar.Name = "Tier_" .. tostring(r.level)
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = rar.color:Lerp(Color3.new(0, 0, 0), 0.15)
+		bar.Size = UDim2.fromScale(0.94, 0.8 / #rows)
+		bar.Position = UDim2.fromScale(0.03, 0.16 + (i - 1) * 0.82 / #rows)
+		bar:SetAttribute("Chance", r.chance)
+		bar.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.3, 0)
+		corner.Parent = bar
+		if rar.special == "Glow" then
+			-- one big shining star with a small one each side. A plain "★" in white with a dark rim: the four-point
+			-- glyph did not draw in Roblox and pale cyan on the cyan bar could not be seen (Mac, 2026-12-27:
+			-- "I can't see the glows tier symbols").
+			for pos = 1, 3 do
+				local big = pos == 2
+				local star = label(bar, {
+					Name = big and "Star" or "SideStar", Size = UDim2.fromScale(big and 0.13 or 0.07, big and 1.1 or 0.6),
+					Position = UDim2.fromScale(big and 0.135 or (pos == 1 and 0.06 or 0.27), big and -0.05 or 0.2), Text = "★", TextColor3 = Color3.new(1, 1, 1),
+				})
+				local rim = Instance.new("UIStroke")
+				rim.Color = rgb(12, 70, 110)
+				rim.Thickness = big and 4 or 3
+				rim.Parent = star
+			end
+		else
+			local lit = {}
+			for n = 1, rar.lit do
+				lit[ORDER[n]] = true
+			end
+			for pos = 1, 5 do
+				label(bar, {
+					Name = "Star", Size = UDim2.fromScale(0.075, 0.8), Position = UDim2.fromScale(0.015 + (pos - 1) * 0.075, 0.1), Text = "★",
+					TextColor3 = lit[pos] and (special and special.stars[(pos - 1) % #special.stars + 1] or GOLD) or rgb(40, 34, 60), TextTransparency = lit[pos] and 0 or 0.55,
+				})
+			end
+		end
+		label(bar, { Name = "TierName", Size = UDim2.fromScale(0.3, 0.66), Position = UDim2.fromScale(0.41, 0.17), Text = rar.name, TextXAlignment = Enum.TextXAlignment.Left })
+		-- "1 in N" only where it is exact
+		local n = 100 / r.chance
+		local text = tostring(r.chance) .. "%"
+		if r.chance < 2 and math.abs(n - math.floor(n + 0.5)) < 1e-6 then
+			text = "1 in " .. tostring(math.floor(n + 0.5))
+		end
+		label(bar, { Name = "TierChance", Size = UDim2.fromScale(0.26, 0.7), Position = UDim2.fromScale(0.72, 0.15), Text = text, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	return gui
+end
+
+local function oddsBoard()
+	local model = Instance.new("Model")
+	model.Name = "OddsBoard"
+	model.Parent = root
+	local at = CFrame.new(14, 0, -12)
+	local WOOD = rgb(250, 240, 225)
+	for _, sx in { -1, 1 } do
+		column(0.7, 11.4, at * CFrame.new(sx * 5.2, 5.7, 0), WOOD, model, { Name = "Post" })
+		ball(1.1, at * CFrame.new(sx * 5.2, 11.6, 0), GOLD, model, { Material = Enum.Material.Metal, Name = "Knob" })
+	end
+	block(Vector3.new(11.2, 8.6, 0.5), at * CFrame.new(0, 6.6, 0), GOLD, model, { Name = "Frame", Material = Enum.Material.Metal })
+	local board = block(Vector3.new(10.4, 7.8, 0.7), at * CFrame.new(0, 6.6, 0), CREAM, model, { Name = "Board" })
+	model.PrimaryPart = board
+	-- a part's Back face looks toward +Z: the plaza, and the front of the Coin machine
+	oddsFace(board, Enum.NormalId.Back, "Capsule odds", nil)
+	oddsFace(board, Enum.NormalId.Front, "Gold capsule odds", Config.GoldChances)
+	return model
+end
+
 function World.build()
 	root = Instance.new("Folder")
 	root.Name = "Carnival"
@@ -769,6 +973,7 @@ function World.build()
 	bigTop()
 	giftShop()
 	local pressModel = press()
+	oddsBoard()
 
 	-- players arrive in the middle, facing the machine
 	local spawn = Instance.new("SpawnLocation")

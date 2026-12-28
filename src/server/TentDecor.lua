@@ -3,6 +3,7 @@
 local TentDecor = {}
 
 local CollectionService = game:GetService("CollectionService")
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local rgb = Color3.fromRGB
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a Roblox cylinder on its end
@@ -25,7 +26,8 @@ local function part(parent, props)
 	p.Parent = parent
 	return p
 end
-local UPSTAIRS = 10.8 -- top of a second floor
+local RAISE = Config.TentRaise -- tents are this much taller than the numbers below were first written for
+local UPSTAIRS = 10.8 + RAISE -- top of a second floor
 local LIFT = 9 -- how far the roof goes up for it
 local function solid(p)
 	p.CanCollide = true
@@ -65,7 +67,222 @@ local function words(target, face, text, colour)
 	label.Parent = gui
 end
 
+-- an egg-shaped ball: Roblox balls are always round, so soft shapes are a ball mesh stretched over a block
+local function soft(parent, size, cf, colour, material)
+	local p = part(parent, { Size = size, CFrame = cf, Color = colour, Material = material or Enum.Material.SmoothPlastic })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+local WOOD = rgb(233, 201, 164)
+local LEAF = rgb(127, 194, 155)
+local BASE = Config.RoomThemes[1]
+local WHITE = rgb(255, 255, 255)
+-- the room's colours for a tent painted `colour`
+local function themeFor(colour)
+	return {
+		wall = colour:Lerp(WHITE, BASE.wallMix), back = colour:Lerp(WHITE, BASE.backMix), accent = colour:Lerp(WHITE, BASE.accentMix),
+		panel = BASE.panel, trim = BASE.trim, soft = BASE.soft,
+	}
+end
+
+-- The room every tent has inside, whoever owns it: pale floor (World colours it), wallpaper over panelling on
+-- the three walls with the tent's stripes left showing on top, a window in the right wall, and the white cubby
+-- shelf the eight shop squishies stand in. Returns { ceiling = the ceiling panel (hidden under a second floor),
+-- paint = function(colour) that recolours the wallpaper, shelf back and curtains for a tent of that colour }.
+function TentDecor.room(m, cf, colour)
+	local T = themeFor(colour)
+	local tinted = { wall = {}, back = {}, accent = {} }
+	local function tint(kind, p)
+		table.insert(tinted[kind], p)
+		return p
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Room"
+	f.Parent = m
+	-- one wall: u runs along it, d is how far a piece stands out from it
+	local function wall(side)
+		local back = side == 0
+		local len = back and 19.2 or 14.3
+		local function put(u, y, w, h, d, colour)
+			if back then
+				return block(f, Vector3.new(w, h, d), cf * CFrame.new(u, y, 7 - d / 2), colour)
+			end
+			return block(f, Vector3.new(d, h, w), cf * CFrame.new(side * (9.6 - d / 2), y, u - 0.25), colour)
+		end
+		put(0, 1.9, len, 3, 0.1, T.panel)
+		tint("wall", put(0, 6.1 + RAISE / 2, len, 5.4 + RAISE, 0.08, T.wall))
+		put(0, 3.45, len, 0.22, 0.2, T.trim)
+		put(0, 0.7, len, 0.5, 0.18, T.trim)
+		put(0, 8.85 + RAISE, len, 0.2, 0.2, T.trim)
+		-- little cream dots on the wallpaper (on the back wall only above the shelf, the rest is behind it)
+		for r = 0, math.floor((RAISE + 3.4) / 1.5) do
+			local y = 4.5 + r * 1.5
+			if not back then
+				for i = 0, 6 do
+					local u = -6.2 + (r % 2) + i * 2
+					column(f, 0.24, 0.06, cf * CFrame.new(side * 9.5, y, u - 0.25) * CFrame.Angles(0, 0, math.pi / 2), T.panel)
+				end
+			elseif y > 10 then
+				for i = 0, 8 do
+					column(f, 0.24, 0.06, cf * CFrame.new(-8.5 + (r % 2) + i * 2, y, 6.9) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), T.panel)
+				end
+			end
+		end
+	end
+	wall(0)
+	wall(-1)
+	wall(1)
+	local ceiling = block(f, Vector3.new(19.2, 0.1, 14.4), cf * CFrame.new(0, 10.33 + RAISE, -0.25), T.panel)
+	ceiling.Name = "Ceiling"
+
+	-- the cubby shelf
+	-- each cubby is 4 studs clear, so a squishy floats in the middle with room over its head
+	-- (they were 3.2 and 2.7, and heads poked into the board above: Mac "The heads are clipping")
+	for _, y in { 2.95, 7.25 } do
+		block(f, Vector3.new(14.3, 0.3, 2.5), cf * CFrame.new(0, y, 5.6), T.trim).Name = "Board"
+	end
+	block(f, Vector3.new(14.6, 0.3, 2.6), cf * CFrame.new(0, 11.55, 5.6), T.trim)
+	solid(block(f, Vector3.new(14.3, 2.4, 2.3), cf * CFrame.new(0, 1.6, 5.65), T.trim))
+	for _, x in { -7, -3.5, 0, 3.5, 7 } do
+		block(f, Vector3.new(0.28, 11.3, 2.5), cf * CFrame.new(x, 6.05, 5.6), T.trim)
+	end
+	tint("back", block(f, Vector3.new(14.3, 8.3, 0.1), cf * CFrame.new(0, 7.25, 6.85), T.back))
+	for i = 0, 3 do
+		local x = -5.25 + i * 3.5
+		block(f, Vector3.new(3, 1.6, 0.14), cf * CFrame.new(x, 1.75, 4.45), T.soft[i + 1])
+		tint("accent", ball(f, 0.36, cf * CFrame.new(x, 1.75, 4.36), T.accent))
+	end
+
+	-- the window in the right wall: night sky, a moon, tied-back curtains and a flower box
+	local w = cf * CFrame.new(9.5, 6.4, -1.6)
+	block(f, Vector3.new(0.1, 3.6, 3.6), w, rgb(42, 47, 102))
+	column(f, 0.8, 0.06, w * CFrame.new(-0.06, 0.7, -0.3) * CFrame.Angles(0, 0, math.pi / 2), rgb(255, 247, 214), Enum.Material.Neon)
+	for _, o in { { 0.9, -0.9 }, { -0.4, 0.7 }, { 0.6, 0.5 }, { -0.8, -0.7 }, { -0.2, -1.2 } } do
+		ball(f, 0.14, w * CFrame.new(-0.05, o[1], o[2]), rgb(255, 242, 176), Enum.Material.Neon)
+	end
+	block(f, Vector3.new(0.18, 3.9, 0.16), w * CFrame.new(-0.06, 0, 0), T.trim)
+	block(f, Vector3.new(0.18, 0.16, 3.9), w * CFrame.new(-0.06, 0, 0), T.trim)
+	for _, y in { -1.9, 1.9 } do
+		block(f, Vector3.new(0.24, 0.25, 4.1), w * CFrame.new(-0.08, y, 0), T.trim)
+	end
+	for _, z in { -1.95, 1.95 } do
+		block(f, Vector3.new(0.24, 4, 0.25), w * CFrame.new(-0.08, 0, z), T.trim)
+	end
+	block(f, Vector3.new(0.14, 0.14, 5.2), w * CFrame.new(-0.3, 2.25, 0), WOOD)
+	for _, sz in { -1, 1 } do
+		tint("accent", block(f, Vector3.new(0.2, 2.6, 1.1), w * CFrame.new(-0.35, 0.9, sz * 2.05), T.accent))
+		tint("accent", block(f, Vector3.new(0.2, 1.5, 0.6), w * CFrame.new(-0.35, -1.05, sz * 2.3), T.accent))
+		block(f, Vector3.new(0.26, 0.2, 0.75), w * CFrame.new(-0.38, -0.3, sz * 2.15), T.trim)
+	end
+	block(f, Vector3.new(0.7, 0.5, 3.6), w * CFrame.new(-0.4, -2.25, 0), T.trim)
+	for i = 0, 5 do
+		local z = -1.5 + i * 0.6
+		ball(f, 0.5, w * CFrame.new(-0.45, -1.85, z), LEAF)
+		ball(f, 0.3, w * CFrame.new(-0.5, -1.6, z), ({ rgb(242, 155, 181), T.soft[3], T.trim })[i % 3 + 1])
+	end
+	local function paint(to)
+		local now = themeFor(to)
+		for kind, list in tinted do
+			for _, p in list do
+				p.Color = now[kind]
+			end
+		end
+	end
+	return { ceiling = ceiling, paint = paint }
+end
+
 local build = {}
+
+-- Furniture that stands by the left wall goes upstairs to the right wall once the stairs take that wall.
+-- Returns the frame to build in (floor level, x = 0 at the wall's middle) and which way the wall is (-1 left, 1 right).
+local function byWall(cf, ctx)
+	if ctx.owned.Floor2 then
+		return cf * CFrame.new(0, UPSTAIRS, 0), 1
+	end
+	return cf * CFrame.new(0, 0.4, 0), -1
+end
+
+function build.Bed(f, cf, ctx)
+	local T = themeFor(ctx.colour)
+	local at, s = byWall(cf, ctx)
+	at = at * CFrame.new(0, 0, -0.1)
+	block(f, Vector3.new(3.6, 0.5, 7.6), at * CFrame.new(s * 7.7, 0.75, 0), T.trim)
+	for _, z in { -3.5, 3.5 } do
+		for _, x in { 6.2, 9.2 } do
+			column(f, 0.35, 0.5, at * CFrame.new(s * x, 0.25, z), WOOD)
+		end
+		block(f, Vector3.new(3.6, 1.7, 0.36), at * CFrame.new(s * 7.7, 1.75, z * 1.086), T.trim)
+		ball(f, 0.55, at * CFrame.new(s * 5.95, 2.75, z * 1.086), T.trim)
+	end
+	block(f, Vector3.new(3.4, 1, 7.4), at * CFrame.new(s * 7.7, 1.45, 0), T.soft[2], Enum.Material.Fabric) -- mattress
+	block(f, Vector3.new(0.45, 2.8, 7.6), at * CFrame.new(s * 9.3, 2.7, 0), T.trim) -- back rail
+	local lean = CFrame.Angles(0, 0, -s * 0.25)
+	for i, c in { T.trim, T.soft[1], T.soft[3], T.accent } do
+		soft(f, Vector3.new(1.15, 1.85, 1.85), at * CFrame.new(s * 8.6, 2.75, -3.9 + i * 1.6) * lean, c, Enum.Material.Fabric)
+	end
+	soft(f, Vector3.new(1.5, 1.2, 1.5), at * CFrame.new(s * 7.3, 2.3, 0.4), T.accent, Enum.Material.Fabric)
+	block(f, Vector3.new(2.2, 0.12, 2.3), at * CFrame.new(s * 6.7, 2, -2.2), T.back, Enum.Material.Fabric) -- a throw over the edge
+	block(f, Vector3.new(0.12, 1.4, 2.3), at * CFrame.new(s * 5.94, 1.35, -2.2), T.back, Enum.Material.Fabric)
+end
+
+function build.Pictures(f, cf, ctx)
+	local T = themeFor(ctx.colour)
+	local at, s = byWall(cf, ctx)
+	for i, c in { T.soft[4], T.soft[3], T.soft[1] } do
+		local p = at * CFrame.new(s * 9.42, 6.8, -6.3 + i * 2.8)
+		block(f, Vector3.new(0.14, 2.1, 2.1), p, T.trim)
+		block(f, Vector3.new(0.1, 1.7, 1.7), p * CFrame.new(-s * 0.06, 0, 0), c)
+		column(f, 0.95, 0.06, p * CFrame.new(-s * 0.11, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), T.accent)
+	end
+end
+
+function build.TeaSet(f, cf, ctx)
+	local T = themeFor(ctx.colour)
+	local at = cf * CFrame.new(5.6, 0.4, -2.6)
+	column(f, 3.3, 0.22, at * CFrame.new(0, 1.9, 0), T.trim)
+	column(f, 0.45, 1.8, at * CFrame.new(0, 1, 0), T.trim)
+	column(f, 1.7, 0.16, at * CFrame.new(0, 0.1, 0), T.trim)
+	column(f, 2.3, 0.05, at * CFrame.new(0, 2.03, 0), T.back)
+	-- cake on a stand
+	column(f, 1, 0.08, at * CFrame.new(-0.4, 2.15, 0.2), T.trim)
+	column(f, 0.8, 0.5, at * CFrame.new(-0.4, 2.45, 0.2), rgb(255, 214, 226))
+	column(f, 0.84, 0.1, at * CFrame.new(-0.4, 2.74, 0.2), T.panel)
+	ball(f, 0.25, at * CFrame.new(-0.4, 2.9, 0.2), rgb(232, 80, 110))
+	-- teapot and two cups
+	soft(f, Vector3.new(0.75, 0.7, 0.75), at * CFrame.new(0.8, 2.45, -0.4), T.soft[1])
+	column(f, 0.3, 0.1, at * CFrame.new(0.8, 2.82, -0.4), T.trim)
+	ball(f, 0.14, at * CFrame.new(0.8, 2.92, -0.4), T.accent)
+	block(f, Vector3.new(0.5, 0.12, 0.12), at * CFrame.new(1.25, 2.5, -0.4) * CFrame.Angles(0, 0, 0.55), T.soft[1])
+	column(f, 0.42, 0.3, at * CFrame.new(0.6, 2.18, 0.7), T.trim)
+	column(f, 0.42, 0.3, at * CFrame.new(-1, 2.18, -0.7), T.trim)
+	-- two poufs
+	for i, o in { { -2.3, -1 }, { -2.7, 4.5 } } do
+		soft(f, Vector3.new(2.2, 1.5, 2.2), at * CFrame.new(o[1], 0.75, o[2]), T.soft[i * 2 - 1], Enum.Material.Fabric)
+		soft(f, Vector3.new(0.3, 0.14, 0.3), at * CFrame.new(o[1], 1.47, o[2]), T.trim)
+	end
+end
+
+function build.FloorLamp(f, cf, ctx)
+	local T = themeFor(ctx.colour)
+	local at = cf * CFrame.new(8.3, 0.4, 3.4)
+	column(f, 1.2, 0.15, at * CFrame.new(0, 0.08, 0), T.trim)
+	column(f, 0.14, 5, at * CFrame.new(0, 2.6, 0), T.trim)
+	local shade = column(f, 2, 1.5, at * CFrame.new(0, 5.6, 0), rgb(255, 240, 201), Enum.Material.Neon)
+	shade.Transparency = 0.15
+	column(f, 1.4, 0.2, at * CFrame.new(0, 6.4, 0), rgb(255, 240, 201), Enum.Material.Neon)
+	glow(shade, rgb(255, 226, 190), 12, 0.5)
+end
+
+function build.Lanterns(f, cf, ctx)
+	for _, o in { { 0.6, -2.4, 1.6, rgb(255, 243, 214), 1.6 }, { -1.8, -3.4, 1.1, rgb(255, 219, 230), 2.6 }, { 2.8, -3, 1.2, rgb(223, 245, 234), 3.1 } } do
+		local drop = o[5]
+		local lantern = ball(f, o[3], cf * CFrame.new(o[1], 10.3 + RAISE - drop, o[2]), o[4], Enum.Material.Neon)
+		lantern.Transparency = 0.1
+		column(f, 0.06, drop, cf * CFrame.new(o[1], 10.3 + RAISE - drop / 2, o[2]), CREAM)
+	end
+end
 
 function build.Plant(f, cf, ctx)
 	local at = cf * CFrame.new(ctx.owned.Floor2 and -5 or -8, 0.4, -5.6) -- makes room for the stairs
@@ -78,11 +295,15 @@ function build.Plant(f, cf, ctx)
 end
 
 function build.Rug(f, cf, ctx)
+	local T = themeFor(ctx.colour)
 	local at = cf * CFrame.new(0, 0.43, -1.6)
-	column(f, 10, 0.08, at, rgb(240, 110, 160))
-	column(f, 7.6, 0.1, at, CREAM)
-	column(f, 5.2, 0.12, at, rgb(120, 190, 255))
-	column(f, 2.4, 0.14, at, rgb(255, 205, 70))
+	column(f, 10, 0.08, at, T.panel, Enum.Material.Fabric)
+	column(f, 8.2, 0.1, at, ctx.colour:Lerp(WHITE, 0.7), Enum.Material.Fabric)
+	column(f, 6.2, 0.12, at, T.panel, Enum.Material.Fabric)
+	for i = 1, 26 do -- a bobble edge
+		local a = i / 26 * math.pi * 2
+		soft(f, Vector3.new(0.6, 0.24, 0.6), at * CFrame.new(math.cos(a) * 5, 0, math.sin(a) * 5), T.panel, Enum.Material.Fabric)
+	end
 end
 
 function build.Balloons(f, cf, ctx)
@@ -94,24 +315,65 @@ function build.Balloons(f, cf, ctx)
 	column(f, 0.9, 0.5, at * CFrame.new(0, 0.25, 0), rgb(120, 85, 55))
 end
 
+-- Daily Prizes, day 4: a puffy star balloon flying from the top of the front left post, where the whole plaza
+-- can see it. Roblox has no star shape, so it is five stretched balls around a middle one.
+function build.StarBalloon(f, cf, ctx)
+	local PINK = rgb(255, 110, 150)
+	local tie = (cf * CFrame.new(-9.4, 10.6 + RAISE, -7.5)).Position
+	local star = cf * CFrame.new(-9, 14.4 + RAISE, -9.8)
+	local foot = (star * CFrame.new(0, -1.9, 0)).Position
+	block(f, Vector3.new(0.1, 0.1, (foot - tie).Magnitude), CFrame.lookAt((tie + foot) / 2, foot), CREAM) -- the string
+	soft(f, Vector3.new(2, 2, 1.1), star, PINK)
+	for i = 0, 4 do
+		local spin = star * CFrame.Angles(0, 0, i / 5 * math.pi * 2)
+		soft(f, Vector3.new(1.05, 2.1, 0.8), spin * CFrame.new(0, 1.05, 0), PINK)
+	end
+	soft(f, Vector3.new(0.5, 0.28, 0.2), star * CFrame.new(-0.45, 0.4, -0.52) * CFrame.Angles(0, 0, 0.5), WHITE) -- a shine
+end
+
+-- Daily Prizes, day 7: a giant teddy bear, as tall sitting down as a player standing up. It sits on the left
+-- of the floor facing the door (the front is -Z).
+function build.Teddy(f, cf, ctx)
+	local at = cf * CFrame.new(-4.2, 0.4, 0.8)
+	local FUR, PALE, DARK, BOW = rgb(201, 138, 85), rgb(243, 207, 165), rgb(58, 42, 84), rgb(255, 110, 150)
+	local F = Enum.Material.Fabric
+	soft(f, Vector3.new(3.5, 3.7, 3), at * CFrame.new(0, 2.05, 0), FUR, F) -- body
+	soft(f, Vector3.new(2.2, 2.4, 0.8), at * CFrame.new(0, 2, -1.2), PALE, F) -- tummy
+	ball(f, 3, at * CFrame.new(0, 4.9, -0.1), FUR, F) -- head
+	for _, sx in { -1, 1 } do
+		ball(f, 1.2, at * CFrame.new(sx * 1.15, 6.15, 0), FUR, F) -- ears
+		soft(f, Vector3.new(0.7, 0.7, 0.3), at * CFrame.new(sx * 1.15, 6.15, -0.5), PALE, F)
+		ball(f, 0.34, at * CFrame.new(sx * 0.6, 5.2, -1.48), DARK) -- eyes
+		soft(f, Vector3.new(1.15, 2.3, 1.15), at * CFrame.new(sx * 1.95, 2.7, -0.5) * CFrame.Angles(0.5, 0, sx * 0.45), FUR, F) -- arms
+		soft(f, Vector3.new(1.4, 1.4, 2.6), at * CFrame.new(sx * 1.25, 0.75, -1.9) * CFrame.Angles(0, -sx * 0.3, 0), FUR, F) -- legs, out in front
+		soft(f, Vector3.new(1, 1, 0.3), at * CFrame.new(sx * 1.63, 0.75, -3.1) * CFrame.Angles(0, -sx * 0.3, 0), PALE, F) -- paw pads
+	end
+	soft(f, Vector3.new(1.4, 1.1, 0.9), at * CFrame.new(0, 4.5, -1.3), PALE, F) -- muzzle
+	soft(f, Vector3.new(0.5, 0.36, 0.3), at * CFrame.new(0, 4.75, -1.72), DARK) -- nose
+	for _, sx in { -1, 1 } do -- a bow under the chin
+		soft(f, Vector3.new(0.9, 0.7, 0.4), at * CFrame.new(sx * 0.5, 3.5, -1.45) * CFrame.Angles(0, 0, sx * 0.3), BOW, F)
+	end
+	ball(f, 0.42, at * CFrame.new(0, 3.5, -1.55), BOW, F)
+end
+
 function build.Banner(f, cf, ctx)
-	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2, -7.7), CREAM)
+	block(f, Vector3.new(18.4, 0.12, 0.12), cf * CFrame.new(0, 9.2 + RAISE, -7.7), CREAM)
 	for i = 0, 10 do
-		block(f, Vector3.new(1.05, 1.05, 0.1), cf * CFrame.new(-8.5 + i * 1.7, 8.55, -7.7) * CFrame.Angles(0, 0, math.pi / 4), BRIGHT[i % #BRIGHT + 1])
+		block(f, Vector3.new(1.05, 1.05, 0.1), cf * CFrame.new(-8.5 + i * 1.7, 8.55 + RAISE, -7.7) * CFrame.Angles(0, 0, math.pi / 4), BRIGHT[i % #BRIGHT + 1])
 	end
 end
 
 function build.Lights(f, cf, ctx)
 	for _, sx in { -1, 1 } do
-		block(f, Vector3.new(0.1, 0.1, 13), cf * CFrame.new(sx * 9.45, 8.9, 0.4), rgb(60, 45, 70))
+		block(f, Vector3.new(0.1, 0.1, 13), cf * CFrame.new(sx * 9.45, 8.9 + RAISE, 0.4), rgb(60, 45, 70))
 		for i = 0, 7 do
-			ball(f, 0.55, cf * CFrame.new(sx * 9.4, 8.6, -5.6 + i * 1.7), BRIGHT[(i + (sx > 0 and 3 or 0)) % #BRIGHT + 1], Enum.Material.Neon)
+			ball(f, 0.55, cf * CFrame.new(sx * 9.4, 8.6 + RAISE, -5.6 + i * 1.7), BRIGHT[(i + (sx > 0 and 3 or 0)) % #BRIGHT + 1], Enum.Material.Neon)
 		end
 	end
 end
 
 function build.Lamp(f, cf, ctx)
-	local at = cf * CFrame.new(-8.3, 0.4, 1.2)
+	local at = cf * CFrame.new(-8.3, 0.4, 5.6) -- the back left corner, beside the shelf
 	if ctx.owned.Floor2 then
 		at = cf * CFrame.new(7.6, UPSTAIRS, -5) -- the stairs take its corner, so it goes upstairs
 	end
@@ -128,13 +390,15 @@ function build.Lamp(f, cf, ctx)
 end
 
 function build.Neon(f, cf, ctx)
-	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, 9.0, 6.85), rgb(40, 30, 60))
+	-- on the back wall, above the shelf
+	local y = 12.9
+	local board = block(f, Vector3.new(8, 1.7, 0.2), cf * CFrame.new(0, y, 6.8), rgb(40, 30, 60))
 	words(board, Enum.NormalId.Front, "SQUISHY!", rgb(255, 120, 200))
 	for _, sx in { -1, 1 } do
-		ball(f, 0.7, cf * CFrame.new(sx * 4.5, 9.0, 6.8), rgb(120, 220, 255), Enum.Material.Neon)
+		ball(f, 0.7, cf * CFrame.new(sx * 4.5, y, 6.75), rgb(120, 220, 255), Enum.Material.Neon)
 	end
-	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 9.95, 6.8), rgb(255, 120, 200), Enum.Material.Neon)
-	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, 8.05, 6.8), rgb(255, 120, 200), Enum.Material.Neon)
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, y + 0.95, 6.75), rgb(255, 120, 200), Enum.Material.Neon)
+	block(f, Vector3.new(8.4, 0.14, 0.14), cf * CFrame.new(0, y - 0.95, 6.75), rgb(255, 120, 200), Enum.Material.Neon)
 end
 
 function build.Trophy(f, cf, ctx)
@@ -152,7 +416,7 @@ function build.Starter(f, cf, ctx)
 	-- a balloon arch over the way in (the welcome mat is gone: Mac "Do we need the mat? Let's just remove it")
 	for i = 0, 20 do
 		local t = i / 20 * math.pi
-		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * 8.6, -8.7), BRIGHT[i % #BRIGHT + 1])
+		ball(f, 1.25, cf * CFrame.new(math.cos(t) * 9.2, 0.9 + math.sin(t) * (8.6 + RAISE), -8.7), BRIGHT[i % #BRIGHT + 1])
 	end
 end
 
@@ -165,10 +429,10 @@ function build.VIP(f, cf, ctx)
 			ball(f, 0.6, cf * CFrame.new(sx * 3.9, 2.75, z), GOLD, Enum.Material.Metal)
 		end
 		block(f, Vector3.new(0.3, 0.3, 6.4), cf * CFrame.new(sx * 3.9, 2.2, -11.8), RED)
-		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6, -6.9), GOLD, Enum.Material.Metal)
+		ball(f, 1, cf * CFrame.new(sx * 9.4, 10.6 + RAISE, -6.9), GOLD, Enum.Material.Metal)
 	end
 	-- crown on the roof
-	local top = cf * CFrame.new(0, 18.6 + ctx.lift, 0)
+	local top = cf * CFrame.new(0, 18.6 + RAISE + ctx.lift, 0)
 	column(f, 2.6, 0.9, top, GOLD, Enum.Material.Metal)
 	for i = 0, 4 do
 		local a = i / 5 * math.pi * 2
@@ -188,6 +452,20 @@ function build.Ribbon(f, cf, ctx)
 	end
 end
 
+-- The prize for finding 20 different squishies: a big gold medal on the front right post, across the door
+-- from the Welcome Ribbon.
+function build.Medal(f, cf, ctx)
+	local at = cf * CFrame.new(9.4, 8.2, -7.5)
+	local face = CFrame.Angles(math.pi / 2, 0, 0) -- turns an upright disc to face out of the tent
+	for _, sx in { -1, 1 } do
+		block(f, Vector3.new(0.8, 2.4, 0.12), at * CFrame.new(sx * 0.45, 1.7, 0.05) * CFrame.Angles(0, 0, sx * 0.3), RED)
+		block(f, Vector3.new(0.26, 2.4, 0.14), at * CFrame.new(sx * 0.45, 1.7, 0.03) * CFrame.Angles(0, 0, sx * 0.3), CREAM)
+	end
+	column(f, 2.8, 0.24, at * face, rgb(214, 150, 30), Enum.Material.Metal)
+	column(f, 2.3, 0.32, at * face, GOLD, Enum.Material.Metal)
+	column(f, 1.1, 0.4, at * face, rgb(255, 236, 170), Enum.Material.Metal)
+end
+
 function build.Case(f, cf, ctx)
 	local at = cf * CFrame.new(7.3, 0, -10.8) -- out front, right of the door (Mac asked for it outside the tent)
 	block(f, Vector3.new(2.2, 1.6, 2.2), at * CFrame.new(0, 0.8, 0), rgb(120, 85, 55), Enum.Material.Wood)
@@ -201,7 +479,7 @@ end
 
 function build.GoldCase(f, cf, ctx)
 	-- a golden squishy statue on the roof's front edge, for everyone to see
-	local at = cf * CFrame.new(0, 13.6 + ctx.lift, -9.4)
+	local at = cf * CFrame.new(0, 13.6 + RAISE + ctx.lift, -9.4)
 	column(f, 2.4, 0.5, at * CFrame.new(0, 0.25, 0), GOLD, Enum.Material.Metal)
 	ball(f, 2.6, at * CFrame.new(0, 1.7, 0), GOLD, Enum.Material.Metal)
 	ball(f, 1.7, at * CFrame.new(0, 3.4, 0), GOLD, Enum.Material.Metal)
@@ -221,7 +499,7 @@ local function displaySpot(f, at, ctx, n)
 	local item = ctx.display[n]
 	local spot = part(f, { Name = "Slot", Size = Vector3.new(1, 0.2, 1), Transparency = 1, CFrame = at * CFrame.Angles(0, math.pi, 0) })
 	spot:SetAttribute("Squishy", item and item[1] or "")
-	spot:SetAttribute("Look", item and ctx.looks[item[1]] or 1)
+	spot:SetAttribute("Look", item and (ctx.lookFor and ctx.lookFor(item[1], item[2], ctx.looks[item[1]]) or ctx.looks[item[1]]) or 1)
 	spot:SetAttribute("Rarity", item and item[2] or 0)
 	spot:SetAttribute("Owner", ctx.ownerId)
 	CollectionService:AddTag(spot, "SquishySlot")
@@ -254,17 +532,20 @@ function build.Floor2(f, cf, ctx)
 	local WOOD, PLANK = rgb(150, 100, 70), rgb(196, 150, 110)
 	local top = UPSTAIRS -- height of the upstairs floor
 	-- stairs: a smooth ramp to walk on, with steps drawn over it
-	local run = top - 0.4
+	local run = top - 0.4 -- how far up
+	local long = 10.4 -- how far along the wall: the tent is only so deep, so a taller room has steeper stairs
 	local z0 = -6.6
-	solid(part(f, { Name = "Ramp", Size = Vector3.new(2.6, 0.4, run * math.sqrt(2)), Transparency = 1,
-		CFrame = cf * CFrame.new(-8.2, 0.4 + run / 2 - 0.25, z0 + run / 2) * CFrame.Angles(-math.pi / 4, 0, 0) }))
-	local steps = 13
+	local slope = math.atan2(run, long)
+	local length = math.sqrt(run * run + long * long)
+	solid(part(f, { Name = "Ramp", Size = Vector3.new(2.6, 0.4, length), Transparency = 1,
+		CFrame = cf * CFrame.new(-8.2, 0.4 + run / 2 - 0.25, z0 + long / 2) * CFrame.Angles(-slope, 0, 0) }))
+	local steps = 16
 	for i = 1, steps do
-		block(f, Vector3.new(2.6, 0.3, run / steps + 0.1), cf * CFrame.new(-8.2, 0.4 + i * run / steps - 0.15, z0 + (i - 0.5) * run / steps), i % 2 == 0 and WOOD or PLANK, Enum.Material.WoodPlanks)
+		block(f, Vector3.new(2.6, 0.3, long / steps + 0.1), cf * CFrame.new(-8.2, 0.4 + i * run / steps - 0.15, z0 + (i - 0.5) * long / steps), i % 2 == 0 and WOOD or PLANK, Enum.Material.WoodPlanks)
 	end
-	block(f, Vector3.new(0.25, 0.25, run * math.sqrt(2)), cf * CFrame.new(-6.85, 0.4 + run / 2 + 2.6, z0 + run / 2) * CFrame.Angles(-math.pi / 4, 0, 0), GOLD, Enum.Material.Metal)
+	block(f, Vector3.new(0.25, 0.25, length), cf * CFrame.new(-6.85, 0.4 + run / 2 + 2.6, z0 + long / 2) * CFrame.Angles(-slope, 0, 0), GOLD, Enum.Material.Metal)
 	-- the floor, with a hole over the stairs
-	local zTop = z0 + run
+	local zTop = z0 + long
 	solid(block(f, Vector3.new(16.8, 0.4, 15), cf * CFrame.new(1.6, top - 0.2, 0), PLANK, Enum.Material.WoodPlanks))
 	solid(block(f, Vector3.new(3.2, 0.4, 7.5 - zTop), cf * CFrame.new(-8.4, top - 0.2, (7.5 + zTop) / 2), PLANK, Enum.Material.WoodPlanks))
 	-- rails along the open front and round the stair hole
@@ -319,6 +600,9 @@ function TentDecor.show(tent, owned, more)
 	local lift = owned and owned.Floor2 and LIFT or 0
 	for _, r in tent.roof do
 		r[1].CFrame = r[2] + Vector3.new(0, lift, 0)
+	end
+	if tent.ceiling then
+		tent.ceiling.Transparency = lift > 0 and 1 or 0 -- the upstairs floor is the ceiling then, with the stair hole
 	end
 	if not owned then
 		return

@@ -229,9 +229,112 @@ const builders={
   E(g,0xd9b384,[1.35,1.3,1.25],[-.25,2.15,0]);E(g,0xd9b384,[.6,.45,.6],[-.25,2.9,0]);C(g,R2,[.5,.14,.5],[-.25,2.72,0]);
   B(g,0x6fb8ff,[.62,.62,.62],[.72,2.1,.15],[0,20,8]);B(g,Wh,[.64,.64,.16],[.72,2.1,.15],[0,20,8]);B(g,0x58c247,[.45,.45,.45],[.55,2.0,-.45],[0,-15,-10]);
   for(const x of[-1.1,-.55,0,.55,1.1])E(g,Wh,[.16,.16,.06],[x,.82,.85],[0,0,0],{ns:1});
-  face(g,{p:[0,0,0],s:[1e6,1e6,1.7]},{x:.15,y:1.25,sp:.5,es:.3,cheek:0xffc2cc});}
+  face(g,{p:[0,0,0],s:[1e6,1e6,1.7]},{x:.15,y:1.25,sp:.5,es:.3,cheek:0xffc2cc});},
+// ---- Farm Friends (Mac approved the pictures 2026-12-26: project files squishy-game/samples/sample-farm-eight-front.png) ----
+'Chicken':g=>{const W=0xfffaf0,W2=0xffedd2,R=0xff4f5e,O=0xffa52e;
+  const b=el(g,W,[2.85,3.0,2.55],[0,1.55,0]);
+  E(g,R,[.48,.6,.4],[-.36,3.0,.15],[0,0,14]);E(g,R,[.56,.8,.44],[0,3.15,.15]);E(g,R,[.48,.6,.4],[.36,3.0,.15],[0,0,-14]);
+  const zb=sz(b,0,1.9);E(g,O,[.5,.34,.6],[0,1.9,zb+.08],[0,0,0],{r:.4});E(g,R,[.24,.36,.2],[0,1.58,zb+.02]);
+  for(const s of[-1,1]){E(g,W2,[.55,1.25,1.4],[s*1.38,1.3,-.05],[0,0,s*14]);E(g,O,[.62,.26,.9],[s*.5,.12,.55],[0,s*-14,0]);C(g,O,[.24,.8,.24],[s*.5,.45,.4]);
+    E(g,W,[.5,1.4,.45],[s*.42,1.75,-1.5],[-48,0,s*-22]);}
+  E(g,W,[.55,1.75,.45],[0,1.95,-1.6],[-48,0,0]);
+  face(g,b,{y:2.2,sp:.52,es:.32,nomouth:1});},
+'Cow':g=>{const W=0xfffaf2,K=0x3d3644,P=0xffb3c0,Hn=0xf2dfb5,Hf=0x6b5a50;
+  for(const s of[-1,1])for(const z of[.1,-1.45]){C(g,W,[.68,1.7,.68],[s*.62,.9,z]);C(g,Hf,[.76,.3,.76],[s*.62,.15,z]);}
+  const bd=el(g,W,[2.6,1.95,3.1],[0,1.7,-.6]);
+  const spot=(b,u,k,d)=>{const l=Math.hypot(...u);u=u.map(v=>v/l);const n=u.map((v,i)=>v/(b.s[i]/2)),nl=Math.hypot(...n);
+    E(g,K,b.s.map(v=>v*k),b.p.map((v,i)=>v+(1-k)*b.s[i]/2*u[i]+n[i]/nl*d),[0,0,0],{ns:1});};
+  spot(bd,[.9,.3,-.05],.72,.06);spot(bd,[-.85,.35,-.35],.66,.06);spot(bd,[.1,.95,-.25],.7,.05);spot(bd,[.45,.25,-.85],.6,.06);spot(bd,[-.5,.55,.55],.55,.05);
+  E(g,P,[.75,.55,.75],[0,.8,-.85]);
+  C(g,W,[.16,1.15,.16],[0,1.75,-2.2],[20,0,0]);E(g,K,[.38,.52,.38],[0,1.15,-2.42]);
+  const h=el(g,W,[2.25,2.0,1.95],[0,2.6,.75]);const mz=el(g,P,[1.5,.9,.85],[0,2.07,1.5]);
+  for(const s of[-1,1]){E(g,0xe8809a,[.17,.22,.1],[s*.3,2.13,sz(mz,s*.3,2.13)],[0,0,0],{ns:1});
+    E(g,K,[.85,.42,.36],[s*1.25,3.1,.7],[0,0,s*18]);E(g,P,[.45,.2,.2],[s*1.25,3.08,.82],[0,0,s*18],{ns:1});
+    E(g,Hn,[.3,.6,.3],[s*.58,3.62,.7],[0,0,s*-18],{r:.4});}
+  spot(h,[.4,.8,.35],.6,.05);
+  C(g,0xe8505b,[2.38,.2,1.74],[0,2.06,.35],[36,0,0]);E(g,0xffc93c,[.56,.52,.56],[0,1.3,.98],[0,0,0],{r:.3});C(g,0xffc93c,[.64,.14,.64],[0,1.1,.98],[0,0,0],{r:.3});E(g,0x6b5a50,[.2,.2,.2],[0,1.01,.98]);
+  face(g,h,{y:2.88,sp:.58,es:.3,nomouth:1,nocheek:1});},
+'Pig':g=>{const P=0xffb6c8,P2=0xff94ae,Dp=0xe46f8e;
+  for(const x of[-.72,.72])for(const z of[-.6,.65]){C(g,P,[.66,1.3,.66],[x,.65,z]);C(g,Dp,[.72,.2,.72],[x,.1,z]);}
+  const b=el(g,P,[3.0,2.7,2.7],[0,1.6,0]);
+  const zs=sz(b,0,1.5);C(g,P2,[1.05,.42,.82],[0,1.5,zs+.1],[90,0,0]);
+  for(const s of[-1,1]){E(g,Dp,[.17,.28,.1],[s*.2,1.5,zs+.31],[0,0,0],{ns:1});
+    E(g,P2,[.85,.95,.34],[s*.98,2.82,.45],[28,0,s*-30]);}
+  arc(g,()=>P2,0,2.72,.27,.16,-100,250,18,-1.0);
+  face(g,b,{y:2.08,sp:.62,es:.32,nomouth:1});},
+'Sheep':g=>{const W=0xfffdf6,Fc=0xffe2cc,Lg=0x7a6470,Pk=0xffb3c6;
+  for(const x of[-.6,.6])for(const z of[-.5,.55]){C(g,Lg,[.46,1.5,.46],[x,.75,z]);}
+  E(g,W,[2.9,2.3,2.5],[0,1.85,0]);
+  for(let i=0;i<8;i++){const a=i*45*D+.3;E(g,W,[1.25,1.25,1.25],[Math.cos(a)*1.15,1.85+Math.sin(a)*.85,.15]);}
+  for(const[x,y,z]of[[-.8,1.6,-1.0],[.8,1.6,-1.0],[0,2.5,-.8]])E(g,W,[1.2,1.2,1.2],[x,y,z]);
+  const f=el(g,Fc,[1.75,1.5,1.0],[0,1.8,1.0]);
+  E(g,W,[1.0,.7,.8],[0,2.6,1.05]);E(g,W,[.6,.55,.6],[-.5,2.5,1.05]);E(g,W,[.6,.55,.6],[.5,2.5,1.05]);
+  for(const s of[-1,1]){E(g,Fc,[.75,.36,.3],[s*1.08,1.98,1.05],[0,0,s*-28]);E(g,Pk,[.42,.17,.2],[s*1.08,1.97,1.15],[0,0,s*-28],{ns:1});}
+  E(g,W,[.6,.6,.6],[0,1.5,-1.4]);
+  face(g,f,{y:1.9,sp:.42,es:.28});},
+'Donkey':g=>{const Br=0xa9a6b3,Cr=0xf6efe6,Mn=0x4d4756,Hf=0x4a3a3a,Wh=0xfffaf2;
+  for(const s of[-1,1])for(const z of[.05,-1.4]){C(g,Br,[.64,1.6,.64],[s*.52,.8,z]);E(g,Br,[.66,1.1,.8],[s*.52,1.6,z]);C(g,Hf,[.72,.32,.72],[s*.52,.16,z]);}
+  E(g,Br,[2.2,1.75,2.9],[0,2.0,-.6]);E(g,Br,[1.25,1.9,1.25],[0,2.85,.4],[22,0,0]);
+  const h=el(g,Br,[1.85,1.95,1.8],[0,3.7,.75]);const mz=el(g,Cr,[1.35,1.1,1.05],[0,3.1,1.45]);
+  for(const s of[-1,1]){E(g,Mn,[.15,.2,.1],[s*.26,3.16,sz(mz,s*.26,3.16)],[0,0,0],{ns:1});
+    E(g,Br,[.52,1.5,.4],[s*.62,4.92,.7],[0,0,s*-14]);E(g,0xffb3c6,[.26,1.05,.2],[s*.62,4.92,.84],[0,0,s*-14],{ns:1});}
+  
+  E(g,Mn,[.5,.5,.5],[0,4.6,1.0]);E(g,Mn,[.32,2.2,.8],[0,3.55,-.12],[24,0,0]);
+  {const P=[[2.3,-1.7],[2.6,-2.55],[1.25,-2.62]],N=30,bz=t=>[0,1].map(k=>(1-t)*(1-t)*P[0][k]+2*t*(1-t)*P[1][k]+t*t*P[2][k]);let ang=0;
+    for(let i=0;i<N;i++){const p=bz(i/N),q=bz((i+1)/N),dy=q[0]-p[0],dz=q[1]-p[1];ang=Math.atan2(dz,dy)/D;
+      C(g,Br,[.28,Math.hypot(dy,dz)*1.8,.28],[0,(p[0]+q[0])/2,(p[1]+q[1])/2],[ang,0,0]);}
+    const e=bz(1);E(g,Mn,[.5,.9,.5],[0,e[0]-.2,e[1]-.01],[ang+180,0,0]);}
+  face(g,h,{y:3.9,sp:.56,es:.3,nomouth:1});E(g,Cr,[1.5,.9,2.2],[0,1.5,-.55]);g.scale.setScalar(.66);},
+'Horse':g=>{const Br=0xc47a45,Cr=0xf7dfc4,Mn=0x5e3826,Hf=0x4a3a3a,Wh=0xfffaf2;
+  E(g,Br,[2.2,1.75,2.9],[0,2.0,-.6]);
+  for(const s of[-1,1]){for(const z of[.05,-1.4]){C(g,Br,[.64,1.6,.64],[s*.52,.8,z]);E(g,Br,[.66,1.1,.8],[s*.52,1.6,z]);C(g,Wh,[.66,.45,.66],[s*.52,.5,z]);C(g,Hf,[.74,.32,.74],[s*.52,.16,z]);}
+    E(g,Br,[.44,.85,.36],[s*.6,4.72,.7],[0,0,s*-12]);E(g,0xffb3c6,[.22,.5,.2],[s*.6,4.7,.82],[0,0,s*-12],{ns:1});}
+  E(g,Br,[1.25,1.9,1.25],[0,2.85,.4],[22,0,0]);
+  const h=el(g,Br,[1.95,2.15,1.9],[0,3.7,.75]);const mz=el(g,Cr,[1.4,1.15,1.05],[0,3.1,1.45]);
+  for(const s of[-1,1])E(g,Mn,[.15,.2,.1],[s*.26,3.16,sz(mz,s*.26,3.16)],[0,0,0],{ns:1});
+  E(g,Wh,[.4,.85,.3],[0,4.05,sz(h,0,4.05)-.1],[-20,0,0],{ns:1});
+  E(g,Mn,[.95,.75,.9],[0,4.62,.95]);E(g,Mn,[.9,.6,1.25],[0,4.6,.42],[14,0,0]);E(g,Mn,[.82,2.75,1.35],[0,3.55,-.17],[22,0,0]);
+  {const P=[[2.45,-1.85],[2.95,-2.95],[.95,-2.85]],N=40,bz=t=>[0,1].map(k=>(1-t)*(1-t)*P[0][k]+2*t*(1-t)*P[1][k]+t*t*P[2][k]);let ang=0;
+    for(let i=0;i<N;i++){const p=bz(i/N),q=bz((i+1)/N),dy=q[0]-p[0],dz=q[1]-p[1],th=.3+.5*Math.pow(Math.sin(Math.PI*Math.min(1,(i+.5)/N*1.02)),.8);ang=Math.atan2(dz,dy)/D;
+      C(g,Mn,[th,Math.hypot(dy,dz)*1.8,th],[0,(p[0]+q[0])/2,(p[1]+q[1])/2],[ang,0,0]);}
+    const e=bz(1);E(g,Mn,[.3,.9,.3],[0,e[0]-.1,e[1]],[ang+180,0,0]);}
+  face(g,h,{y:3.9,sp:.56,es:.32,nomouth:1});g.scale.setScalar(.77);},
+'Turkey':g=>{const B=0x8b5a3a,B2=0x74492e,F1=0x9a6238,F2=0xc07f45,Tp=0xf6e3c0,Nk=0xf0d9b5,Bl=0xa9c7e0,R=0xff4f5e,O=0xffa52e,FY=1.35;
+  for(let i=0;i<9;i++){const a=(-80+i*20)*D,sx=Math.sin(a),cy=Math.cos(a);
+    E(g,i%2?F2:F1,[.82,2.2,.28],[sx*1.1,FY+cy*1.1,-.95],[0,0,-a/D]);E(g,Tp,[.82,.62,.38],[sx*2.1,FY+cy*2.1,-.95],[0,0,-a/D]);E(g,B2,[.82,.22,.3],[sx*1.8,FY+cy*1.8,-.95],[0,0,-a/D]);}
+  const b=el(g,B,[2.4,2.2,2.3],[0,1.2,0]);
+  for(const s of[-1,1]){E(g,F2,[1.4,.75,1.05],[s*1.3,1.7,.1],[0,0,s*-28]);E(g,O,[.8,.46,1.15],[s*.5,.23,.4],[0,s*-12,0]);}
+  E(g,Nk,[1.25,1.5,.6],[0,1.75,.84],[-14,0,0],{ns:1});E(g,Nk,[1.0,1.5,.95],[0,2.4,.42],[4,0,0]);
+  const h=el(g,Bl,[1.45,1.35,1.35],[0,3.2,.5]);
+  const y=3.07,zb=sz(h,0,y);E(g,O,[.4,.28,.52],[0,y,zb+.08],[0,0,0],{r:.4});E(g,R,[.18,.52,.18],[.18,y-.2,zb+.05],[0,0,-10]);E(g,R,[.3,.44,.26],[0,y-.44,zb-.12]);
+  face(g,h,{y:3.33,sp:.36,es:.24,nomouth:1,nocheek:1});g.scale.setScalar(.9);},
+'Duckling':g=>{const Y=0xffdc4a,Y2=0xf6c52e,O=0xff9a2e;
+  for(const s of[-1,1]){E(g,O,[.74,.3,1.0],[s*.5,.15,.15],[0,s*-14,0]);E(g,Y2,[.5,.95,1.25],[s*1.3,1.2,-.2],[10,0,s*12]);}
+  E(g,Y,[2.7,2.25,2.6],[0,1.18,-.2]);E(g,Y,[.75,.6,.95],[0,1.85,-1.4],[-45,0,0]);
+  const h=el(g,Y,[2.1,1.95,1.95],[0,2.45,.55]);
+  const zb=sz(h,0,2.2);E(g,O,[.95,.3,.8],[0,2.2,zb+.2],[0,0,0],{r:.4});E(g,O,[.8,.22,.6],[0,2.08,zb+.1],[0,0,0],{r:.4});
+  E(g,Y,[.3,.55,.3],[.08,3.5,.55],[0,0,-20]);E(g,Y,[.26,.45,.26],[-.17,3.42,.55],[0,0,25]);
+  face(g,h,{y:2.68,sp:.52,es:.3,nomouth:1});},
+'Chicken Dinner':g=>{const Cr=0xfff3df,R=0xe8505b,F=0xeaa646,F2=0xd98f36,Bn=0xfff6e6;
+  // the ride's grand prize (Mac, 2026-12-26: "Chicken dinner should be a bucket of fried chicken", "drumsticks that look like a crown",
+  // "Have it read Winner Winner"). Bucket = thin cylinder slices that widen upward; the letters are thin blocks on the back.
+  const N=24,H=2.4,rad=y=>1.15+.4*y/H;for(let i=0;i<N;i++){const y=(i+.5)/N*H,red=(y>1.85&&y<2.2)||(y>.1&&y<.34);const d=2*rad(y)*(red?1.015:1);C(g,red?R:Cr,[d,H/N*1.8,d],[0,y,0]);}
+  C(g,Cr,[3.26,.2,3.26],[0,2.42,0]);E(g,F2,[2.9,1.0,2.9],[0,2.45,0]);
+  for(let i=0;i<8;i++){const a=i*45*D,k=i%2?.72:.95,t=16*D,d=[Math.sin(a)*Math.sin(t),Math.cos(t),Math.cos(a)*Math.sin(t)],o=[Math.sin(a)*.92,2.35,Math.cos(a)*.92];
+    const at=m=>o.map((v,j)=>v+d[j]*m*k),r=[Math.atan2(d[2],d[1])/D,0,-Math.asin(d[0])/D];
+    E(g,F,[k,1.7*k,k],at(.6),r);C(g,Bn,[.24*k,.6*k,.24*k],at(1.55),r);E(g,Bn,[.44*k,.36*k,.44*k],at(1.88),r);}
+  face(g,{p:[0,1.15,0],s:[2.68,200,2.68]},{y:1.15,sp:.5,es:.34});
+  {const T=.1,Hh=.44,GL={W:[.46,w=>[[-3*w/8+T/4,0,T,Hh*1.03,1],[-w/8,0,T,Hh*1.03,-1],[w/8,0,T,Hh*1.03,1],[3*w/8-T/4,0,T,Hh*1.03,-1]].map(([x,y,sx,sy,sg])=>[x,y,sx,sy,sg*Math.atan((w/4-T/2)/Hh)/D])],
+      I:[.1,w=>[[0,0,T,Hh,0]]],
+      N:[.36,w=>[[-w/2+T/2,0,T,Hh,0],[w/2-T/2,0,T,Hh,0],[0,0,T,Math.hypot(w-T,Hh)*.96,Math.atan((w-T)/Hh)/D]]],
+      E:[.3,w=>[[-w/2+T/2,0,T,Hh,0],[0,Hh/2-T/2,w,T,0],[0,-Hh/2+T/2,w,T,0],[-w*.08,0,w*.84,T,0]]],
+      R:[.34,w=>[[-w/2+T/2,0,T,Hh,0],[0,Hh/2-T/2,w,T,0],[0,0,w,T,0],[w/2-T/2,Hh/4,T,Hh/2,0],[.06,-Hh/4,T,Hh*.56,Math.atan((w-T*1.6)/(Hh/2))/D]]]};
+    const word='WINNER',gap=.08,tot=[...word].reduce((s,c)=>s+GL[c][0],0)+gap*(word.length-1);
+    for(const y0 of[1.42,.84]){let x=-tot/2;for(const c of word){const[w,f]=GL[c];for(const[lx,ly,sx,sy,ph]of f(w)){const y=y0+ly,r=rad(y)+.02,b=180*D+(x+w/2+lx)/rad(y0);
+        B(g,R,[sx,sy,.1],[Math.sin(b)*r,y,Math.cos(b)*r],[0,b/D,ph],{ns:1});}x+=w+gap;}}}
+  g.scale.setScalar(.78);}
 };
-const SETS={xmas:[['Snowman','Christmas',0xe3f3ff,'#4f9ef0'],['Gingerbread','Christmas',0xfff0d9,'#c98a4b'],['Reindeer','Christmas',0xe0f7ea,'#3fa878'],['Gift Box','Christmas',0xfff6d6,'#d9a020'],['Cocoa Mug','Christmas',0xffe3e3,'#ee5d6c'],['Candy Cane','Christmas',0xe4f6dc,'#4fae5a']],xmas2:[['Santa','Christmas',0xffe3e3,'#ee5d6c'],['Elf','Christmas',0xe0f7ea,'#3fa878'],['Sleigh','Christmas',0xfff6d6,'#d9a020']],base:[['Carrot','Veggie Patch',0xffe9d1,'#f39a3d'],['Strawberry','Fruit Bowl',0xffdfe6,'#f0597a'],['Bunny','Animal Pals',0xe3f3ff,'#6aa9e8'],['Dragon','Mythical Beasts',0xe0f7ea,'#49b98a'],['Octopus','Sea Creatures',0xefe4ff,'#9a72e0'],['Whale','Sea Creatures',0xdff0ff,'#4f9ef0']],nature:[['Oak Tree','Nature',0xe4f6dc,'#4fae5a'],['Pine Tree','Nature',0xdff5ec,'#3fa878'],['Cactus','Nature',0xfff0d9,'#e0884f'],['Leafy Pot','Nature',0xffe6ee,'#ee7fa0'],['Sunflower','Nature',0xe2f4fd,'#4aa8d8'],['Mushroom','Nature',0xffe3e3,'#ee5d6c']],dessert:[['Donut','Sweet Treats',0xffe6f1,'#ee6fa5'],['Cupcake','Sweet Treats',0xe2f4fd,'#4aa8d8'],['Ice Cream','Sweet Treats',0xfff0d9,'#d99247'],['Macaron','Sweet Treats',0xefe4ff,'#9a72e0'],['Pudding','Sweet Treats',0xfff6d6,'#d9a020'],['Lollipop','Sweet Treats',0xffe3ec,'#ee5d8f']]};
+const SETS={farm:[['Chicken','Farm Friends',0xfff0d9,'#e0884f'],['Cow','Farm Friends',0xe4f6dc,'#4fae5a'],['Pig','Farm Friends',0xe3f3ff,'#4f9ef0'],['Sheep','Farm Friends',0xffe6ee,'#ee7fa0'],['Donkey','Farm Friends',0xfff6d6,'#d9a020'],['Horse','Farm Friends',0xefe4ff,'#9a72e0']],farm2:[['Duckling','Farm Friends',0xe2f4fd,'#4aa8d8'],['Turkey','Farm Friends',0xffe3e3,'#ee5d6c'],['Chicken Dinner','Ride Prize',0xfff0d9,'#e8505b']],xmas:[['Snowman','Christmas',0xe3f3ff,'#4f9ef0'],['Gingerbread','Christmas',0xfff0d9,'#c98a4b'],['Reindeer','Christmas',0xe0f7ea,'#3fa878'],['Gift Box','Christmas',0xfff6d6,'#d9a020'],['Cocoa Mug','Christmas',0xffe3e3,'#ee5d6c'],['Candy Cane','Christmas',0xe4f6dc,'#4fae5a']],xmas2:[['Santa','Christmas',0xffe3e3,'#ee5d6c'],['Elf','Christmas',0xe0f7ea,'#3fa878'],['Sleigh','Christmas',0xfff6d6,'#d9a020']],base:[['Carrot','Veggie Patch',0xffe9d1,'#f39a3d'],['Strawberry','Fruit Bowl',0xffdfe6,'#f0597a'],['Bunny','Animal Pals',0xe3f3ff,'#6aa9e8'],['Dragon','Mythical Beasts',0xe0f7ea,'#49b98a'],['Octopus','Sea Creatures',0xefe4ff,'#9a72e0'],['Whale','Sea Creatures',0xdff0ff,'#4f9ef0']],nature:[['Oak Tree','Nature',0xe4f6dc,'#4fae5a'],['Pine Tree','Nature',0xdff5ec,'#3fa878'],['Cactus','Nature',0xfff0d9,'#e0884f'],['Leafy Pot','Nature',0xffe6ee,'#ee7fa0'],['Sunflower','Nature',0xe2f4fd,'#4aa8d8'],['Mushroom','Nature',0xffe3e3,'#ee5d6c']],dessert:[['Donut','Sweet Treats',0xffe6f1,'#ee6fa5'],['Cupcake','Sweet Treats',0xe2f4fd,'#4aa8d8'],['Ice Cream','Sweet Treats',0xfff0d9,'#d99247'],['Macaron','Sweet Treats',0xefe4ff,'#9a72e0'],['Pudding','Sweet Treats',0xfff6d6,'#d9a020'],['Lollipop','Sweet Treats',0xffe3ec,'#ee5d8f']]};
 const QS=new URLSearchParams(location.search);
 // ?glow=Name,Name,... draws the game's Glow look from tools/out/glow.json (written by gen-parts.js) on dark tiles
 let GJ=null;if(QS.get('glow')){GJ=await (await fetch('glow.json')).json();SETS.glow=QS.get('glow').split(',').map(n=>[n,'GLOW',0x1c1638,'#a45cff']);
@@ -240,7 +343,7 @@ const tiles=SETS[QS.get('glow')?'glow':(QS.get('set')||'base')];
 const only=new URLSearchParams(location.search).get('only');
 const cam=new THREE.PerspectiveCamera(26,TW/TH,.1,100);
 tiles.forEach(([name,set,bg,chip],i)=>{const col=i%2,row=Math.floor(i/2);
-  const g=new THREE.Group();builders[name](g);
+  const gi=new THREE.Group();builders[name](gi);const g=new THREE.Group();g.add(gi);g.rotation.y=(+(QS.get('rot')||0))*D; // ?rot=180 shows the back
   const ped=new THREE.Mesh(gCyl,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}));ped.scale.set(5.2,.3,5.2);ped.position.y=-.15;ped.receiveShadow=true;g.add(ped);
   const bb=new THREE.Box3().setFromObject(g);const cx=(bb.min.x+bb.max.x)/2;
   scene.add(g);

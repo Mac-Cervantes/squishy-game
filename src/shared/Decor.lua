@@ -17,7 +17,18 @@ Decor.List = {
 	{ id = "Banner", name = "Pennant Banner", about = "Flags strung across the front.", coins = 8000 },
 	{ id = "Lights", name = "String Lights", about = "Glowing bulbs along both walls.", coins = 12000 },
 	{ id = "Lamp", name = "Gumball Lamp", about = "A lamp shaped like the capsule machine.", coins = 25000 },
+	-- room furniture (2026-12-26, from the cozy room picture Mac approved). Prices are guesses.
+	{ id = "Pictures", name = "Picture Frames", about = "Three pretty pictures for your wall.", coins = 3000 },
+	{ id = "FloorLamp", name = "Floor Lamp", about = "A tall lamp with a warm glow.", coins = 5000 },
+	{ id = "Lanterns", name = "Paper Lanterns", about = "Three round lanterns from the ceiling.", coins = 7000 },
+	{ id = "TeaSet", name = "Tea Party Set", about = "A table with tea, cake and two soft seats.", coins = 10000 },
+	{ id = "Bed", name = "Daybed", about = "A comfy daybed heaped with cushions.", coins = 20000 },
 	-- the prize for the four first-visit jobs (quest = true): never bought
+	-- Daily Prizes only (Config.Calendar): not for sale, listed in the shop once you have them
+	{ id = "StarBalloon", name = "Star Balloon", about = "A shiny star balloon from your Daily Prizes.", calendar = 4 },
+	{ id = "Teddy", name = "Giant Teddy", about = "A huge cuddly bear from your Daily Prizes.", calendar = 7 },
+	-- the prize for finding 20 different squishies (Config.Goals): never bought
+	{ id = "Medal", name = "Collector Medal", about = "A big gold medal on your tent. Find 20 different squishies!", goal = 20 },
 	{ id = "Ribbon", name = "Welcome Ribbon", about = "A big blue ribbon by your door. Finish your four jobs!", quest = true },
 	-- earned, never bought: dex = how many different squishies you need in your Squishy-dex
 	{ id = "Case", name = "Trophy Case", about = "A glass case with a cup. Earn it!", dex = 10 },
@@ -40,7 +51,7 @@ end
 
 -- true if the row should be shown in the shop
 function Decor.onSale(item)
-	return item.coins ~= nil or item.dex ~= nil or item.quest or (item.pass or 0) > 0
+	return item.coins ~= nil or item.dex ~= nil or item.goal ~= nil or item.quest or (item.pass or 0) > 0
 end
 
 return Decor

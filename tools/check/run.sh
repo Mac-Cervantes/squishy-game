@@ -7,4 +7,4 @@ set -e
 mkdir -p tools/out
 [ -f tools/out/api-dump.json ] || curl -sL -o tools/out/api-dump.json https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/Mini-API-Dump.json
 python3 tools/check/gen.py "$@"
-timeout 300 "${LUAU:-luau}" tools/out/test.luau
+timeout 900 "${LUAU:-luau}" tools/out/test.luau

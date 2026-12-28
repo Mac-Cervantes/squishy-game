@@ -217,11 +217,124 @@ do
 end
 local views = 0
 for _, d in panels:GetDescendants() do if d.ClassName == "ViewportFrame" then views += 1 end end
-check(views == 32, "the Dex shows all 32 squishies (" .. views .. ")")
+check(views == 41, "the Dex shows all 41 squishies (" .. views .. ")")
 GUISHOT("5-dex", gui)
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 check(panels.Enabled == false, "the Dex closes")
+
+print("== daily prizes")
+do
+	local d = modules[Server:FindFirstChild("Data")].value.get(me)
+	check(state().cal == 1 and (d.cal or 0) == 0, "a new player has day 1 of the Daily Prizes waiting")
+	pump(4)
+	local tiles = {}
+	for i = 1, 7 do tiles[i] = find(panels, function(c) return c._props.Name == "Day_" .. i end) end
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	check(panels.Enabled and #tiles == 7 and collect ~= nil, "the Daily Prizes card pops up by itself once the free capsules are done, with seven days")
+	local head = tiles[1] and find(tiles[1], function(c) return c._props.Name == "Head" end)
+	local head2 = tiles[2] and find(tiles[2], function(c) return c._props.Name == "Head" end)
+	check(head and textOf(head) == "Today" and head2 and textOf(head2) == "Tomorrow", "day 1 says Today and day 2 says Tomorrow")
+	check(tiles[1] and find(tiles[1], function(c) return c._props.Name == "Tick" end) ~= nil and tiles[3] and find(tiles[3], function(c) return c._props.Name == "Lock" end) ~= nil, "today has a tick, later days a padlock")
+	GUISHOT("7-daily", gui)
+	local before = d.coins
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.coins >= before + 50 and d.coins < before + 90 and d.cal == 1 and state().cal == 0, "Collect gives 50 Coins and nothing more today (" .. before .. " -> " .. d.coins .. ")")
+	ReplicatedStorage.Remotes.CollectDaily.OnServerEvent:Fire(me)
+	check(d.cal == 1, "asking again the same day gives nothing")
+	pump(4)
+	check(panels.Enabled == false, "the card shows once a visit")
+end
+
+print("== shelf spots and goals")
+do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the rest; a next-goal line with prizes
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local d = modules[Server:FindFirstChild("Data")].value.get(me)
+	local pad = tent:FindFirstChild("SpotPad")
+	local function tagsOn()
+		local n = 0
+		for _, x in tent:GetDescendants() do
+			if x._props.Name == "SpotTag" and x:FindFirstChild("Tag").Enabled then n += 1 end
+		end
+		return n
+	end
+	check(C.spotPrice(3) == 40 and C.spotPrice(7) == 400 and C.spotPrice(8) == nil, "shelf spots 4 to 8 cost 40, 80, 150, 250 and 400 Coins")
+	check(d.spots == 3 and state().spots == 3 and state().spotPrice == 40, "a new player's shelf has three spots and the next costs 40 Coins")
+	check(tagsOn() == 5 and pad ~= nil and pad.Transparency < 1 and pad.CanTouch == true and pad:FindFirstChild("Tag").Enabled == true, "five cubbies show a price tag and the green pad is out (" .. tagsOn() .. ")")
+	local padName = find(pad, function(x) return x._props.Name == "Name" end)
+	check(padName ~= nil and textOf(padName) == "Shelf spot 4", "the pad's tag says Shelf spot 4")
+	local keep = d.coins
+	d.coins = 30
+	pad.Touched:Fire(hrp)
+	check(d.spots == 3 and d.coins == 30, "stepping on the pad with too few Coins buys nothing")
+	NOW += 2
+	d.coins = 45
+	local other = find(carnival, function(x) return x.ClassName == "Model" and x ~= tent and x:FindFirstChild("SpotPad") ~= nil end)
+	other:FindFirstChild("SpotPad").Touched:Fire(hrp)
+	check(d.spots == 3 and d.coins == 45, "a pad in someone else's tent sells nothing")
+	pad.Touched:Fire(hrp)
+	check(d.spots == 4 and d.coins == 5 and state().spotPrice == 80, "stepping on the pad with 45 Coins opens spot 4 for 40")
+	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 40 and e.sku == "Shelf spot", "the shelf spot was reported as 40 Coins spent") end
+	check(tagsOn() == 4 and textOf(padName) == "Shelf spot 5", "one tag fewer, and the pad now sells spot 5")
+	pad.Touched:Fire(hrp)
+	check(d.spots == 4, "a second step straight away buys nothing")
+	d.spots = 8
+	NOW += 2
+	pad.Touched:Fire(hrp)
+	check(d.spots == 8, "there is no ninth spot")
+	d.spots = 4
+	d.coins = keep
+	-- goals
+	local pill = find(hud, function(x) return x._props.Name == "Goal" end)
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	local pillText = find(pill, function(x) return x._props.Name == "Text" end)
+	check(pill ~= nil and pill.Visible == true and textOf(pillText) == "Find 5 different" and textOf(find(pill, function(x) return x._props.Name == "Prize" end)) == "100 Coins", "the next goal line shows Find 5 different and its 100 Coin prize")
+	GUISHOT("8-goal-line", gui)
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check((d.goal or 0) == 0, "a goal not reached gives nothing")
+	local added = {}
+	for _, id in { "Carrot", "Strawberry", "Donut", "Cupcake", "Lollipop" } do
+		if not d.inv[id] then
+			d.inv[id] = { 1, 0, 0, 0, 0, 0 }
+			table.insert(added, id)
+		end
+	end
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state(), true)
+	pump(5)
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	local reached = find(panels, function(c) return c._props.Name == "Reached" end)
+	check(panels.Enabled and collect ~= nil and reached ~= nil and textOf(reached) == "5 different squishies", "the prize card opens by itself when the goal is reached")
+	GUISHOT("8-goal-card", gui)
+	local before = d.coins
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.goal == 1 and d.coins >= before + 100 and d.coins < before + 140, "Collect gives 100 Coins and moves to the next goal (" .. before .. " -> " .. d.coins .. ")")
+	check(textOf(pillText) == "Find 10 different", "the line now says Find 10 different")
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 1, "the next goal cannot be collected early")
+	-- the capsule and medal goals
+	local free = d.free
+	d.goal = 2
+	local Sq = modules[Shared:FindFirstChild("Squishies")].value
+	local real = Sq.dexCount
+	Sq.dexCount = function() return 20 end
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 3 and d.free == free + 1, "the 15 goal gives one free capsule")
+	ReplicatedStorage.Remotes.CollectGoal.OnServerEvent:Fire(me)
+	check(d.goal == 4 and d.decor.Medal == true and find(tent, function(x) return x._props.Name == "Medal" end) ~= nil, "the 20 goal puts the Collector Medal on the tent")
+	Sq.dexCount = real
+	d.free = free
+	d.decor.Medal = nil
+	for _, id in added do d.inv[id] = nil end
+	-- the rest of the play-through was written for a full shelf and no goal cards
+	d.goal = #C.Goals
+	d.spots = 8
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(pill.Visible == false, "no goal line once every goal is collected")
+end
 
 print("== shelf earnings")
 local c0 = state().coins
@@ -246,14 +359,27 @@ check(odds ~= nil and not odds.Visible, "the Odds button is hidden (Mac removed 
 odds.MouseButton1Click:Fire()
 pump(0.5)
 GUISHOT("6-odds", gui)
-local sum, rows = 0, 0
-for _, d in panels:GetDescendants() do
-	if d.ClassName == "TextLabel" then
-		local pct = string.match(textOf(d), "^%a+%s+([%d%.]+)%%$")
-		if pct then sum += tonumber(pct) rows += 1 end
+local function oddsSums(root)
+	-- tiers: the bars' chances. items: every squishy's own chance (a "+N" cell stands for N squishies at one chance)
+	local tiers, items, bars, top = 0, 0, 0, nil
+	for _, d in root:GetDescendants() do
+		local c = d:GetAttribute("Chance")
+		if c and string.find(d._props.Name, "^Tier_") then
+			tiers += c bars += 1
+			if not top or d.LayoutOrder < top.LayoutOrder then top = d end
+		elseif c then
+			items += c * (d:GetAttribute("Count") or 1)
+		end
 	end
+	return tiers, items, bars, top
 end
-check(rows == 9 and math.abs(sum - 200) < 1e-6, "the odds list shows the Gold capsule's 4 rarities and the Basic capsule's 5, each adding up to 100% (" .. sum .. ")")
+do
+	local tiers, items, bars, top = oddsSums(panels)
+	-- (the owner may buy Gold capsules, so the list has its two tabs and opens on the Coin machine's)
+	check(bars == 6 and math.abs(tiers - 100) < 1e-6 and math.abs(items - 100) < 1e-6 and top._props.Name == "Tier_6", "the Odds list shows the six tiers of the ladder, Glow first, and both the tiers and every squishy's own chance add up to 100% (" .. tiers .. ", " .. items .. ")")
+	local carrot = find(panels, function(d) return d._props.Name == "Item_Carrot" and d.Parent._props.Name == "Inside_1" end)
+	check(carrot ~= nil and find(panels, function(d) return d._props.Name == "Item_Carrot" and (d.Parent._props.Name == "Inside_2" or d.Parent._props.Name == "Inside_3") end) == nil, "a Carrot is listed under Common and under no other plain tier")
+end
 button(panels, "^X$").MouseButton1Click:Fire()
 pump(0.5)
 opening, card, s = openOne("paid capsule")
@@ -294,8 +420,8 @@ do -- the show-off pose
 		local row = hud:FindFirstChild("DevRow")
 		check(row.Visible, "it opens a row of previews")
 		local r = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(me, 5, true)
-		check(r.rarity == 5 and string.find(r.id, "Dragon") ~= nil and r.preview == true, "the dragon preview is a Legendary dragon (" .. tostring(r.id) .. ")")
-		for rarity = 1, 5 do
+		check(r.rarity >= 3 and string.find(r.id, "Dragon") ~= nil and r.preview == true, "the dragon preview is a dragon at its own tier (" .. tostring(r.id) .. ")")
+		for rarity = 1, 6 do
 			local q = ReplicatedStorage.Remotes.DevPull.OnServerInvoke(me, rarity, false)
 			if q.rarity ~= rarity then fail("dev preview gave the wrong rarity") end
 		end
@@ -385,10 +511,10 @@ check(leftovers == 0, "no model parts left behind in the opening screen (" .. le
 	local SB = modules[Shared:FindFirstChild("SquishyBuilder")].value
 	local lk = SB.looks("Reindeer")
 	local bad
-	for _, case in { { lk.gold, "Gold", "Odds 1:36,750" }, { lk.rainbow, "Rainbow", "Odds 1:36,750" }, { lk.glow, "Glow", "Odds 1:36,750" }, { 1, nil, "Odds 1:36,750" } } do
+	for _, case in { { lk.gold, "Gold", "Odds 1:36,750", 4, 4 }, { lk.rainbow, "Rainbow", "Odds 1:36,750", 5, 5 }, { lk.glow, "Glow", "Odds 1:36,750", 6, 0 }, { 1, nil, "Odds 1:36,750", 2, 2 } } do
 		local result
 		task.spawn(function()
-			result = Opening.play(gui, { id = "Reindeer", rarity = 2, look = case[1], lookName = lk.names[case[1]], isNew = false, count = 2, setLeft = 3, oneIn = 36750, state = { dex = 5, total = 90, free = 0 } }, {})
+			result = Opening.play(gui, { id = "Reindeer", rarity = case[4], look = case[1], lookName = lk.names[case[1]], isNew = false, count = 2, setLeft = 3, oneIn = 36750, state = { dex = 5, total = 90, free = 0 } }, {})
 		end)
 		pump(1)
 		local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
@@ -411,7 +537,7 @@ check(leftovers == 0, "no model parts left behind in the opening screen (" .. le
 			view.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(900, 300, 0) })
 			check(type(turned) == "number" and turned > 1 and turned < 2 and view:GetAttribute("Spin") == turned, "dragging across the squishy spins it, and it stops when you let go (" .. tostring(turned) .. ")")
 		end
-		if not stars or stars:GetAttribute("Special") ~= case[2] or stars:GetAttribute("Lit") ~= (case[2] and 5 or 2)
+		if not stars or stars:GetAttribute("Special") ~= case[2] or stars:GetAttribute("Lit") ~= case[5]
 			or not string.find(all, case[3], 1, true) or (string.find(all, "Uncommon", 1, true) ~= nil) ~= (case[2] == nil)
 			or (case[2] and not string.find(all, case[2] .. "  ·  Christmas", 1, true)) then
 			bad = tostring(case[2]) .. ": " .. all
@@ -420,14 +546,14 @@ check(leftovers == 0, "no model parts left behind in the opening screen (" .. le
 		if b then b.MouseButton1Click:Fire() end
 		pump(0.5)
 	end
-	check(bad == nil, "a Gold, Rainbow or Glow squishy's card shows that level and five stars in place of the rarity (" .. tostring(bad) .. ")")
+	check(bad == nil, "a Gold, Rainbow or Glow squishy's card shows that level: 4 gold stars, 5 rainbow stars, or Glow's one shining star (" .. tostring(bad) .. ")")
 end)()
 
 print("== 3,000 capsules on the server: odds, lucky streak, saving")
 local OpenCapsule = ReplicatedStorage.Remotes.OpenCapsule
 local Data = modules[Server:FindFirstChild("Data")].value
 local data = Data.get(me)
-local counts, worst, streak = { 0, 0, 0, 0, 0 }, 0, 0
+local counts, worst, streak = { 0, 0, 0, 0, 0, 0 }, 0, 0
 local golds, rainbows, glows, badLook = 0, 0, 0, nil
 local SBuilder = modules[Shared:FindFirstChild("SquishyBuilder")].value
 for _ = 1, 3000 do
@@ -441,32 +567,37 @@ for _ = 1, 3000 do
 		local lk = SBuilder.looks(r.id) or { names = { "Classic" } }
 		if type(r.look) ~= "number" or not lk.names[r.look] or r.lookName ~= lk.names[r.look] or (string.find(r.id, "Dragon") and r.look ~= 1) then badLook = r.id end
 		if r.look == lk.gold then golds += 1 elseif r.look == lk.rainbow then rainbows += 1 elseif r.look == lk.glow then glows += 1 end
-		-- the card's odds count both rolls: the squishy at its stars, and the colour
-		local S2, C2 = modules[Shared:FindFirstChild("Squishies")].value, modules[Shared:FindFirstChild("Config")].value
-		local share = 1
-		if lk.gold and not S2.ById[r.id].oneColour then
-			share = r.look == lk.glow and 0.002 or r.look == lk.rainbow and 0.004 or r.look == lk.gold and 0.01 or 0.984 / (lk.gold - 1)
-		end
-		local want = math.floor(100 / (C2.Rarities[r.rarity].chance / #S2.pool(r.rarity) * share) + 0.5)
+		-- one roll: the level decides the colour (Gold, Rainbow, Glow), and a squishy only comes at its home tier or as one of those
+		local S2 = modules[Shared:FindFirstChild("Squishies")].value
+		local sq = S2.ById[r.id]
+		local isSpecial = r.look == lk.gold or r.look == lk.rainbow or r.look == lk.glow
+		if not sq.oneColour and (isSpecial ~= (r.rarity >= 4) or (r.rarity >= 4 and r.look ~= SBuilder.lookFor(r.id, r.rarity))) then badLook = r.id .. " level " .. r.rarity .. " look " .. r.look end
+		if r.rarity <= 3 and r.rarity ~= sq.tier then BAD_TIER = r.id .. " at " .. r.rarity end
+		if sq.oneColour and r.rarity ~= sq.tier then BAD_TIER = r.id .. " at " .. r.rarity end
+		local want = math.floor(100 / S2.chanceOf(r.id, r.rarity) + 0.5)
 		if r.oneIn ~= want then BAD_ODDS = r.id .. " " .. tostring(r.oneIn) .. " not " .. tostring(want) end
 	end
-	if r.rarity < (modules[Shared:FindFirstChild("Squishies")].value.ById[r.id].min or 1) then fail("a chase squishy came out too common: " .. r.id .. " at rarity " .. r.rarity) break end
 	if r.rarity >= 3 then streak = 0 else streak += 1 worst = math.max(worst, streak) end
 end
-print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Epic %.1f%%  Legendary %.1f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, worst))
+print(string.format("      Common %.1f%%  Uncommon %.1f%%  Rare %.1f%%  Gold %.2f%%  Rainbow %.2f%%  Glow %.2f%%   longest dry streak %d", counts[1] / 30, counts[2] / 30, counts[3] / 30, counts[4] / 30, counts[5] / 30, counts[6] / 30, worst))
+check(BAD_TIER == nil, "every squishy came out at its one home tier, or as Gold, Rainbow or Glow (" .. tostring(BAD_TIER) .. ")")
 do
 	local S = modules[Shared:FindFirstChild("Squishies")].value
 	local sum = 0
-	for _, o in S.basicOdds() do sum += o.each * o.count end
-	check(#S.pool(1) == 22 and #S.pool(2) == 25 and #S.pool(4) == 26 and #S.pool(5) == 32 and S.Total == 131 and math.abs(sum - 100) < 1e-9, "chase squishies: the five dragons are Legendary only, Mushroom and Macaron from Uncommon; the odds still add up to 100")
+	local goldSum, tiers = 0, 0
+	local C = modules[Shared:FindFirstChild("Config")].value
+	for _, o in S.odds() do tiers += o.chance for _, item in o.items do sum += item.chance end end
+	for _, o in S.odds(C.GoldChances) do for _, item in o.items do goldSum += item.chance end end
+	local dragon = S.chanceOf("Dragon", 3)
+	check(#S.pool(1) == 18 and #S.pool(2) == 10 and #S.pool(3) == 9 and #S.pool(4) == 35 and #S.pool(6) == 35 and S.Total == 37 + 34 * 3 + 3 + 1, "the tiers hold 18 Common, 10 Uncommon and 9 Rare squishies; Gold, Rainbow and Glow each hold all 34 and their dragon (" .. S.Total .. ")")
+	check(math.abs(sum - 100) < 1e-9 and math.abs(tiers - 100) < 1e-9 and math.abs(goldSum - 100) < 1e-9 and S.odds(C.GoldChances)[1].chance == 0, "both capsules' odds add up to 100, squishy by squishy, and a Gold capsule has no Commons")
+	check(100 / dragon > 15000 and 100 / dragon < 25000 and 100 / S.chanceOf("Gold Dragon", 4) > 15000 and 100 / S.chanceOf("Glow Dragon", 6) > 15000, "a dragon stays about 1 in 20,000 capsules (" .. math.floor(100 / dragon) .. ")")
 end
-print(string.format("      colours: Gold %d (%.2f%%), Rainbow %d (%.2f%%) in 3,000", golds, golds / 30, rainbows, rainbows / 30))
-print("      Glow " .. tostring(glows))
-check(BAD_ODDS == nil, "the card's Odds 1:N counts the star roll and the colour roll (" .. tostring(BAD_ODDS) .. ")")
-check(badLook == nil and golds >= 10 and golds <= 60 and rainbows <= 30 and glows <= 20, "every capsule rolls a colour; Gold is about 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
+check(BAD_ODDS == nil, "the card's Odds 1:N is that squishy's exact chance at that level (" .. tostring(BAD_ODDS) .. ")")
+check(badLook == nil and counts[4] >= 10 and counts[4] <= 60 and counts[5] <= 30 and counts[6] <= 20 and golds + rainbows + glows <= counts[4] + counts[5] + counts[6], "Gold is about 1 in 100, Rainbow 1 in 250, Glow 1 in 500, and the colour always matches the level (" .. tostring(badLook) .. ")")
 ;(function()
 	local C = modules[Shared:FindFirstChild("Config")].value
-	check(C.GoldChance == 1 and C.RainbowChance == 0.4 and C.GlowChance == 0.2, "colour chances are Gold 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
+	check(C.Rarities[4].chance == 1 and C.Rarities[5].chance == 0.4 and C.Rarities[6].chance == 0.2 and C.Rarities[4].name == "Gold" and C.Rarities[6].name == "Glow" and #C.Rarities == 6, "the top of the ladder is Gold 1 in 100, Rainbow 1 in 250, Glow 1 in 500")
 	local bad
 	for _, sq in modules[Shared:FindFirstChild("Squishies")].value.List do
 		local lk = SBuilder.looks(sq.id)
@@ -523,7 +654,7 @@ do -- the 300th capsule of a dry run is a plain Rare, every time
 	end
 	check(rares == 20 and data.pity == 0, "after 299 dry capsules the next one is exactly a Rare")
 end
-check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] > counts[4] and counts[4] >= counts[5], "rarer squishies come up less often")
+check(counts[1] > counts[2] and counts[2] > counts[3] and counts[3] >= counts[5] and counts[4] >= counts[6], "rarer squishies come up less often")
 hrp._props.CFrame = CFrame.new(shelf.Position)
 pump(3)
 hrp._props.CFrame = CFrame.new(0, 3.6, 15)
@@ -535,6 +666,7 @@ NOW += 2
 local paid
 task.spawn(function() paid = OpenCapsule.OnServerInvoke(me) end)
 check(paid and data.coins == 1000 - 100, "a capsule costs exactly 100 Coins")
+do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 100 and e.balance == 900 and e.kind == "Shop" and e.sku == "Basic capsule", "the capsule was reported as 100 Coins spent, 900 left") end
 ;(function() -- Mac, 2026-12-25 "Make the fixes": cheaper first buys, no Robux price for a new player, an arrow to the free ride
 	local C = modules[Shared:FindFirstChild("Config")].value
 	check(C.basicPrice(0) == 25 and C.basicPrice(1) == 50 and C.basicPrice(2) == 75 and C.basicPrice(3) == 100 and C.basicPrice(50) == 100, "the first three capsules bought with Coins cost 25, 50, 75, then 100")
@@ -590,12 +722,14 @@ check(r and r.error ~= nil, "two capsules in the same instant: the second is ref
 
 print("== stars")
 local starTag = find(tent, function(d) return d._props.Name == "StarTag" end)
-check(starTag ~= nil and #find(starTag, function(d) return d._props.Name == "Stars" end):GetChildren() == 6, "each shelf squishy has a banner of five stars")
+local starRow = starTag and find(starTag, function(d) return d._props.Name == "Stars" end)
+local isGlow = starRow ~= nil and starRow:GetAttribute("Special") == "Glow" -- Glow shows one big shining star instead
+check(starRow ~= nil and #starRow:GetChildren() == (isGlow and 4 or 6), "each shelf squishy has a banner of five stars, or Glow's shining star")
 local lit = 0
 for _, d in find(starTag, function(d) return d._props.Name == "Stars" end):GetChildren() do
 	if d.ClassName == "TextLabel" and d._props.TextTransparency == 0 then lit += 1 end
 end
-check(lit == find(starTag, function(d) return d._props.Name == "Stars" end):GetAttribute("Lit") and lit >= 1, "as many stars are lit as the rarity (" .. lit .. ")")
+check(isGlow or (lit == starRow:GetAttribute("Lit") and lit >= 1), "as many stars are lit as the level (" .. lit .. ")")
 local clicker = find(tent, function(d) return d.ClassName == "ClickDetector" end)
 clicker.MouseClick:Fire(me)
 check(find(tent, function(d) return d._props.Name == "Bit" end) ~= nil, "squishing a shelf squishy throws out its rarity burst")
@@ -765,7 +899,7 @@ local pot = find(panels, function(d) return d._props.Name == "Colour_6" end)
 check(pot ~= nil, "it shows paint pots")
 GUISHOT("11-mytent", gui)
 local Config = modules[Shared:FindFirstChild("Config")].value
-local wall = find(tent, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(2, 10, 0.4) end)
+local wall = find(tent, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(2, 10 + Config.TentRaise, 0.4) end)
 local coinsBefore = data.coins
 pot.MouseButton1Click:Fire()
 pump(1)
@@ -787,6 +921,31 @@ decorNow = tent:FindFirstChild("Decor")
 check(data.decor.Floor2 == true and decorNow:FindFirstChild("Floor2") ~= nil and decorNow:FindFirstChild("Floor2"):FindFirstChild("Ramp") ~= nil, "the Second Floor costs 50,000 Coins and is built with stairs")
 check(math.abs(tent:FindFirstChild("Sign").CFrame.Position.Y - signY - 9) < 0.01, "the roof and name board go up for it")
 check(find(decorNow:FindFirstChild("Floor2"), function(d) return d.ClassName == "Part" and d._props.Size.Z == 0.4 and d._props.Color == Config.TentColours[6] end) ~= nil, "the upstairs walls are in the painted colour")
+do -- the cozy room (2026-12-26)
+	local room = tent:FindFirstChild("Room")
+	local ceiling = room and room:FindFirstChild("Ceiling")
+	local paper = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(19.2, 5.4 + Config.TentRaise, 0.08) end)
+	local curtain = room and find(room, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(0.2, 2.6, 1.1) end)
+	local function same(a, b) return a ~= nil and math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.001 end
+	check(room ~= nil and paper ~= nil and same(paper._props.Color, Color3.new(1, 1, 1)), "every tent has a room inside, with white walls to start")
+	check(curtain ~= nil and same(curtain._props.Color, Config.TentColours[6]:Lerp(Color3.new(1, 1, 1), Config.RoomThemes[1].accentMix)), "the curtains follow the tent's paint")
+	check(ceiling ~= nil and ceiling._props.Transparency == 1, "the ceiling panel hides under a second floor")
+	local n = 0
+	for _, d in tent:GetDescendants() do if d._props.Name == "Slot" and d.Parent == tent then n += 1 end end
+	check(n == 8 and #data.shelf <= 8, "the shelf still has eight earning spots")
+	for _, id in { "Pictures", "FloorLamp", "Lanterns", "TeaSet", "Bed" } do
+		check(Decor.ById[id] ~= nil and Decor.ById[id].coins ~= nil and Decor.ById[id].coins > 0 and not Decor.ById[id].upgrade, id .. " is sold for Coins in the Gift Shop")
+	end
+	data.decor.Bed = true
+	find(panels, function(d) return d._props.Name == "Colour_5" end).MouseButton1Click:Fire() -- repainting builds the tent again
+	pump(1)
+	find(panels, function(d) return d._props.Name == "Colour_6" end).MouseButton1Click:Fire()
+	pump(1)
+	local bed = tent:FindFirstChild("Decor"):FindFirstChild("Bed")
+	local mattress = bed and find(bed, function(d) return d.ClassName == "Part" and d._props.Size == Vector3.new(3.4, 1, 7.4) end)
+	check(mattress ~= nil and (tent:FindFirstChild("Floor").CFrame:ToObjectSpace(mattress._props.CFrame)).Position.Y > 10, "with a second floor the Daybed stands upstairs, clear of the stairs")
+	data.decor.Bed = nil
+end
 do -- display spots never pay: the shelf record is still the eight real spots
 	local c0 = data.coins
 	NOW += 5
@@ -828,7 +987,7 @@ pump(70, 5)
 check(SAVES >= 3, "autosave runs")
 
 -- for the picture only: put every decoration up in the first player's tent
-for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end -- (changes the ids only inside this test)
+if SCENE_ROOM == "" then for i, item in Decor.List do item.pass = 900 + i Market.PromptGamePassPurchaseFinished:Fire(me, 900 + i, true) end end -- (changes the ids only inside this test)
 pump(1)
 -- and show Gold and Rainbow on the shelves
 do
@@ -892,7 +1051,12 @@ print("== the Gold machine (Robux)")
 	local lines = {}
 	for _, d in gui:FindFirstChild("Panels"):GetDescendants() do if d.ClassName == "TextLabel" then table.insert(lines, textOf(d)) end end
 	local all = table.concat(lines, " | ")
-	check(string.find(all, "Gold capsule, bought with Robux") ~= nil and string.find(all, "Legendary   0.3%%") ~= nil and string.find(all, "Uncommon   80%%") ~= nil, "the Odds list gives the Gold capsule's exact chances before you buy")
+	do
+		local P = gui:FindFirstChild("Panels")
+		local tiers, items, bars = oddsSums(P)
+		local t6, t2 = find(P, function(d) return d._props.Name == "Tier_6" end), find(P, function(d) return d._props.Name == "Tier_2" end)
+		check(string.find(all, "Gold capsule: Robux") ~= nil and bars == 5 and t6 and t6:GetAttribute("Chance") == 0.3 and t2:GetAttribute("Chance") == 80 and math.abs(tiers - 100) < 1e-6 and math.abs(items - 100) < 1e-6 and string.find(all, "0.3%", 1, true) ~= nil, "at the Gold machine the Odds list opens on the Gold capsule's exact chances, squishy by squishy, before you buy (" .. bars .. ", " .. items .. ")")
+	end
 	GUISHOT("13-gold-odds", gui)
 	button(gui:FindFirstChild("Panels"), "^X$").MouseButton1Click:Fire()
 	pump(0.5)
@@ -1020,6 +1184,11 @@ print("== the two capsule rides")
 	capsule().CFrame = CFrame.new(-111.5, 10, 38.6) -- slot 1
 	pump(2)
 	check(capsule() == nil and hum.PlatformStand == false and lean().Visible == false and near(Vector3.new(-54, 3.6, 0), 1), "a plain slot pops the capsule and sets you down by the gate (" .. tostring(me.Character:GetPivot().Position) .. ")")
+	check(find(me.Character, function(d) return d._props.Name == "RidePrize" end) ~= nil, "a smiley slot gives a random show-off effect")
+	do
+		local label = find(hud, function(d) return d._props.Name == "RidePrize" and d.ClassName == "TextLabel" end)
+		check(label ~= nil and label.Visible == true and string.find(label.Text, "%d:%d%d") ~= nil, "and a small label names the effect with the time left (" .. tostring(label and label.Text) .. ")")
+	end
 	-- a cannon slot
 	local shoulder = Instance.new("Motor6D")
 	shoulder.Name = "RightShoulder"
@@ -1071,6 +1240,29 @@ print("== the two capsule rides")
 	pump(3.5)
 	check(capsule() == nil and near(Vector3.new(-54, 3.6, 0), 1), "the middle slot celebrates and sets you down by the gate")
 	check(state().free == freeBefore + 1, "the grand prize is one free capsule (" .. tostring(state().free) .. ")")
+	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and one Chicken Dinner squishy, which no capsule holds")
+	do
+		pump(1)
+		local opening = gui:FindFirstChild("Opening")
+		check(opening ~= nil and opening.Enabled == true, "the Chicken Dinner's reveal opens by itself after the ride")
+		local tap = find(opening, function(d) return d.ClassName == "TextButton" and textOf(d) == "" end)
+		for _ = 1, 3 do tap.MouseButton1Down:Fire() pump(0.3) end
+		pump(5)
+		local card = find(opening, function(d) return d.ClassName == "Frame" and d.Visible and d:FindFirstChildOfClass("UIListLayout") and button(d, "Done") ~= nil end)
+		local lines = {}
+		if card then for _, d in card:GetDescendants() do if d.ClassName == "TextLabel" then table.insert(lines, textOf(d)) end end end
+		local text = table.concat(lines, " | ")
+		check(card ~= nil and string.find(text, "Chicken Dinner", 1, true) ~= nil and string.find(text, "grand prize", 1, true) ~= nil and string.find(text, "Odds", 1, true) == nil, "its card names the prize and where it came from, with no odds line (" .. text .. ")")
+		if card then button(card, "Done").MouseButton1Click:Fire() end
+		pump(1)
+		check(opening.Enabled == false, "and Done closes it")
+	end
+	R.Toast.OnClientEvent:Connect(function(text) LAST_TOAST = text end)
+	do
+		local inPool = false
+		for r = 1, 6 do for _, sq in Squishies.pool(r) do if sq.id == "Chicken Dinner" then inPool = true end end end
+		check(not inPool, "the Chicken Dinner is in no capsule pool")
+	end
 	prompts["CAPSULE DROP"].Triggered:Fire(me)
 	pump(3)
 	dropButton.MouseButton1Click:Fire()
@@ -1078,6 +1270,8 @@ print("== the two capsule rides")
 	capsule().CFrame = CFrame.new(-111.5, 10, 7)
 	pump(3.5)
 	check(state().free == freeBefore + 1, "a second grand prize within 30 minutes gives no capsule")
+	check((state().inv["Chicken Dinner"] or {})[1] == 1, "and no second Chicken Dinner")
+	check(string.find(tostring(LAST_TOAST), "Grand prize again in", 1, true) ~= nil, "and it says how long until the next one (" .. tostring(LAST_TOAST) .. ")")
 	Data.get(me).free = freeBefore
 	;(function()
 		local movers = {}
@@ -1220,7 +1414,7 @@ print("== the Squish Press")
 		if c.ClassName == "TextButton" and c._props.Name == "Go" then go = c end
 	end
 	GUISHOT("20-press", gui)
-	check(panels.Enabled and cells == 4, "the press screen lists every squishy with extras, per star level (" .. cells .. ")")
+	check(panels.Enabled and cells == 3, "the press screen lists every squishy with extras, per star level up to Uncommon; Gold extras are not offered (" .. cells .. ")")
 	check(go ~= nil and go.Parent._props.Name == "Press_Carrot_1" and textOf(go) == "100 Coins", "only the full one (5 extras) has a fee button: " .. tostring(go and textOf(go)))
 	check(ask("Carrot", 2).error ~= nil, "4 extras are not enough")
 	check(ask("Carrot", 5).error ~= nil and ask("Carrot", 1.5).error ~= nil and ask("Nope", 1).error ~= nil, "bad requests are refused")
@@ -1232,6 +1426,7 @@ print("== the Squish Press")
 	go.MouseButton1Click:Fire()
 	pump(0.2)
 	check(d.inv.Carrot[1] == 1 and d.inv.Carrot[2] == 6 and d.coins == 900, "five extras and 100 Coins went in, one 2-star came out, and you kept one (" .. d.inv.Carrot[1] .. ", " .. d.inv.Carrot[2] .. ", " .. d.coins .. ")")
+	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 100 and e.balance == 900 and e.sku == "Squish Press 1 star", "the press fee was reported as Coins spent") end
 	check(d.colours.Carrot[1] == 9 and d.colours.Carrot[2] == 1, "pressing never touches colours")
 	check(seen ~= nil and seen[2] == "Carrot" and seen[3] == 2, "everyone is told to play the slam")
 	check(panels.Enabled == false, "the screen closes so you can watch")
@@ -1247,15 +1442,16 @@ print("== the Squish Press")
 	shown = 0
 	for _, m in press:GetChildren() do if m.ClassName == "Model" and m._props.Name ~= "Ram" then shown += 1 end end
 	check(shown == 0 and math.abs(plate.Position.Y - 8.4) < 0.01 and press:FindFirstChild("PressStars") == nil, "afterwards the bed is clear and the plate is back up")
-	-- up the ladder to 5 stars
+	-- up the ladder to Rare, where the press stops
 	NOW += 5
 	d.coins = 900
 	local r = ask("Carrot", 2)
 	check(r.ok and d.inv.Carrot[2] == 1 and d.inv.Carrot[3] == 1 and d.coins >= 400 and d.coins < 460, "2 stars to 3 costs 500 (" .. tostring(r.error) .. ", " .. tostring(d.coins) .. ")")
 	NOW += 5
-	d.coins = 10000
-	r = ask("Bunny", 4)
-	check(r.ok and d.inv.Bunny[5] == 1 and d.inv.Bunny[4] == 1 and d.coins < 60, "4 stars to 5 costs 10,000 (" .. tostring(r.error) .. ", " .. tostring(d.coins) .. ")")
+	d.coins = 100000
+	d.inv.Carrot[3], d.inv.Bunny[4] = 9, 9
+	check(ask("Carrot", 3).error ~= nil and d.inv.Carrot[3] == 9 and ask("Bunny", 4).error ~= nil and d.inv.Bunny[4] == 9 and d.coins >= 100000, "Rare cannot be pressed into Gold, nor Gold into Rainbow: those only come from capsules")
+	d.inv.Carrot[3] = 1
 	pump(4)
 	do
 		local left = {}
@@ -1263,7 +1459,7 @@ print("== the Squish Press")
 		check(#left == 0, "two presses close together leave nothing on the bed (" .. table.concat(left, ",") .. ")")
 	end
 	d.inv.Bunny[5] = 9
-	check(ask("Bunny", 5).error ~= nil, "5 stars cannot be pressed further")
+	check(ask("Bunny", 5).error ~= nil, "Rainbow cannot be pressed further")
 	-- paying the fee with Robux: only when short of Coins, and it pays the fee only
 	do
 		local Mkt = game:GetService("MarketplaceService")
@@ -1308,10 +1504,170 @@ print("== the Squish Press")
 		close.MouseButton1Click:Fire()
 		pump(0.2)
 	end
-	check(C.PressNeed == 5 and #C.PressFee == 4, "the press takes 5 and has four fees")
+	check(C.PressNeed == 5 and #C.PressFee == 2, "the press takes 5 and has two fees: into Uncommon and into Rare")
 	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
 end)()
+print("== coming back")
+;(function()
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local Away = modules[Server:FindFirstChild("Away")].value
+	local T = 1800000000
+	local fake = { coins = 0, gold = 0, shelf = {}, seen = 0, day = 0, jar = 0 }
+	for i = 1, 8 do fake.shelf[i] = { "Carrot", 1 } end
+	Away.arrive(fake, T)
+	check(fake.jar == 0 and fake.day == Away.day(T) and not fake.gift and fake.seen == T, "a first visit fills no jar and gives no Gold capsule")
+	Away.arrive(fake, T + 600)
+	check(fake.jar == 96, "ten minutes away with 8 Commons saves 96 Coins, a tenth of the playing speed (" .. fake.jar .. ")")
+	Away.arrive(fake, T + 600 + 7 * 86400)
+	check(fake.jar == C.JarMax and C.JarMax == 300, "a week away fills the jar to 300 and no further (" .. fake.jar .. ")")
+	check(not fake.gift and not fake.gifted and fake.gold == 0, "coming back on a later day no longer gives a Gold capsule by itself (it is day 2 of the Daily Prizes)")
+	local coins = Away.collect(fake)
+	check(coins == 300 and fake.coins == 300 and fake.gold == 0 and fake.jar == 0, "Collect gives the jar once")
+	Away.collect(fake)
+	check(fake.coins == 300, "a second Collect gives nothing")
+	local old = { coins = 0, gold = 0, jar = 0, gift = true, gifted = true }
+	Away.collect(old)
+	check(old.gold == 1 and old.gift == false, "a Gold capsule that was already waiting on the welcome card can still be collected")
+	local rich = { coins = 0, gold = 0, shelf = {}, seen = T, day = Away.day(T), jar = 0 }
+	for i = 1, 8 do rich.shelf[i] = { "Carrot", 5 } end
+	Away.arrive(rich, T + 3600)
+	check(rich.jar == 300 and not rich.gift, "an hour away with the best shelf still stops at 300, and the same day gives no capsule")
+	-- the seven Daily Prizes, one a day
+	local cal = { coins = 0, gold = 0, decor = {} }
+	local midnight = (Away.day(T) + 1) * 86400 - C.DayOffsetHours * 3600 -- the next midnight US Central
+	check(Away.calReady(cal, T) == 1, "day 1 is ready at once")
+	local p1 = Away.calCollect(cal, T)
+	check(p1 and p1.coins == 50 and cal.coins == 50 and Away.calReady(cal, T + 60) == 0 and Away.calCollect(cal, T + 60) == nil, "day 1 gives 50 Coins, and nothing more that day")
+	check(Away.calReady(cal, midnight - 60) == 0 and Away.calReady(cal, midnight + 60) == 2, "the day turns over at midnight US Central")
+	Away.calCollect(cal, midnight + 60)
+	check(cal.gold == 1 and cal.giftGold == true and cal.gifted == true and cal.coins == 50, "day 2 gives one Gold capsule and no Coins")
+	check(Away.calReady(cal, midnight + 20 * 86400) == 3, "missing days loses nothing: the next visit gives day 3")
+	local when = midnight + 20 * 86400
+	for i = 3, 7 do
+		Away.calCollect(cal, when)
+		when += 86400
+	end
+	check(cal.coins == 375 and cal.gold == 1 and cal.decor.StarBalloon == true and cal.decor.Teddy == true and cal.cal == 7, "the whole week gives 375 Coins, one Gold capsule, the Star Balloon and the Giant Teddy (" .. cal.coins .. ")")
+	check(Away.calReady(cal, when + 86400) == 0 and Away.calCollect(cal, when + 86400) == nil, "after day 7 there is nothing more")
+	check(#C.Calendar == 7 and Decor.ById.StarBalloon ~= nil and Decor.ById.Teddy ~= nil and Decor.ById.Teddy.coins == nil and Decor.ById.Teddy.robux == nil and Decor.ById.StarBalloon.coins == nil and Decor.ById.StarBalloon.robux == nil, "the two calendar decorations exist and have no price")
+
+	-- the card, the button and the arrow
+	local d = Data.get(me)
+	local keep = { d.coins, d.gold, d.free, d.tut, me:GetAttribute("PaidRandomOk") }
+	local close = find(panels, function(c) return c.ClassName == "TextButton" and textOf(c) == "X" end)
+	if panels.Enabled then close.MouseButton1Click:Fire() pump(0.2) end
+	d.coins, d.gold, d.free, d.tut, d.jar, d.gift, d.giftGold = 1000, 0, 0, 2, 5, false, false
+	me:SetAttribute("PaidRandomOk", false) -- a player Roblox restricts from paid random items
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(panels.Enabled == false and state().goldOn == false, "a jar with under 10 Coins stays quiet")
+	d.jar, d.gift = 120, true
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	local collect = find(panels, function(c) return c.ClassName == "TextButton" and c._props.Name == "Collect" end)
+	local n = find(panels, function(c) return c._props.Name == "Coins" end)
+	check(panels.Enabled and collect ~= nil and n ~= nil and textOf(n) == "+120 Coins" and find(panels, function(c) return c._props.Name == "Gift" end) ~= nil, "the welcome-back card shows the jar, its Coins and the free Gold capsule")
+	GUISHOT("6-welcome", gui)
+	collect.MouseButton1Click:Fire()
+	pump(0.5)
+	check(panels.Enabled == false and d.coins >= 1120 and d.coins < 1400 and d.gold == 1 and d.jar == 0, "Collect adds the Coins and one Gold capsule (" .. d.coins .. ")")
+	local st = state()
+	check(st.goldOn == true and st.giftGold == true, "the free Gold capsule can be opened even by a player who may not buy one")
+	local label = find(workspace, function(x) return x.ClassName == "TextLabel" and textOf(x) == "Free Gold capsule!" end)
+	check(label ~= nil and label.Parent.Enabled == true, "the arrow points at the Gold machine")
+	d.jar = 200
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.5)
+	check(panels.Enabled == false, "the card shows once a visit")
+	d.jar = 0
+	hrp._props.CFrame = CFrame.new(0, 3.6, -30)
+	pump(0.5)
+	local b = button(hud, "Open Gold capsule")
+	check(b ~= nil and b.Visible and textOf(b) == "Open Gold capsule (1)", "at the Gold machine the button opens it, with no price (" .. tostring(b and textOf(b)) .. ")")
+	NOW += 2
+	local r
+	task.spawn(function() r = OpenCapsule.OnServerInvoke(me, "gold") end)
+	st = state()
+	check(r and not r.error and r.rarity >= 2 and d.gold == 0 and st.goldOn == false and st.giftGold == false, "it opens as a Gold capsule, and the buy button stays hidden from that player afterwards")
+	d.coins, d.gold, d.free, d.tut = keep[1], keep[2], keep[3], keep[4]
+	me:SetAttribute("PaidRandomOk", keep[5])
+	hrp._props.CFrame = CFrame.new(0, 3.6, 15)
+	ReplicatedStorage.Remotes.StateChanged:FireClient(me, state())
+	pump(0.3)
+end)()
+if SCENE_ROOM ~= "" then -- the first tent as asked for: base = bare room, full = all Coin furniture, floor2 = everything
+	local data = Data.get(me) -- (the player left and came back, so this is a new record)
+	for _, item in Decor.List do
+		data.decor[item.id] = (SCENE_ROOM == "floor2" or (SCENE_ROOM == "full" and item.coins ~= nil and not item.upgrade and item.id ~= "Banner" and item.id ~= "Balloons")) or nil
+	end
+	data.colour = SCENE_PAINT
+	Market.PromptGamePassPurchaseFinished:Fire(me, Decor.ById.Neon.pass, true)
+	pump(1)
+end
 print("== scene for the preview picture")
 DUMP(workspace)
 
+do
+	local seen, bad = {}, 0
+	for _, e in ECONOMY_LOG do
+		seen[(e.flow == "Source" and "+" or "-") .. string.match(e.sku, "^[^:]+")] = true
+		if e.amount % 1 ~= 0 then bad += 1 end
+	end
+	local names = {}
+	for k in seen do table.insert(names, k) end
+	table.sort(names)
+	print("economy events: " .. #ECONOMY_LOG .. " (" .. table.concat(names, ", ") .. ")")
+	check(bad == 0 and seen["-Basic capsule"] and seen["-Decor"] and seen["-Squish Press 1 star"] and seen["+Shelf"], "Coins spent on capsules, decorations and the press, and Coins earned on the shelf, were all reported")
+end
+print("== a save from before the one ladder")
+;(function()
+	local SB = modules[Shared:FindFirstChild("SquishyBuilder")].value
+	local C = modules[Shared:FindFirstChild("Config")].value
+	local DataM = modules[Server:FindFirstChild("Data")].value
+	local lk = SB.looks("Reindeer")
+	local cols = {}
+	for i = 1, #lk.names do cols[i] = 0 end
+	cols[1], cols[lk.rainbow] = 1, 1
+	local store = game:GetService("DataStoreService"):GetDataStore(C.DataStore)
+	store:SetAsync("p_404", {
+		coins = 50, opened = 14, free = 0, pity = 3, tut = 2, buddy = "Dragon", unstocked = 0,
+		inv = { Carrot = { 3, 2, 0, 1, 0 }, Cow = { 4, 0, 0, 0, 0 }, Reindeer = { 0, 2, 0, 0, 0 }, Dragon = { 0, 0, 0, 0, 2 }, ["Gold Dragon"] = { 0, 0, 0, 0, 1 }, Santa = { 0, 0, 1, 0, 1 } },
+		colours = { Reindeer = cols }, look = { Reindeer = lk.rainbow },
+		shelf = { { "Dragon", 5 }, { "Santa", 5 }, { "Carrot", 4 } },
+	})
+	local vet = makePlayer(404, "Veteran")
+	pump(1)
+	local d = DataM.get(vet)
+	local function row(id) return table.concat(d.inv[id], ",") end
+	check(d.ladder == 2 and row("Carrot") == "3,2,1,0,0,0" and row("Cow") == "0,4,0,0,0,0", "an old save is carried over: an Epic becomes a Rare, and a squishy below its new home tier is lifted to it (" .. row("Carrot") .. " / " .. row("Cow") .. ")")
+	check(row("Reindeer") == "0,2,0,0,1,0", "a Rainbow colour pulled before becomes a Rainbow squishy (" .. row("Reindeer") .. ")")
+	check(row("Dragon") == "0,0,2,0,0,0" and row("Gold Dragon") == "0,0,0,1,0,0" and row("Santa") == "0,0,2,0,0,0", "the dragons move to their own tiers and nothing is lost (" .. row("Dragon") .. " / " .. row("Gold Dragon") .. ")")
+	local okShelf = #d.shelf == 3
+	for _, item in d.shelf do
+		if not C.Rarities[item[2]] or (d.inv[item[1]][item[2]] or 0) < 1 then okShelf = false end
+	end
+	check(okShelf and d.shelf[1][1] == "Reindeer" and d.shelf[1][2] == 5, "the shelf keeps its three spots, restocked from the new ladder, best first")
+	check(vet:GetAttribute("Buddy") == "Dragon|3|1", "the buddy follows at its new level (" .. tostring(vet:GetAttribute("Buddy")) .. ")")
+	local board = find(carnival, function(x) return x.ClassName == "Model" and x._props.Name == "OddsBoard" end)
+	local faces, sums = 0, {}
+	if board then
+		for _, g in board:GetDescendants() do
+			if g.ClassName == "SurfaceGui" then
+				faces += 1
+				local sum = 0
+				for _, bar in g:GetChildren() do sum += bar:GetAttribute("Chance") or 0 end
+				table.insert(sums, sum)
+			end
+		end
+	end
+	check(board ~= nil and faces == 2 and math.abs(sums[1] - 100) < 1e-6 and math.abs(sums[2] - 100) < 1e-6, "the odds board by the machines has two sides, each a ladder adding up to 100%")
+	local clash
+	for _, p in carnival:GetDescendants() do
+		if board and isA(p.ClassName, "BasePart") and p.Transparency < 1 and not p:IsDescendantOf(board) and p.Position.Y > 1 and p.Position.Y < 12
+			and math.abs(p.Position.X - 14) < 6 + p.Size.X / 2 and math.abs(p.Position.Z + 12) < 1.5 + p.Size.Z / 2 and p.Size.X < 30 then
+			clash = p.Name .. " at " .. tostring(p.Position)
+		end
+	end
+	check(clash == nil, "nothing else stands where the odds board is (" .. tostring(clash) .. ")")
+end)()
 print(string.format("== done: %d failures, %d warnings", FAILS, WARNED))

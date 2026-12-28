@@ -14,6 +14,7 @@ local Decor = require(Shared.Decor)
 local Builder = require(Shared.SquishyBuilder)
 local World = require(script.Parent.World)
 local Data = require(script.Parent.Data)
+local Away = require(script.Parent.Away)
 local TentDecor = require(script.Parent.TentDecor)
 local Rides = require(script.Parent.Rides)
 
@@ -43,6 +44,11 @@ local DevPull = remote("RemoteFunction", "DevPull") -- creator only: preview a r
 local Feed = remote("RemoteEvent", "Feed") -- server: someone just got this squishy (userId, id, rarity, look); drawn as a line in the top right
 local PressSquishy = remote("RemoteFunction", "PressSquishy") -- client: press five extras of this squishy at these stars into one at the next
 local Pressed = remote("RemoteEvent", "Pressed") -- server: the Squish Press just made this (userId, id, new rarity); every client plays the slam
+local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Collect on the welcome-back card
+local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
+local PrizeReveal = remote("RemoteEvent", "PrizeReveal") -- server: you just won this squishy outside a capsule; play its reveal card
+local CollectGoal = remote("RemoteEvent", "CollectGoal") -- client: I tapped Collect on a goal's prize card
+local SpotBought = remote("RemoteEvent", "SpotBought") -- server: your step on the pad opened shelf spot N
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
 local world = World.build()
@@ -50,6 +56,34 @@ Rides.start(world, remote) -- the two free capsule rides (Capsule Drop and Capsu
 remotes.Parent = ReplicatedStorage
 
 local tentOf = {} -- [player] = tent
+
+-- Every Coin earned or spent, reported to Roblox's Economy page (Creator Dashboard > Monetization > Economy):
+-- top sources, top sinks and wallet balance. Called after data.coins has changed. Changes nothing in play.
+local function economy(player, data, earned, amount, kind, sku)
+	if amount <= 0 then
+		return
+	end
+	local flow = earned and Enum.AnalyticsEconomyFlowType.Source or Enum.AnalyticsEconomyFlowType.Sink
+	local balance = data.coins
+	task.spawn(function()
+		local ok, err = pcall(function()
+			AnalyticsService:LogEconomyEvent(player, flow, "Coins", amount, balance, kind.Name, sku)
+		end)
+		if not ok then
+			warn("economy event not sent:", err)
+		end
+	end)
+end
+-- The shelf pays every few seconds, so its Coins are added up and reported once a minute (and on leaving),
+-- which keeps well inside Roblox's limit on events per minute.
+local shelfEarned = {} -- [player] = Coins from the shelf not yet reported
+local function reportShelf(player, data)
+	local amount = shelfEarned[player]
+	shelfEarned[player] = nil
+	if amount and data then
+		economy(player, data, true, amount, Enum.AnalyticsEconomyTransactionType.Gameplay, "Shelf")
+	end
+end
 local lastOpen = {} -- [player] = time of the last capsule
 -- The first visit as steps on Roblox's onboarding funnel chart (Creator Dashboard > Analytics > Funnels), so
 -- Mac can see where new players leave. Each step is sent once per player, in order, and changes nothing in play.
@@ -96,7 +130,13 @@ local function state(player, full)
 		price = Config.basicPrice(boughtCount(data)),
 		rode = data.rode == true,
 		goldSoon = Config.GoldProductId == 0, -- the machine is built but not selling yet
-		goldOn = Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true,
+		-- a Gold capsule already in hand can always be opened: the free one for coming back costs no Robux, so
+		-- it is not a paid random item, and a player Roblox restricts still never sees the buy button
+		goldOn = (Config.GoldProductId ~= 0 and player:GetAttribute("PaidRandomOk") == true) or (data.gold or 0) > 0,
+		jar = data.jar or 0,
+		gift = data.gift == true,
+		giftGold = data.giftGold == true and (data.gold or 0) > 0,
+		cal = Away.calReady(data, os.time()), -- the Daily Prize waiting to be collected (0 = none today)
 		free = data.free,
 		opened = data.opened,
 		pityLeft = Config.PityEvery - data.pity,
@@ -106,6 +146,9 @@ local function state(player, full)
 		tut = data.tut,
 		tent = tent and tent.index or 0,
 		shelfCount = #data.shelf,
+		spots = data.spots, -- shelf spots opened so far
+		spotPrice = Config.spotPrice(data.spots), -- Coins for the next one (nil = all eight are open)
+		goal = data.goal or 0, -- how many of Config.Goals have been collected
 	}
 	-- what the shelf pays each payout, for the small rate line under the Coin counter
 	s.earn = 0
@@ -154,7 +197,7 @@ local function showBuddy(player)
 			end
 		end
 	end
-	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best) .. "|" .. tostring(data.look[data.buddy] or 1)) or "")
+	player:SetAttribute("Buddy", best > 0 and (data.buddy .. "|" .. tostring(best) .. "|" .. tostring(Builder.lookFor(data.buddy, best, data.look[data.buddy]))) or "")
 end
 
 ---------------------------------------------------------------- gift shop decorations
@@ -197,6 +240,7 @@ local function paint(tent, colour)
 	for _, p in tent.tints do
 		p.Color = colour
 	end
+	tent.paintRoom(colour) -- the room inside follows the tent's paint
 end
 
 local function showDecor(player)
@@ -206,7 +250,7 @@ local function showDecor(player)
 		local data = Data.get(player)
 		local colour = data and Config.TentColours[data.colour] or tent.colour
 		paint(tent, colour)
-		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, ownerId = player.UserId })
+		TentDecor.show(tent, has, { colour = colour, display = data and ranked(data) or {}, looks = data and data.look or {}, lookFor = Builder.lookFor, ownerId = player.UserId })
 		tent.label.Text = (has.VIP and "VIP " or "") .. player.DisplayName .. "'s Shop"
 	end
 end
@@ -229,6 +273,9 @@ Rides.onRide = function(player)
 		push(player)
 	end
 end
+Rides.onFun = function(player, text) -- a smiley slot's show-off effect: only tell the player
+	Toast:FireClient(player, text)
+end
 Rides.onGrand = function(player)
 	local data = Data.get(player)
 	if not data then
@@ -236,90 +283,102 @@ Rides.onGrand = function(player)
 	end
 	local now = os.time()
 	if now - (data.grandAt or 0) < Config.RideGrandMinutes * 60 then
+		-- (Mac: "Chicken dinner prize doesn't work I won but I never got it") A win inside the wait used to
+		-- give nothing and say nothing, which looked broken. It still gives nothing, but says when.
+		local minutes = math.max(1, math.ceil((Config.RideGrandMinutes * 60 - (now - (data.grandAt or 0))) / 60))
+		Toast:FireClient(player, "⭐ Grand prize again in " .. tostring(minutes) .. " min")
 		return false
 	end
 	data.grandAt = now
 	data.free += 1
-	push(player)
-	Toast:FireClient(player, "Grand prize! You won a free capsule!")
+	-- (Mac, 2026-12-26: "Chicken dinner should be a bucket of fried chicken", "Add them plz") the grand prize also
+	-- gives the Chicken Dinner squishy, which no capsule holds: one Common, in its one colour.
+	local id = Config.RidePrize
+	local row = data.inv[id]
+	if not row then
+		row = { 0, 0, 0, 0, 0, 0 }
+		data.inv[id] = row
+	end
+	local isNew = row[1] == 0
+	row[1] += 1
+	local cols = data.colours[id]
+	if not cols then
+		cols = {}
+		data.colours[id] = cols
+	end
+	cols[1] = (cols[1] or 0) + 1
+	data.unstocked += 1
+	if data.buddy == "" then
+		data.buddy = id
+		showBuddy(player)
+	end
+	if isNew then
+		showDecor(player) -- a new Dex entry can earn the Trophy Case
+	end
+	push(player, true)
+	Toast:FireClient(player, "Winner winner, Chicken Dinner! You won the bucket and a free capsule!")
+	-- (Mac: "it should just pop up") The bucket's reveal card opens by itself once the ride has set the
+	-- player down, the same card a capsule ends on.
+	local count = row[1]
+	task.delay(2.6, function()
+		if player.Parent and Data.get(player) == data then
+			lastPull[player] = { id, 1, os.clock(), 1 }
+			PrizeReveal:FireClient(player, {
+				id = id, rarity = 1, isNew = isNew, look = 1, lookName = "Classic", newLook = false,
+				count = count, setLeft = 0, wasFree = true, note = "⭐ Capsule Drop grand prize",
+				state = state(player, true),
+			})
+		end
+	end)
 	return true
 end
 
 ---------------------------------------------------------------- capsules
 
-local function pickRarity(minRarity)
-	local total = 0
-	for r = minRarity, #Config.Rarities do
-		total += Config.Rarities[r].chance
-	end
-	local x = rng:NextNumber(0, total)
-	for r = minRarity, #Config.Rarities do
-		x -= Config.Rarities[r].chance
-		if x <= 0 then
-			return r
+-- One roll on the ladder: the level, then one of that level's squishies (by weight). chances = percent per
+-- level (nil = a Basic capsule's).
+local function rollFrom(chances)
+	local x = rng:NextNumber(0, 100)
+	local level = 1
+	for l, rar in Config.Rarities do
+		local chance = chances and (chances[l] or 0) or rar.chance
+		if chance > 0 then
+			level = l -- so a rounding crumb at the very end lands on the last level that can come out
+			x -= chance
+			if x <= 0 then
+				break
+			end
 		end
 	end
-	return #Config.Rarities
+	return Squishies.pick(level, rng:NextNumber()).id, level
 end
 
 local function rollGold()
-	local x = rng:NextNumber(0, 100)
-	local rarity = #Config.Rarities
-	for r, chance in Config.GoldChances do
-		x -= chance
-		if x <= 0 and chance > 0 then
-			rarity = r
-			break
-		end
-	end
-	local pool = Squishies.pool(rarity)
-	return pool[rng:NextInteger(1, #pool)].id, rarity
+	return rollFrom(Config.GoldChances)
 end
 
 local function roll(data)
 	if data.opened == 0 then
-		-- a new player's first capsule is free, so a fixed result is allowed: always a Rare starter
+		-- a new player's first capsule is free, so a fixed result is allowed: always one of the Rare starters
 		local id = Config.StarterChoices[rng:NextInteger(1, #Config.StarterChoices)]
-		return id, Config.StarterRarity
+		return id, Squishies.ById[id].tier
 	end
-	-- the lucky streak gives exactly a Rare, never a free shot at Epic or Legendary
-	local rarity = data.pity >= Config.PityEvery - 1 and Config.PityRarity or pickRarity(1)
-	local pool = Squishies.pool(rarity) -- chase squishies are missing from the low rarities
-	local id = pool[rng:NextInteger(1, #pool)].id
-	return id, rarity
+	-- the lucky streak gives exactly a Rare, never a free shot at Gold, Rainbow or Glow
+	if data.pity >= Config.PityEvery - 1 then
+		return Squishies.pick(Config.PityRarity, rng:NextNumber()).id, Config.PityRarity
+	end
+	return rollFrom(nil)
 end
 
--- The share of capsules of one squishy that come in one look (1 for a squishy with no colour roll), so the
--- card's "Odds 1:N" counts both rolls: which squishy at which stars, and which colour.
--- (Mac, 2026-12-25: "why is the odds wrong right now?" It used to count the star roll only.)
-local function lookShare(id, look)
+-- The colour that comes with a pull: Gold, Rainbow and Glow are their level's colour; below them it is one of
+-- the squishy's everyday colours, equal chances (only how it looks, so it is not part of the odds).
+local function pickLook(id, level)
 	local looks = Builder.looks(id)
 	if not looks or Squishies.ById[id].oneColour then
 		return 1
 	end
-	if look == looks.glow then
-		return Config.GlowChance / 100
-	elseif look == looks.rainbow then
-		return Config.RainbowChance / 100
-	elseif look == looks.gold then
-		return Config.GoldChance / 100
-	end
-	return (100 - Config.GlowChance - Config.RainbowChance - Config.GoldChance) / 100 / (looks.gold - 1)
-end
-
--- The colour roll, separate from rarity: Glow, else Rainbow, else Gold, else an everyday colour.
-local function pickLook(id)
-	local looks = Builder.looks(id)
-	if not looks or Squishies.ById[id].oneColour then
-		return 1
-	end
-	local roll = rng:NextNumber() * 100
-	if roll < Config.GlowChance then
-		return looks.glow
-	elseif roll < Config.GlowChance + Config.RainbowChance then
-		return looks.rainbow
-	elseif roll < Config.GlowChance + Config.RainbowChance + Config.GoldChance then
-		return looks.gold
+	if level > Config.TopPlain then
+		return Builder.lookFor(id, level)
 	end
 	return rng:NextInteger(1, looks.gold - 1)
 end
@@ -357,6 +416,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		lastOpen[player] = now
 		id, rarity = rollGold()
 		data.gold -= 1
+		data.giftGold = false
 		data.opened += 1
 	else
 		-- a Basic capsule already paid for with Robux is used before Coins, so it can never be left stranded
@@ -374,19 +434,20 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		else
 			data.bought = boughtCount(data) + 1
 			data.coins -= price
+			economy(player, data, false, price, Enum.AnalyticsEconomyTransactionType.Shop, "Basic capsule")
 		end
 		data.opened += 1
 		data.pity = rarity >= Config.PityRarity and 0 or data.pity + 1
 	end
 	local row = data.inv[id]
 	if not row then
-		row = { 0, 0, 0, 0, 0 }
+		row = { 0, 0, 0, 0, 0, 0 }
 		data.inv[id] = row
 	end
-	local isNew = row[rarity] == 0
-	row[rarity] += 1
+	local isNew = (row[rarity] or 0) == 0
+	row[rarity] = (row[rarity] or 0) + 1
 	-- its colour
-	local look = pickLook(id)
+	local look = pickLook(id, rarity)
 	local looks = Builder.looks(id)
 	local cols = data.colours[id]
 	if not cols then
@@ -396,8 +457,8 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	for i = 1, looks and #looks.names or 1 do
 		cols[i] = cols[i] or 0
 	end
-	local newLook = cols[look] == 0
-	cols[look] += 1
+	local newLook = (cols[look] or 0) == 0
+	cols[look] = (cols[look] or 0) + 1
 	-- a colour you did not have goes on show; so does Gold or Rainbow whenever you pull one
 	if newLook or (looks and look >= looks.gold) then
 		data.look[id] = look
@@ -412,13 +473,11 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	local set = Squishies.ById[id].set
 	for _, s in Squishies.List do
 		if s.set == set then
-			setTotal += #Config.Rarities
 			local r2 = data.inv[s.id]
-			if r2 then
-				for r = 1, #Config.Rarities do
-					if (r2[r] or 0) > 0 then
-						setHave += 1
-					end
+			for _, level in Squishies.levels(s) do
+				setTotal += 1
+				if r2 and (r2[level] or 0) > 0 then
+					setHave += 1
 				end
 			end
 		end
@@ -435,7 +494,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 	end
 
 	if rarity == #Config.Rarities then
-		Toast:FireAllClients(player.DisplayName .. " found a Legendary " .. id .. "!", rarity)
+		Toast:FireAllClients(player.DisplayName .. " found a Glow " .. (string.gsub(id, "^Glow ", "")) .. "!", rarity)
 	end
 
 	local s = state(player, true)
@@ -452,7 +511,7 @@ OpenCapsule.OnServerInvoke = function(player, kind)
 		wasFree = wasFree,
 		gold = gold,
 		-- "1 in N": how rare this exact pull is in the capsule it came from
-		oneIn = math.floor(100 / ((gold and Config.GoldChances[rarity] or Config.Rarities[rarity].chance) / #Squishies.pool(rarity) * lookShare(id, look)) + 0.5),
+		oneIn = math.floor(100 / Squishies.chanceOf(id, rarity, gold and Config.GoldChances or nil) + 0.5),
 		state = s,
 	}
 end
@@ -478,9 +537,8 @@ DevPull.OnServerInvoke = function(player, rarity, dragon)
 		return { error = "" }
 	end
 	local pool = Squishies.pool(rarity)
-	local id = pool[rng:NextInteger(1, #pool)].id
+	local id = pool[rng:NextInteger(1, #pool)].id -- any squishy of that level, equal chances, so each can be seen
 	if dragon then
-		rarity = #Config.Rarities
 		local dragons = {}
 		for _, sq in Squishies.List do
 			if sq.fire then
@@ -488,17 +546,15 @@ DevPull.OnServerInvoke = function(player, rarity, dragon)
 			end
 		end
 		id = dragons[rng:NextInteger(1, #dragons)]
+		rarity = Squishies.ById[id].tier
 	end
 	local looks = Builder.looks(id)
-	local look = 1
-	if looks and not Squishies.ById[id].oneColour then
-		look = rng:NextInteger(1, #looks.names) -- any colour, Gold and Rainbow included, so they can be seen too
-	end
+	local look = pickLook(id, rarity)
 	lastPull[player] = { id, rarity, os.clock(), look }
 	return {
 		id = id, rarity = rarity, isNew = true, look = look, lookName = looks and looks.names[look] or "Classic", newLook = look > 1,
 		count = 1, setLeft = 0, wasFree = true, preview = true,
-		oneIn = math.floor(100 / (Config.Rarities[rarity].chance / #Squishies.pool(rarity)) + 0.5),
+		oneIn = math.floor(100 / Squishies.chanceOf(id, rarity) + 0.5),
 		state = state(player, true),
 	}
 end
@@ -515,11 +571,40 @@ end
 
 ---------------------------------------------------------------- tent shops
 
+-- The tags in the cubbies that are still to buy, and the green pad that sells the next one. Everyone can
+-- see them in anyone's tent; only the owner's step buys.
+local function showSpots(tent, data)
+	local spots = data and data.spots or Config.ShelfSlots
+	local price = data and Config.spotPrice(spots) or nil
+	for n, tag in tent.spotTags do
+		local closed = n > spots
+		tag.gui.Enabled = closed
+		if closed then
+			local nextOne = n == spots + 1
+			tag.lock.Visible = not nextOne
+			tag.plus.Visible = nextOne
+			tag.price.Text = tostring(Config.spotPrice(n - 1))
+		end
+	end
+	local pad = tent.pad
+	pad.Transparency = price and 0.15 or 1
+	pad.CanTouch = price ~= nil
+	tent.padGui.Enabled = price ~= nil
+	if price then
+		-- on the floor in front of the cubby it opens
+		local x = -5.25 + (spots % 4) * 3.5 -- the cubbies are four to a row (World: tent)
+		pad.CFrame = tent.cf * CFrame.new(x, 0.5, 2.6) * CFrame.Angles(0, 0, math.pi / 2)
+		tent.padName.Text = "Shelf spot " .. tostring(spots + 1)
+		tent.padPrice.Text = tostring(price)
+	end
+end
+
 local function showShelf(tent, player, data)
+	showSpots(tent, data)
 	for i, slot in tent.slots do
 		local item = data and data.shelf[i]
 		slot:SetAttribute("Owner", player and player.UserId or 0)
-		slot:SetAttribute("Look", item and data.look[item[1]] or 1)
+		slot:SetAttribute("Look", item and Builder.lookFor(item[1], item[2], data.look[item[1]]) or 1)
 		slot:SetAttribute("Rarity", item and item[2] or 0)
 		slot:SetAttribute("Squishy", item and item[1] or "")
 	end
@@ -533,7 +618,7 @@ local function stock(player)
 	end
 	local all = ranked(data)
 	data.shelf = {}
-	for i = 1, math.min(Config.ShelfSlots, #all) do
+	for i = 1, math.min(data.spots or Config.ShelfSlots, Config.ShelfSlots, #all) do
 		data.shelf[i] = { all[i][1], all[i][2] }
 	end
 	data.unstocked = 0
@@ -547,6 +632,12 @@ local function stock(player)
 	push(player)
 	if first then
 		ShowDex:FireClient(player)
+		-- said once, a little after the first stocking, so a new player knows what tomorrow brings
+		task.delay(25, function()
+			if player.Parent and Data.get(player) == data and (data.cal or 0) == 1 then
+				Toast:FireClient(player, "Come back tomorrow for a free Gold capsule!")
+			end
+		end)
 	end
 end
 
@@ -637,6 +728,30 @@ SeenOffer.OnServerEvent:Connect(function(player)
 	end
 end)
 
+CollectJar.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	if not data or ((data.jar or 0) <= 0 and not data.gift) then
+		return
+	end
+	local jar = Away.collect(data)
+	economy(player, data, true, jar, Enum.AnalyticsEconomyTransactionType.TimedReward, "Away jar")
+	push(player)
+end)
+
+CollectDaily.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	local prize = data and Away.calCollect(data, os.time())
+	if prize then
+		if prize.coins then
+			economy(player, data, true, prize.coins, Enum.AnalyticsEconomyTransactionType.TimedReward, "Daily prize")
+		end
+		if prize.decor then
+			showDecor(player)
+		end
+		push(player, prize.decor ~= nil)
+	end
+end)
+
 local function giveTent(player)
 	for _, tent in world.tents do
 		if not tent.owner then
@@ -649,6 +764,59 @@ local function giveTent(player)
 	return nil
 end
 
+-- Stepping on the green pad in your own tent buys the next shelf spot (Mac, 2026-12-27). The top is still
+-- Config.ShelfSlots spots, so the most a shelf can earn is what it always was.
+local lastPad = {} -- [player] = time of the last step that did something
+local function buySpot(player)
+	local data, tent = Data.get(player), tentOf[player]
+	local price = data and Config.spotPrice(data.spots)
+	local now = os.clock()
+	if not tent or not price or data.tut < 2 or (lastPad[player] and now - lastPad[player] < 1.5) then
+		return
+	end
+	lastPad[player] = now
+	if data.coins < price then
+		Toast:FireClient(player, "Shelf spot " .. tostring(data.spots + 1) .. ": " .. tostring(price) .. " Coins")
+		return
+	end
+	data.coins -= price
+	data.spots += 1
+	economy(player, data, false, price, Enum.AnalyticsEconomyTransactionType.Shop, "Shelf spot")
+	stock(player) -- the next best squishy moves into the new spot at once
+	showSpots(tent, data)
+	SpotBought:FireClient(player, data.spots)
+end
+for _, tent in world.tents do
+	tent.pad.Touched:Connect(function(hit)
+		local player = hit and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player and tent.owner == player then
+			buySpot(player)
+		end
+	end)
+end
+
+-- The next goal (Config.Goals): the prize is handed over when the player presses Collect on its card.
+CollectGoal.OnServerEvent:Connect(function(player)
+	local data = Data.get(player)
+	local goal = data and Config.Goals[(data.goal or 0) + 1]
+	if not goal or Squishies.dexCount(data.inv) < goal.need then
+		return
+	end
+	data.goal = (data.goal or 0) + 1
+	if goal.coins then
+		data.coins += goal.coins
+		economy(player, data, true, goal.coins, Enum.AnalyticsEconomyTransactionType.Gameplay, "Goal")
+	end
+	if goal.capsule then
+		data.free += 1
+	end
+	if goal.decor and not Decor.ById[goal.decor].dex then
+		data.decor[goal.decor] = true -- (the Trophy Case and Champion Statue come with the Dex count itself)
+		showDecor(player)
+	end
+	push(player, goal.decor ~= nil)
+end)
+
 for _, tent in world.tents do
 	tent.prompt.Triggered:Connect(function(player)
 		if tent.owner == player then
@@ -658,8 +826,13 @@ for _, tent in world.tents do
 end
 
 task.spawn(function()
+	local lastReport = os.clock()
 	while true do
 		task.wait(Config.PayoutSeconds)
+		local report = os.clock() - lastReport >= 60
+		if report then
+			lastReport = os.clock()
+		end
 		for _, player in Players:GetPlayers() do
 			local data = Data.get(player)
 			if data and tentOf[player] and #data.shelf > 0 then
@@ -668,8 +841,12 @@ task.spawn(function()
 					pay += Config.Rarities[item[2]].earn
 				end
 				data.coins += pay
+				shelfEarned[player] = (shelfEarned[player] or 0) + pay
 				CoinPop:FireClient(player, pay)
 				push(player)
+			end
+			if report then
+				reportShelf(player, data)
 			end
 		end
 	end
@@ -693,6 +870,7 @@ BuyDecor.OnServerInvoke = function(player, id)
 		return { error = "You need " .. tostring(item.coins - data.coins) .. " more Coins." }
 	end
 	data.coins -= item.coins
+	economy(player, data, false, item.coins, Enum.AnalyticsEconomyTransactionType.Shop, "Decor: " .. id)
 	data.decor[id] = true
 	showDecor(player)
 	return { ok = true, state = state(player) }
@@ -700,7 +878,7 @@ end
 
 -- The Squish Press. You keep one; five extras of the same squishy at the same stars become one at the next
 -- stars, for a Coin fee. The result is always the same (no chance), and it is never Gold, Rainbow or Glow:
--- colours are untouched. Everyone sees the slam.
+-- it stops at Rare (Config.PressFee has no entry past that). Everyone sees the slam.
 local pressBusy = 0
 PressSquishy.OnServerInvoke = function(player, id, rarity)
 	local data = Data.get(player)
@@ -731,6 +909,7 @@ PressSquishy.OnServerInvoke = function(player, id, rarity)
 		data.pressPaid[rarity] -= 1
 	else
 		data.coins -= fee
+		economy(player, data, false, fee, Enum.AnalyticsEconomyTransactionType.Shop, "Squish Press " .. tostring(rarity) .. " star")
 	end
 	row[rarity] -= Config.PressNeed
 	local isNew = (row[rarity + 1] or 0) == 0
@@ -742,10 +921,7 @@ PressSquishy.OnServerInvoke = function(player, id, rarity)
 	end
 	Pressed:FireAllClients(player.UserId, id, rarity + 1)
 	task.delay(1.2, function()
-		Feed:FireAllClients(player.UserId, id, rarity + 1, 1)
-		if rarity + 1 == #Config.Rarities then
-			Toast:FireAllClients(player.DisplayName .. " pressed a Legendary " .. id .. "!", rarity + 1)
-		end
+		Feed:FireAllClients(player.UserId, id, rarity + 1, Builder.lookFor(id, rarity + 1, data.look[id]))
 	end)
 	return { ok = true, isNew = isNew, state = state(player, true) }
 end
@@ -876,8 +1052,69 @@ end
 
 ---------------------------------------------------------------- players
 
+-- Carries a save from the old five rarities (with Gold, Rainbow and Glow as a separate colour roll) over to
+-- the one ladder. Nobody loses a squishy:
+--   * a squishy below its new home tier is lifted to it (a Common Cow becomes an Uncommon Cow);
+--   * one above its home tier stays there, as if pressed; Epic and Legendary become Rare;
+--   * each Gold, Rainbow or Glow colour pulled becomes a squishy of that level;
+--   * the dragons each move to their one tier.
+-- The Trophy Case and Champion Statue are kept if the old Dex count had earned them.
+local function migrate(data)
+	if data.ladder == 2 then
+		return
+	end
+	local oldDex = 0
+	for _, row in data.inv do
+		if type(row) == "table" then
+			for r = 1, 5 do
+				if (row[r] or 0) > 0 then
+					oldDex += 1
+				end
+			end
+		end
+	end
+	for _, item in Decor.List do
+		if item.dex and oldDex >= item.dex then
+			data.decor[item.id] = true
+		end
+	end
+	for id, row in data.inv do
+		local sq = Squishies.ById[id]
+		if sq and type(row) == "table" then
+			local new = { 0, 0, 0, 0, 0, 0 }
+			for r = 1, 5 do
+				local n = tonumber(row[r]) or 0
+				if n > 0 then
+					local level = sq.oneColour and not sq.prize and sq.tier or math.min(math.max(r, sq.tier), Config.TopPlain)
+					new[level] += n
+				end
+			end
+			local looks = not sq.oneColour and Builder.looks(id) or nil
+			local cols = data.colours[id]
+			if looks and type(cols) == "table" then
+				for level = Config.TopPlain + 1, #Config.Rarities do
+					new[level] += tonumber(cols[Builder.lookFor(id, level)]) or 0
+				end
+			end
+			data.inv[id] = new
+		end
+	end
+	data.ladder = 2
+end
+
 local function onJoin(player)
 	local data = Data.load(player)
+	if data.ladder ~= 2 then
+		local stocked = #data.shelf
+		migrate(data)
+		-- the shelf lists levels, so put the same number of spots back from the new ranking
+		local all = ranked(data)
+		data.shelf = {}
+		for i = 1, math.min(stocked, Config.ShelfSlots, #all) do
+			data.shelf[i] = { all[i][1], all[i][2] }
+		end
+	end
+	Away.arrive(data, os.time())
 	if isDev(player) then
 		player:SetAttribute("Dev", true)
 	end
@@ -913,6 +1150,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	reportShelf(player, Data.get(player))
 	local tent = tentOf[player]
 	if tent then
 		tent.owner = nil
@@ -926,6 +1164,7 @@ Players.PlayerRemoving:Connect(function(player)
 	tentOf[player] = nil
 	passes[player] = nil
 	lastEmote[player] = nil
+	lastPad[player] = nil
 	lastOpen[player] = nil
 	lastPull[player] = nil
 	Data.release(player)

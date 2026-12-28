@@ -46,7 +46,7 @@ local function inFront(model, base, pos)
 	return d.X * front.X + d.Z * front.Z >= 0
 end
 
-local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {}, jobs = { "squish", "buddy", "emoji", "peek" } }
+local state = { coins = 0, free = 0, opened = 0, pityLeft = Config.PityEvery, dex = 0, total = Squishies.Total, unstocked = 0, tut = 2, tent = 0, shelfCount = 0, inv = {}, buddy = "", offered = true, decor = {}, jobs = { "squish", "buddy", "emoji", "peek" }, spots = Config.ShelfSlots, goal = #Config.Goals }
 local opening = false -- true from pressing the button until the reveal is closed
 
 ---------------------------------------------------------------- screen buttons
@@ -213,6 +213,32 @@ prizeTile.MouseButton1Click:Connect(function()
 	end
 end)
 
+-- The next goal: one small line under the Coin counter that always says what to aim for next (Mac, 2026-12-27).
+-- It sits where the four job pictures are, or just under them while they still show. When the goal is reached
+-- the line turns green and its prize card opens; tapping the line opens the card again.
+local goalPill = Ui.new("TextButton", { Name = "Goal", Size = UDim2.fromScale(0.3, 0.12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.175), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = false, Visible = false }, hud)
+Ui.corner(goalPill, 0.25)
+local goalEdge = Ui.stroke(goalPill, Color3.fromRGB(125, 211, 255), 2)
+local goalStar = Ui.new("TextLabel", { Size = UDim2.fromScale(0.1, 0.52), Position = UDim2.fromScale(0.03, 0.06), Text = "★", TextColor3 = Ui.Gold }, goalPill)
+local goalText = Ui.new("TextLabel", { Name = "Text", Size = UDim2.fromScale(0.64, 0.46), Position = UDim2.fromScale(0.14, 0.09), Text = "", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }, goalPill)
+local goalCount = Ui.new("TextLabel", { Name = "Count", Size = UDim2.fromScale(0.18, 0.46), Position = UDim2.fromScale(0.79, 0.09), Text = "", TextColor3 = Color3.fromRGB(184, 255, 210), TextXAlignment = Enum.TextXAlignment.Right }, goalPill)
+local goalBar = Ui.new("Frame", { Name = "Bar", Size = UDim2.fromScale(0.5, 0.16), Position = UDim2.fromScale(0.04, 0.7), BackgroundColor3 = Color3.fromRGB(58, 52, 96) }, goalPill)
+Ui.corner(goalBar, 0.5)
+local goalFill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Green }, goalBar)
+Ui.corner(goalFill, 0.5)
+local goalPrize = Ui.new("TextLabel", { Name = "Prize", Size = UDim2.fromScale(0.4, 0.3), Position = UDim2.fromScale(0.57, 0.62), Text = "", TextColor3 = Color3.fromRGB(255, 226, 122), TextXAlignment = Enum.TextXAlignment.Right }, goalPill)
+local function goalPrizeName(goal)
+	if goal.coins then
+		return tostring(goal.coins) .. " Coins"
+	elseif goal.capsule then
+		return "Free capsule"
+	end
+	return Decor.ById[goal.decor].name
+end
+local function goalNow()
+	return Config.Goals[(state.goal or 0) + 1]
+end
+
 local action = Ui.button("", Ui.Pink, hud, { Size = UDim2.fromScale(0.34, 0.13), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.955), Visible = false })
 local oddsButton = Ui.button("Odds", Color3.fromRGB(120, 150, 255), hud, { Size = UDim2.fromScale(0.1, 0.085), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.685, 0.955), Visible = false })
 local pityText = Ui.new("TextLabel", { Size = UDim2.fromScale(0.5, 0.045), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.815), TextColor3 = Color3.new(1, 1, 1), Visible = false, Text = "" }, hud)
@@ -258,10 +284,25 @@ function refresh()
 	coinBar.Visible = short and not opening
 	coinFill.Size = UDim2.fromScale(math.clamp(state.coins / (state.price or Config.BasicPrice), 0, 1), 1)
 	jobRow.Visible = jobLeft() ~= nil and not opening and not Panels.isOpen()
+	local goal = goalNow()
+	goalPill.Visible = goal ~= nil and state.tut >= 2 and not opening and not Panels.isOpen()
+	if goal then
+		local reached = state.dex >= goal.need
+		goalPill.Position = UDim2.fromScale(0.985, jobRow.Visible and 0.27 or 0.175)
+		goalText.Text = reached and "Goal done! Tap" or ("Find " .. tostring(goal.need) .. " different")
+		goalCount.Text = tostring(math.min(state.dex, goal.need)) .. "/" .. tostring(goal.need)
+		goalFill.Size = UDim2.fromScale(math.clamp(state.dex / goal.need, 0, 1), 1)
+		goalPrize.Text = goalPrizeName(goal)
+		goalEdge.Color = reached and Ui.Green or Color3.fromRGB(125, 211, 255)
+	end
 	local feedFrame = hud:FindFirstChild("Feed") -- sits under whatever is showing in this corner
 	if feedFrame then
 		feedFrame.Visible = not opening and not Panels.isOpen()
-		feedFrame.Position = UDim2.fromScale(0.985, jobRow.Visible and 0.245 or coinBar.Visible and 0.145 or 0.115)
+		local y = jobRow.Visible and 0.245 or coinBar.Visible and 0.145 or 0.115
+		if goalPill.Visible then
+			y = goalPill.Position.Y.Scale + 0.13
+		end
+		feedFrame.Position = UDim2.fromScale(0.985, y)
 	end
 	for name, t in jobTile do
 		local done = table.find(state.jobs or {}, name) ~= nil
@@ -564,7 +605,7 @@ action.MouseButton1Click:Connect(function()
 end)
 oddsButton.MouseButton1Click:Connect(function()
 	Audio.play("click")
-	Panels.showOdds(playerGui, state)
+	Panels.showOdds(playerGui, state, nearGold and "gold" or "basic") -- opens on the machine you are standing at
 	refresh()
 end)
 ---------------------------------------------------------------- the gift shop
@@ -708,6 +749,82 @@ function maybeOffer()
 		refresh()
 	end)
 end
+-- Coming back: the jar of Coins the shelf saved while you were away and, once ever, a free Gold capsule.
+-- Shown once per visit, when nothing else is on screen. Closing it without Collect keeps both for next time.
+local CollectJar = Remotes:WaitForChild("CollectJar")
+local welcomed = false
+local function maybeWelcome()
+	local coins = (state.jar or 0) >= Config.JarShow and state.jar or 0
+	if welcomed or state.tut < 2 or opening or Panels.isOpen() or player:GetAttribute("Riding") or (coins == 0 and not state.gift) then
+		return
+	end
+	welcomed = true
+	Audio.play("chime")
+	Panels.showWelcome(playerGui, coins, state.gift == true, function()
+		CollectJar:FireServer()
+		Audio.play("bell")
+	end)
+	refresh()
+end
+-- Daily Prizes: the seven-day card. For a new player it pops right after the last free capsule (where the
+-- funnel shows them drifting away); after that once a day, a little after joining. Shown once per visit;
+-- closing it without Collect keeps the prize for next time.
+local CollectDaily = Remotes:WaitForChild("CollectDaily")
+local dailyShown = false
+local quietSince = os.clock()
+local function maybeDaily()
+	if opening or Panels.isOpen() or player:GetAttribute("Riding") then
+		quietSince = os.clock() -- wait for a calm moment: the new squishy is held up first
+		return
+	end
+	if dailyShown or (state.cal or 0) == 0 or state.free > 0 or os.clock() - quietSince < 2.5 then
+		return
+	end
+	dailyShown = true
+	Audio.play("chime")
+	Panels.showCalendar(playerGui, state.cal, function()
+		CollectDaily:FireServer()
+		Audio.play("bell")
+	end)
+	refresh()
+end
+-- A reached goal: its prize card opens by itself at a calm moment, once per goal; the line under the Coin
+-- counter opens it again if it was closed without Collect.
+local CollectGoal = Remotes:WaitForChild("CollectGoal")
+local goalShown = -1
+local function showGoal()
+	local goal = goalNow()
+	if not goal or state.dex < goal.need or opening or Panels.isOpen() then
+		return
+	end
+	goalShown = state.goal or 0
+	Audio.play("chime")
+	Panels.showGoal(playerGui, goal, Config.Goals[(state.goal or 0) + 2], goalPrizeName(goal), function()
+		CollectGoal:FireServer()
+		Audio.play("bell")
+	end)
+	refresh()
+end
+local function maybeGoal()
+	local goal = goalNow()
+	if goal and state.tut >= 2 and state.dex >= goal.need and goalShown ~= (state.goal or 0) and state.free == 0 and not player:GetAttribute("Riding") and os.clock() - quietSince >= 2.5 then
+		showGoal()
+	end
+end
+goalPill.MouseButton1Click:Connect(function()
+	Audio.play("click")
+	local goal = goalNow()
+	if goal and state.dex >= goal.need then
+		showGoal()
+	else
+		Ui.popIn(goalPill, goalPill.Size, 0.25)
+	end
+end)
+-- the pad in your tent just opened a shelf spot
+Remotes:WaitForChild("SpotBought").OnClientEvent:Connect(function(n)
+	Audio.play("bell")
+	toast("Shelf spot " .. tostring(n) .. " is open!", Ui.Green)
+end)
 ---------------------------------------------------------------- the Squish Press
 
 -- Five extras go under the plate, it slams, and the new one pops up with confetti. The server says when
@@ -839,7 +956,7 @@ Remotes:WaitForChild("Pressed").OnClientEvent:Connect(function(userId, id, rarit
 	pressConfetti:Emit(70)
 	Audio.play("pop")
 	Audio.play("horn")
-	if rarity >= 4 then
+	if rarity >= 3 then
 		Audio.play("fanfare")
 	end
 	Audio.crowd(rarity, false)
@@ -935,6 +1052,19 @@ end)
 local SHELF_SCALE = 0.72 -- was 0.62 (Mac: "Maybe make the squishies a little bigger too")
 local shelf = {} -- [slot part] = { obj, squash, vel }
 
+-- Where a squishy goes on its spot and how big. In a shop cubby (the spot has a Cubby height) it floats in the
+-- middle (Mac: "center them kinda like floating in the middle") and a very tall one is shrunk to fit, so no
+-- head pokes into the board above. Other spots (trophy cases, the upstairs shelf) stand it on the spot.
+local function shelfSpot(slot, obj)
+	local cubby = slot:GetAttribute("Cubby")
+	local tall = obj.height * (obj.baseScale or 1)
+	if type(cubby) ~= "number" or tall <= 0 then
+		return slot.CFrame, SHELF_SCALE
+	end
+	local scale = math.min(SHELF_SCALE, (cubby - 0.5) / tall)
+	return slot.CFrame * CFrame.new(0, (cubby - tall * scale) / 2, 0), scale
+end
+
 local function fillSlot(slot)
 	local old = shelf[slot]
 	if old then
@@ -947,7 +1077,9 @@ local function fillSlot(slot)
 	end
 	local obj = Builder.build(id, rarity, { look = slot:GetAttribute("Look") })
 	local rec = { obj = obj, squash = 0.3, vel = 0, slot = slot, moving = true }
-	Builder.place(obj, slot.CFrame, SHELF_SCALE, Vector3.new(1, 0.3, 1))
+	local at, size = shelfSpot(slot, obj)
+	rec.at, rec.size = at, size
+	Builder.place(obj, at, size, Vector3.new(1, 0.3, 1))
 	obj.model.Parent = slot
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 40
@@ -962,7 +1094,7 @@ local function fillSlot(slot)
 	tag.Size = UDim2.fromScale(1.9, 0.44)
 	-- measured from its full standing height: when this runs it has just been placed squashed flat, and
 	-- going by that size put the label over its face
-	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.height * SHELF_SCALE * (obj.baseScale or 1) / 2 - 0.24, 0)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, -obj.height * size * (obj.baseScale or 1) / 2 - 0.24, 0)
 	tag.StudsOffset = Vector3.new(0, 0, 0.3)
 	tag.MaxDistance = 30
 	tag.LightInfluence = 0
@@ -970,9 +1102,8 @@ local function fillSlot(slot)
 	tag.Parent = obj.root
 	local plate = Ui.new("Frame", { Name = "Plate", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15 }, tag)
 	Ui.corner(plate, 0.5)
-	local special = Config.Specials[Builder.special(id, obj.look) or ""]
-	Ui.stroke(plate, special and special.color or Config.Rarities[rarity].color, 2)
-	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, special)
+	Ui.stroke(plate, (Config.Rarities[rarity] or Config.Rarities[1]).color, 2)
+	Ui.stars(plate, rarity, { Size = UDim2.fromScale(0.9, 0.84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	click.MouseClick:Connect(function()
 		-- squish! with a burst that shows the rarity
 		rec.vel = -9
@@ -992,7 +1123,7 @@ local function fillSlot(slot)
 		if Squishies.ById[id].fire then
 			Builder.fire(obj)
 			Audio.play("fire")
-		elseif rarity == 5 then
+		elseif rarity >= 5 then
 			Audio.play("zap")
 		end
 		task.delay(0.7, function()
@@ -1074,6 +1205,9 @@ local function guideTarget()
 	if opening or Panels.isOpen() or player:GetAttribute("Riding") then
 		return nil -- no arrow or line of light while you are on a ride
 	end
+	if state.giftGold and state.free == 0 then -- the free Gold capsule for coming back, until it is opened
+		return goldBase.Position + Vector3.new(0, 19.5 * S + 3, 0), "Free Gold capsule!", Vector3.new(goldBase.Position.X, 1, goldBase.Position.Z) + (goldMachine:GetAttribute("Front") or Vector3.new(0, 0, -1)) * (5 * S + 6)
+	end
 	if state.free > 0 then
 		return machineBase.Position + Vector3.new(0, 19.5 * S, 0), state.opened == 0 and "Drop your coin!" or "Open another!", machineBase.Position + Vector3.new(0, 1 - 3.6 * S, 5 * S + 2)
 	end
@@ -1088,6 +1222,13 @@ local function guideTarget()
 		local pad = ridePad()
 		if pad then
 			return pad.Position + Vector3.new(0, 9, 0), "Free ride!", Vector3.new(pad.Position.X, 1, pad.Position.Z)
+		end
+	end
+	-- the first shelf spot to buy: shown once there are Coins for it and a squishy waiting for the spot
+	if state.tut >= 2 and state.spots == Config.StartSpots and state.spotPrice and state.coins >= state.spotPrice and (state.dex or 0) > state.spots and tent then
+		local pad = tent:FindFirstChild("SpotPad")
+		if pad then
+			return pad.Position + Vector3.new(0, 7, 0), "Buy a shelf spot!", Vector3.new(pad.Position.X, 1, pad.Position.Z)
 		end
 	end
 	-- the first-visit jobs that happen out in the world get an arrow too
@@ -1287,11 +1428,7 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 	local obj = Builder.build(id, rarity, { plain = true, look = tonumber(look) or 1 })
 	Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 	obj.model.Parent = view
-	local special = Config.Specials[Builder.special(id, tonumber(look)) or ""]
-	if special then
-		frame:FindFirstChildOfClass("UIStroke").Color = special.color
-	end
-	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) }, special)
+	Ui.stars(frame, rarity, { Size = UDim2.fromScale(0.44, 0.5), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.97, 0.5) })
 	local line = { frame = frame, obj = obj }
 	table.insert(feedLines, 1, line)
 	while #feedLines > FEED_ROWS do
@@ -1306,6 +1443,30 @@ Remotes:WaitForChild("Feed").OnClientEvent:Connect(function(userId, id, rarity, 
 			feedLayout()
 		end
 	end)
+end)
+-- A squishy won outside a capsule (the Capsule Drop grand prize): its reveal card opens by itself, once the
+-- ride is over and no other card is up. (Mac: "it should just pop up")
+Remotes:WaitForChild("PrizeReveal").OnClientEvent:Connect(function(info)
+	if type(info) ~= "table" then
+		return
+	end
+	for _ = 1, 100 do
+		if not opening and not Panels.isOpen() and player:GetAttribute("Riding") ~= true then
+			break
+		end
+		task.wait(0.2)
+	end
+	if opening then
+		return
+	end
+	opening = true
+	refresh()
+	setControls(false)
+	Opening.play(playerGui, info, { doneText = "Done" })
+	setControls(true)
+	opening = false
+	refresh()
+	ShowOff:FireServer()
 end)
 -- Dev mode: a spanner button only the game's owner gets (the server sets the "Dev" attribute and checks every
 -- request). It opens a row of previews: one per star count and a dragon.
@@ -1339,14 +1500,16 @@ local function devSetup()
 	Ui.corner(devRow, 0.4)
 	-- says what it is: Mac took the bare spanner for a settings menu
 	Ui.new("TextLabel", { Name = "DevTitle", Size = UDim2.fromScale(1, 0.5), Position = UDim2.fromScale(0, -0.58), Text = "Only you see this. Tap to test a reveal. Nothing is saved.", TextColor3 = Color3.new(1, 1, 1) }, devRow)
-	for i = 1, 6 do
+	-- one button per level of the ladder (1 to 5 stars, then Glow's shining star), and the dragons
+	local levels = #Config.Rarities
+	for i = 1, levels + 1 do
 		local b = Ui.new("TextButton", {
-			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.145, 0.8), Position = UDim2.fromScale(0.02 + (i - 1) * 0.163, 0.1),
-			Text = i == 6 and "🐉" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i == 6 and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
+			Name = "Dev_" .. tostring(i), Size = UDim2.fromScale(0.125, 0.8), Position = UDim2.fromScale(0.015 + (i - 1) * 0.14, 0.1),
+			Text = i > levels and "🐉" or i == levels and "★" or tostring(i) .. "★", TextColor3 = Ui.Ink, BackgroundColor3 = i > levels and Color3.fromRGB(255, 140, 90) or Config.Rarities[i].color,
 		}, devRow)
 		Ui.corner(b, 0.3)
 		b.MouseButton1Click:Connect(function()
-			devPreview(math.min(i, 5), i == 6)
+			devPreview(math.min(i, levels), i > levels)
 		end)
 	end
 	devButton.MouseButton1Click:Connect(function()
@@ -1390,10 +1553,10 @@ RunService.RenderStepped:Connect(function(dt)
 			rec.vel *= math.max(0, 1 - 8 * dt)
 			rec.squash = math.clamp(rec.squash + rec.vel * dt, 0.3, 1.5)
 			local wide = 1 / math.sqrt(rec.squash)
-			Builder.place(rec.obj, slot.CFrame, SHELF_SCALE, Vector3.new(wide, rec.squash, wide))
+			Builder.place(rec.obj, rec.at, rec.size, Vector3.new(wide, rec.squash, wide))
 			if math.abs(rec.vel) < 0.02 and math.abs(1 - rec.squash) < 0.005 then
 				rec.moving = false
-				Builder.place(rec.obj, slot.CFrame, SHELF_SCALE)
+				Builder.place(rec.obj, rec.at, rec.size)
 			end
 		end
 		if animated then
@@ -1472,6 +1635,11 @@ RunService.RenderStepped:Connect(function(dt)
 		if hrp and shelfPart and state.unstocked > 0 and not opening and (hrp.Position - shelfPart.Position).Magnitude <= 16 and os.clock() - lastStock > 1.5 then
 			lastStock = os.clock()
 			StockShelf:FireServer()
+		end
+		if clock > 3 then
+			maybeWelcome()
+			maybeDaily()
+			maybeGoal()
 		end
 		local near = hrp ~= nil and (hrp.Position - machineBase.Position).Magnitude <= Config.MachineRange - 2 and inFront(machine, machineBase, hrp.Position)
 		local atGold = hrp ~= nil and (hrp.Position - goldBase.Position).Magnitude <= Config.GoldRange and inFront(goldMachine, goldBase, hrp.Position)
@@ -1596,6 +1764,26 @@ do
 				cheerButton.Visible = false
 			end
 		end)
+	end)
+	-- a won ride effect: a small label at the top with its name and the time left (Mac: "labeled with a
+	-- timer to notify the player of the lasting effect"). Kept small; gone when the time is up.
+	local prizeLabel = Ui.new("TextLabel", { Name = "RidePrize", Size = UDim2.fromScale(0.26, 0.04), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.108), Text = "", TextColor3 = Color3.new(1, 1, 1), Visible = false }, hud)
+	Ui.textStroke(prizeLabel, Ui.Ink, 2)
+	local prizeRun = 0
+	Remotes:WaitForChild("RidePrize").OnClientEvent:Connect(function(label, seconds)
+		prizeRun += 1
+		local mine = prizeRun
+		local char = player.Character
+		local ends = os.clock() + seconds
+		prizeLabel.Visible = true
+		while prizeRun == mine and os.clock() < ends and player.Character == char do
+			local left = math.ceil(ends - os.clock())
+			prizeLabel.Text = string.format("%s  %d:%02d", label, left // 60, left % 60)
+			task.wait(0.25)
+		end
+		if prizeRun == mine then
+			prizeLabel.Visible = false
+		end
 	end)
 	local KEYS = { [Enum.KeyCode.A] = "left", [Enum.KeyCode.Left] = "left", [Enum.KeyCode.D] = "right", [Enum.KeyCode.Right] = "right" }
 	local function key(input, on)

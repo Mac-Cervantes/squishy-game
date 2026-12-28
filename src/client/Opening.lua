@@ -185,22 +185,28 @@ local function fillCard(info, opts)
 	-- the colour is part of its name: "Pink Bunny", "Gold Whale"
 	local coloured = (info.look or 1) > 1 and info.lookName ~= nil
 	-- Gold, Rainbow and Glow are levels of their own: they take the place of the normal rarity on the card
-	local special = Config.Specials[Builder.special(info.id, info.look) or ""]
-	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, special and special.color or rar.color)
+	local special = Config.Specials[rar.special or ""]
+	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, sq.prize and Ui.Gold or special and special.color or rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
 	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) }, special)
-	local chip = line(card, (special and special.name or rar.name) .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
+	-- a prize no capsule holds (the Chicken Dinner) is not "Common" and is a set of one: its chip says Grand Prize
+	-- in gold and the "left in set" count is left off (Mac, 2026-12-27: "Any fix for the chicken dinner")
+	local chip = line(card, sq.prize and "Grand Prize" or ((special and special.name or rar.name) .. "  ·  " .. sq.set), 3, 0.09, Color3.new(1, 1, 1))
 	chip.BackgroundTransparency = 0
-	chip.BackgroundColor3 = special and special.color or rar.color
+	chip.BackgroundColor3 = sq.prize and Color3.fromRGB(235, 165, 30) or special and special.color or rar.color
 	chip.Size = UDim2.fromScale(0.9, 0.075)
 	chip.LayoutOrder = 4
 	Ui.corner(chip, 0.5)
 	Ui.stroke(chip, Ui.Ink, 3)
 	Ui.pad(chip, 0.12)
-	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
-	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
+	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. (sq.prize and "" or ("   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set)), 5, 0.055)
+	line(card, "Earns " .. tostring(rar.earn) .. (rar.earn == 1 and " Coin every " or " Coins every ") .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
 	-- the server's number counts both rolls: this squishy at these stars, in this colour
-	line(card, "Odds 1:" .. string.reverse((string.gsub(string.reverse(tostring(info.oneIn)), "(%d%d%d)", "%1,"):gsub(",$", ""))), 7, 0.055)
+	if info.note then -- a prize that no capsule holds has no odds; say where it came from
+		line(card, info.note, 7, 0.055)
+	else
+		line(card, "Odds 1:" .. string.reverse((string.gsub(string.reverse(tostring(info.oneIn)), "(%d%d%d)", "%1,"):gsub(",$", ""))), 7, 0.055)
+	end
 	if info.newLook then
 		line(card, "🎨 New colour!", 7, 0.06, Ui.Pink)
 	end
@@ -284,7 +290,7 @@ local function run(playerGui, info, opts)
 		Audio.play("bell")
 		Audio.squeak(sq)
 		-- the stage takes the colour of the level on the card: Gold, Rainbow or Glow, else the rarity
-		local tone = (Config.Specials[Builder.special(info.id, info.look) or ""] or rar).color
+		local tone = rar.color
 		bgGradient.Color = ColorSequence.new(tone:Lerp(Color3.new(0, 0, 0), 0.25), tone:Lerp(Color3.new(1, 1, 1), 0.45))
 		glow.BackgroundColor3 = tone:Lerp(Color3.new(1, 1, 1), 0.5)
 		Ui.tween(glow, 0.4, { Size = UDim2.fromScale(0.95, 0.95), BackgroundTransparency = 0.55 })
@@ -378,7 +384,7 @@ local function run(playerGui, info, opts)
 			if sq.fire then
 				Ui.flames(viewport)
 				Audio.play("fire")
-			elseif info.rarity == 5 then
+			elseif info.rarity >= 5 then
 				Audio.play("zap")
 			end
 		end

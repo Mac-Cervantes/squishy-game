@@ -4,18 +4,25 @@ local Config = {}
 Config.GameName = "Squishy Carnival"
 Config.DataStore = "SquishyData_v1"
 
--- Mac found 60/25/10/4/1 "too generous" (2026-12-22): top rarities must take a long time to get.
--- Rarities in order. chance = percent in a Basic capsule (must add up to 100). Mac, 2026-12-23: "Make them harder to get too" (were 72 / 21 / 6 / 0.9 / 0.1).
--- earn = Coins per payout while on a shelf. sell = fixed value (selling comes in a later step).
--- earn = Coins a shelf squishy pays every 5 s: 1 2 3 4 5 (Mac, 2026-12-24: "fifty coins is crazy for one
--- squishy every 5 seconds", then "12345"). It was 1 2 5 15 50.
+-- ONE LADDER (Mac, 2026-12-26: "I need a rarity tier chart. This isn't making sense. I'm used to Pokemon
+-- cards", "Gold is the above rare category"; yes to the switch 2026-12-26 evening). A capsule makes one roll
+-- on this ladder: Common, Uncommon, Rare, Gold, Rainbow, Glow. Epic and Legendary are gone. Each squishy has
+-- one home tier among the first three (Squishies: tier) and never comes out of a capsule below or above it,
+-- except as its Gold, Rainbow or Glow version. The level's number is what is saved (inv[id][level]).
+-- chance = percent in a Basic capsule (adds up to 100). Mac asked for stingier three times (60/25/10/4/1, then
+-- 72/21/6/0.9/0.1, then 80/17/2.7/0.27/0.03); Gold 1 in 100, Rainbow 1 in 250 and Glow 1 in 500 are Mac's.
+-- earn = Coins a shelf squishy pays every 5 s: one per star (Mac, 2026-12-24: "12345"); Glow's 6 is my pick.
+-- special = the colour the squishy itself comes in at that level (SquishyLooks: gold / rainbow / glow).
+-- lit = how many of the five stars are lit; Glow shows one big shining star in their place.
 Config.Rarities = {
-	{ name = "Common", chance = 80, earn = 1, sell = 10, color = Color3.fromRGB(170, 180, 196) },
-	{ name = "Uncommon", chance = 17, earn = 2, sell = 40, color = Color3.fromRGB(94, 214, 122) },
-	{ name = "Rare", chance = 2.7, earn = 3, sell = 200, color = Color3.fromRGB(84, 160, 255) },
-	{ name = "Epic", chance = 0.27, earn = 4, sell = 1000, color = Color3.fromRGB(190, 110, 255) },
-	{ name = "Legendary", chance = 0.03, earn = 5, sell = 10000, color = Color3.fromRGB(255, 196, 46) },
+	{ name = "Common", chance = 80, earn = 1, lit = 1, color = Color3.fromRGB(170, 180, 196) },
+	{ name = "Uncommon", chance = 17, earn = 2, lit = 2, color = Color3.fromRGB(94, 214, 122) },
+	{ name = "Rare", chance = 1.4, earn = 3, lit = 3, color = Color3.fromRGB(84, 160, 255) },
+	{ name = "Gold", chance = 1, earn = 4, lit = 4, special = "Gold", color = Color3.fromRGB(255, 190, 40) },
+	{ name = "Rainbow", chance = 0.4, earn = 5, lit = 5, special = "Rainbow", color = Color3.fromRGB(255, 110, 170) },
+	{ name = "Glow", chance = 0.2, earn = 6, lit = 0, special = "Glow", color = Color3.fromRGB(60, 215, 245) },
 }
+Config.TopPlain = 3 -- the last level that is not a special colour (Rare)
 
 -- A capsule's shell colour tells you which set is inside (Mac's idea, 2026-12-22).
 Config.SetColours = {
@@ -27,6 +34,7 @@ Config.SetColours = {
 	["Nature Nook"] = Color3.fromRGB(100, 205, 115), -- green
 	["Dessert Cart"] = Color3.fromRGB(255, 120, 175), -- pink
 	["Christmas"] = Color3.fromRGB(235, 245, 255), -- snow white (my pick)
+	["Farm Friends"] = Color3.fromRGB(190, 125, 75), -- barn brown (my pick)
 }
 
 Config.BasicPrice = 100 -- Coins for a Basic capsule
@@ -44,8 +52,9 @@ end
 -- GoldProductId is the Developer Product made in Creator Dashboard; 0 = the machine is closed.
 Config.GoldProductId = 3751187488 -- "Gold Capsule", made by Mac 2026-12-24
 Config.GoldPrice = 25 -- Robux; shown only until the game has read the product's real price from Roblox
--- Chance per rarity, in percent, adding up to 100. No Commons; everything else one step easier than Basic.
-Config.GoldChances = { 0, 80, 17, 2.7, 0.3 }
+-- Chance per level, in percent, adding up to 100. No Commons (Mac chose "Better odds, no Commons"); Gold,
+-- Rainbow and Glow about twice as likely as in a Basic capsule (my numbers, told to Mac 2026-12-26).
+Config.GoldChances = { 0, 80, 17, 2, 0.7, 0.3 }
 Config.GoldRange = 14
 -- The Coin machine also takes Robux, but only from a player who is short of Coins (Mac: "The regular gumball
 -- machine should take Robux too", "But only when they don't have coins"). Same capsule, same odds as for Coins.
@@ -60,24 +69,64 @@ Config.PityEvery = 300 -- after 299 capsules with no Rare or better, the 300th i
 Config.PityRarity = 3
 
 Config.ShelfSlots = 8
+-- Shelf spots are bought one at a time (Mac, 2026-12-27, "Yes build", on the first-ten-minutes mock-up: capsules
+-- were the only thing a new player could afford). A new player's shelf starts with StartSpots; a green pad on the
+-- tent floor opens the next one. SpotPrices[n] = Coins for spot StartSpots + n. The top is still ShelfSlots, so the
+-- most a shelf can earn has not changed (no runaway Coins). Players from before this keep all eight.
+Config.StartSpots = 3
+Config.SpotPrices = { 40, 80, 150, 250, 400 }
+function Config.spotPrice(spots)
+	return Config.SpotPrices[(spots or Config.ShelfSlots) - Config.StartSpots + 1]
+end
+
+-- The next goal line (same ask): one small line under the Coin counter that always says what to aim for next.
+-- need = different squishies in the Dex; the prize is handed over on a card with one Collect button.
+-- coins = Coins, capsule = one free Basic capsule, decor = a decoration (Decor.List). The Trophy Case and the
+-- Champion Statue were already earned at 10 and 30, so those two goals only announce them.
+Config.Goals = {
+	{ need = 5, coins = 100 },
+	{ need = 10, decor = "Case" },
+	{ need = 15, capsule = true },
+	{ need = 20, decor = "Medal" },
+	{ need = 30, decor = "GoldCase" },
+}
 Config.PayoutSeconds = 5 -- shelves pay every 5 seconds
 Config.MachineRange = 30 -- studs: how close you must be to use the machine
 
+-- Coming back (Mac, 2026-12-26: "make the coins add up while the player is away too", "a free purple coin for
+-- the premium gumball machine"). While you are away your shelf drops Coins into a jar, slowly, and the jar is
+-- small, so Coins cannot run away: AwayRate is the share of the playing speed, JarMax the most the jar holds.
+-- The numbers are first picks.
+Config.AwayRate = 0.1 -- one tenth of what the shelf pays while you play
+Config.JarMax = 300 -- Coins: three full-price capsules
+Config.JarShow = 10 -- a jar with fewer Coins than this waits quietly for a later visit
+-- One free Gold capsule, once ever, the first time a player comes back on a later day than their first. It
+-- costs no Robux, so it is not a paid random item. Days turn over at midnight US Central (UTC-6).
+Config.DayOffsetHours = -6
+
+-- Daily Prizes (Mac, 2026-12-26: "We need a daily login that pops around the time people start leaving").
+-- A seven-day card. It first shows right after the last free capsule, with day 1 handed over on the spot, and
+-- after that once a day on joining. A missed day loses nothing: the next visit just gives the next prize.
+-- Day 2 is the free Gold capsule that coming back on a later day used to give by itself. Kept stingy: 375
+-- Coins in the whole week, and the two decorations can be had no other way. The prizes are first picks.
+Config.Calendar = {
+	{ coins = 50 },
+	{ gold = true },
+	{ coins = 75 },
+	{ decor = "StarBalloon" },
+	{ coins = 100 },
+	{ coins = 150 },
+	{ decor = "Teddy" },
+}
+
 Config.TentCount = 16 -- (Mac asked for twice the first 8) one tent shop per player; also the most players a server should hold
 
--- Squishy colours. Every capsule also rolls a colour, apart from rarity: Rainbow, else Gold, else one of the
--- squishy's everyday colours with equal chances. Percent. Mac wants Gold and Rainbow at different rarities
--- (2026-12-23); which is rarer and these numbers are first picks.
-Config.GoldChance = 1 -- 1 in 100
-Config.RainbowChance = 0.4 -- 1 in 250 (Mac, 2026-12-24: "Rainbow will be 1 in 250")
-Config.GlowChance = 0.2 -- 1 in 500 (Mac: "I think the glow should take place of the rainbow odds")
--- One ladder (Mac, 2026-12-25: "I thought rainbow was it own rarity ... I don't know why the stars are separated
--- from the rarity"): a Gold, Rainbow or Glow squishy shows this level in place of its normal rarity, with five
--- stars in the level's colours. Only what is shown changes: the chances and the Coins it earns stay as they were.
+-- How Gold, Rainbow and Glow are drawn: the level's colour and the colours of its stars. The chance is the
+-- level's own (Config.Rarities).
 Config.Specials = {
-	Gold = { name = "Gold", chance = Config.GoldChance, color = Color3.fromRGB(255, 190, 40), stars = { Color3.fromRGB(255, 214, 64) } },
-	Rainbow = { name = "Rainbow", chance = Config.RainbowChance, color = Color3.fromRGB(255, 110, 170), stars = { Color3.fromRGB(255, 110, 130), Color3.fromRGB(255, 196, 70), Color3.fromRGB(120, 225, 130), Color3.fromRGB(100, 190, 255), Color3.fromRGB(200, 130, 255) } },
-	Glow = { name = "Glow", chance = Config.GlowChance, color = Color3.fromRGB(60, 215, 245), stars = { Color3.fromRGB(190, 252, 255) } },
+	Gold = { name = "Gold", chance = 1, color = Color3.fromRGB(255, 190, 40), stars = { Color3.fromRGB(255, 214, 64) } },
+	Rainbow = { name = "Rainbow", chance = 0.4, color = Color3.fromRGB(255, 110, 170), stars = { Color3.fromRGB(255, 110, 130), Color3.fromRGB(255, 196, 70), Color3.fromRGB(120, 225, 130), Color3.fromRGB(100, 190, 255), Color3.fromRGB(200, 130, 255) } },
+	Glow = { name = "Glow", chance = 0.2, color = Color3.fromRGB(60, 215, 245), stars = { Color3.fromRGB(190, 252, 255) } },
 }
 Config.SpecialOrder = { "Gold", "Rainbow", "Glow" }
 
@@ -88,17 +137,44 @@ Config.TentColours = {
 	Color3.fromRGB(60, 60, 90), Color3.fromRGB(150, 100, 70),
 }
 
+-- The inside of every tent is a cozy room (Mac approved the sample picture, 2026-12-26). It is not pink for
+-- everyone (Mac: "let's not lean too heavily on women preferences"): the wallpaper, curtains and cushions are
+-- white walls to start (Mac: "Make it white walls to start"), with the curtains, cushions and shelf back in soft
+-- shades of the tent's own paint colour.
+-- wallMix, backMix, accentMix = how far the tent's colour is faded toward white for each. Mac's idea is that a vendor
+-- sells other themes later; a theme would be another entry here.
+-- How much taller tents are than they were at first (walls were 10 studs). Mac, on the room pictures:
+-- "Can you make the room taller" (2026-12-26). 4 is my number.
+Config.TentRaise = 4
+
+Config.RoomThemes = {
+	{
+		id = "Cozy",
+		wallMix = 1, -- wallpaper: 1 = plain white
+		backMix = 0.86, -- the back of the shelf, the tablecloth, the throw on the bed
+		accentMix = 0.42, -- curtains, knobs, a cushion
+		panel = Color3.fromRGB(255, 246, 234), -- panelling under the wallpaper, the ceiling
+		trim = Color3.fromRGB(255, 255, 255), -- rails, shelf, window frame, furniture frames
+		floor = Color3.fromRGB(241, 220, 194),
+		soft = { Color3.fromRGB(191, 232, 214), Color3.fromRGB(217, 200, 245), Color3.fromRGB(255, 230, 163), Color3.fromRGB(191, 224, 247) },
+	},
+}
+
 -- Capsule Drop's middle slot gives one free capsule, at most once per player in this many minutes
 -- (30 is the coordinator's number, told to Mac).
 Config.RideGrandMinutes = 30
+-- The squishy the grand prize gives with that capsule (Squishies: prize = true, never in a capsule).
+Config.RidePrize = "Chicken Dinner"
 
 -- The second, round board (Capsule Spin). Off until the tall board plays well (Mac, 2026-12-24).
 Config.RideSpin = false
 -- The Squish Press (Mac, 2026-12-25): keep one, and five extras of the same squishy at the same stars press
--- into one at the next stars. Always the same result, never a chance. It goes up to 5 stars; Gold, Rainbow and
--- Glow cannot be made this way. PressFee[stars you put in] = Coins (the amounts are first picks).
+-- into one at the next stars. Always the same result, never a chance. Gold, Rainbow and Glow cannot be made
+-- this way (Mac: "not the special colors like glow or rainbow"), so on the one ladder the press stops at Rare:
+-- Common to Uncommon, Uncommon to Rare. It is the only way a squishy gets above its home tier.
+-- PressFee[stars you put in] = Coins (the amounts are first picks). The 4 and 5 Star products are unused now.
 Config.PressNeed = 5
-Config.PressFee = { 100, 500, 2500, 10000 }
+Config.PressFee = { 100, 500 }
 -- The fee can also be paid with Robux (Mac: "It costs coins but how much? And Robux too"): one Developer Product
 -- per level, made by Mac 2026-12-25 ("Squish Press 2 Star" to "5 Star"; index = stars you put in). It pays the fee
 -- only: the five extras are still needed, and the result is the same guaranteed one, so this is not a paid random
@@ -109,6 +185,7 @@ Config.PressRange = 26 -- studs from the press at which the server lets you use 
 Config.PressSeconds = 3 -- the press is busy this long after a slam, so two shows never overlap
 -- (The press stands at x 42, where Capsule Spin's gate would go: move one of them before turning RideSpin on.)
 
+Config.RidePrizeSeconds = 60 -- how long a smiley slot's show-off effect lasts
 Config.RideRagdoll = true -- loose arms and legs inside a ride capsule (Mac: "the small ragdoll effect")
 
 return Config
