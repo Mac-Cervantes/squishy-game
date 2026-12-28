@@ -208,8 +208,8 @@ function Builder.build(id, rarity, opts)
 		local light = Instance.new("PointLight")
 		light.Name = "GlowLight"
 		light.Color = obj.glow
-		light.Range = 9
-		light.Brightness = 1.6
+		light.Range = 8
+		light.Brightness = 0.8 -- was 1.6; halved with the Gold lights, since these stack on a shelf too
 		light.Parent = root
 	end
 	model.PrimaryPart = root
@@ -251,8 +251,10 @@ function Builder.build(id, rarity, opts)
 		if rarity >= 4 then
 			local light = Instance.new("PointLight")
 			light.Color = GLOW[rarity]
-			light.Range = rarity >= 5 and 12 or 8
-			light.Brightness = 0.5
+			-- kept faint: every Gold on a shelf carries one, and six of them at 0.5 turned a white tent room to
+			-- glare (Mac, 2026-12-27: "My tent is still super bright maybe it's the gold")
+			light.Range = rarity >= 5 and 9 or 6
+			light.Brightness = rarity >= 5 and 0.25 or 0.12
 			light.Parent = root
 		end
 	end
