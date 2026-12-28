@@ -186,19 +186,21 @@ local function fillCard(info, opts)
 	local coloured = (info.look or 1) > 1 and info.lookName ~= nil
 	-- Gold, Rainbow and Glow are levels of their own: they take the place of the normal rarity on the card
 	local special = Config.Specials[rar.special or ""]
-	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, special and special.color or rar.color)
+	local name = line(card, coloured and (info.lookName .. " " .. info.id) or info.id, 2, 0.14, sq.prize and Ui.Gold or special and special.color or rar.color)
 	Ui.textStroke(name, Ui.Ink, 4)
 	Ui.stars(card, info.rarity, { LayoutOrder = 3, Size = UDim2.fromScale(0.8, 0.1) }, special)
-	local chip = line(card, (special and special.name or rar.name) .. "  ·  " .. sq.set, 3, 0.09, Color3.new(1, 1, 1))
+	-- a prize no capsule holds (the Chicken Dinner) is not "Common" and is a set of one: its chip says Grand Prize
+	-- in gold and the "left in set" count is left off (Mac, 2026-12-27: "Any fix for the chicken dinner")
+	local chip = line(card, sq.prize and "Grand Prize" or ((special and special.name or rar.name) .. "  ·  " .. sq.set), 3, 0.09, Color3.new(1, 1, 1))
 	chip.BackgroundTransparency = 0
-	chip.BackgroundColor3 = special and special.color or rar.color
+	chip.BackgroundColor3 = sq.prize and Color3.fromRGB(235, 165, 30) or special and special.color or rar.color
 	chip.Size = UDim2.fromScale(0.9, 0.075)
 	chip.LayoutOrder = 4
 	Ui.corner(chip, 0.5)
 	Ui.stroke(chip, Ui.Ink, 3)
 	Ui.pad(chip, 0.12)
-	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. "   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set, 5, 0.055)
-	line(card, "Earns " .. tostring(rar.earn) .. " Coins every " .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
+	line(card, "Dex: " .. tostring(info.state.dex) .. " of " .. tostring(info.state.total) .. (sq.prize and "" or ("   ·   " .. tostring(info.setLeft) .. " left in " .. sq.set)), 5, 0.055)
+	line(card, "Earns " .. tostring(rar.earn) .. (rar.earn == 1 and " Coin every " or " Coins every ") .. tostring(Config.PayoutSeconds) .. " seconds on your shelf", 6, 0.055)
 	-- the server's number counts both rolls: this squishy at these stars, in this colour
 	if info.note then -- a prize that no capsule holds has no odds; say where it came from
 		line(card, info.note, 7, 0.055)

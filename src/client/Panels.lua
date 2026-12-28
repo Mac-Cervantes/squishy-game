@@ -12,6 +12,7 @@ local Panels = {}
 
 local gui, shade, window, title, body
 local current
+local hint
 local built = {}
 
 local function ensure(playerGui)
@@ -24,6 +25,9 @@ local function ensure(playerGui)
 	Ui.corner(window, 0.06)
 	Ui.stroke(window, Ui.Ink, 4)
 	title = Ui.new("TextLabel", { Size = UDim2.fromScale(0.7, 0.12), Position = UDim2.fromScale(0.04, 0.025), TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, window)
+	-- one short line beside the title that says what the window is for; empty unless a window sets it
+	hint = Ui.new("TextLabel", { Name = "Hint", Size = UDim2.fromScale(0.5, 0.11), Position = UDim2.fromScale(0.36, 0.03), TextXAlignment = Enum.TextXAlignment.Left, Text = "", TextColor3 = Ui.Ink, TextWrapped = true }, window)
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 26 }, hint)
 	local close = Ui.button("X", Ui.Pink, window, { Size = UDim2.fromScale(0.1, 0.12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.025) })
 	Ui.new("UIAspectRatioConstraint", { AspectRatio = 1 }, close)
 	body = Ui.new("ScrollingFrame", {
@@ -40,6 +44,7 @@ local function clear()
 	end
 	table.clear(built)
 	body:ClearAllChildren()
+	hint.Text = ""
 	body.CanvasPosition = Vector2.new(0, 0)
 end
 
@@ -180,6 +185,8 @@ function Panels.showPress(playerGui, state, onPress, robux)
 	robux = robux or {}
 	open(playerGui, "press", "Squish Press")
 	local need = Config.PressNeed
+	-- Mac, 2026-12-27: "The press doesn't have anything to let the player know what it even does"
+	hint.Text = tostring(need) .. " extras + Coins = 1 with one more star\nYou keep one. Stops at " .. tostring(#Config.PressFee + 1) .. " stars."
 	local list = {}
 	for _, sq in Squishies.List do
 		local row = inv[sq.id]
@@ -258,7 +265,7 @@ function Panels.showPress(playerGui, state, onPress, robux)
 			Ui.corner(bar, 0.5)
 			local fill = Ui.new("Frame", { Size = UDim2.fromScale(item.extras / need, 1), BackgroundColor3 = Ui.Gold }, bar)
 			Ui.corner(fill, 0.5)
-			Ui.new("TextLabel", { Name = "Count", Size = UDim2.fromScale(1, 1), ZIndex = 2, Text = tostring(item.extras) .. "/" .. tostring(need), TextColor3 = Ui.Ink }, bar)
+			Ui.new("TextLabel", { Name = "Count", Size = UDim2.fromScale(1, 1), ZIndex = 2, Text = tostring(item.extras) .. "/" .. tostring(need) .. " extras", TextColor3 = Ui.Ink }, bar)
 		end
 	end
 end

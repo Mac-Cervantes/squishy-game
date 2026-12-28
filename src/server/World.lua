@@ -450,7 +450,9 @@ local function tent(i)
 	fill.Name = "Fill"
 	fill.Position = Vector3.new(0, -(5 + R), -3)
 	fill.Parent = lamp
-	light(fill, rgb(255, 236, 210), 20, 0.7)
+	-- 0.7 at range 20 washed the white room out to pure white on Mac's phone (2026-12-27: "Tents are too bright
+	-- now"); this sits between that and the old dark.
+	light(fill, rgb(255, 236, 210), 16, 0.28)
 	for j = 0, 8 do
 		bulb(cf * CFrame.new(-9.2 + j * 2.3, 9.3 + R, -7.6), i + j, m, 0.6)
 	end
