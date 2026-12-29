@@ -37,6 +37,15 @@ Config.SetColours = {
 	["Farm Friends"] = Color3.fromRGB(190, 125, 75), -- barn brown (my pick)
 }
 
+-- Seasonal sets (Mac, 2026-12-29: "Christmas stuff end on the new year"). A set listed here only comes out of
+-- capsules during its month, by the Central-time calendar, so it leaves at midnight on the 1st of the next month
+-- and is back the next year with no publish needed. Players keep the ones they have. The exact hour, the time
+-- zone and the automatic return are my reading; Mac was told.
+Config.Seasons = {
+	["Christmas"] = { month = 12 },
+}
+Config.SeasonZone = -6 -- hours from UTC: Central standard time (December and January have no daylight saving)
+
 Config.BasicPrice = 100 -- Coins for a Basic capsule
 -- The first capsules a player buys with Coins cost less, so the wait after the free ones is short. (Mac,
 -- 2026-12-25, "Make the fixes": the funnel chart showed 21 players stocking a shelf and only 7 reaching

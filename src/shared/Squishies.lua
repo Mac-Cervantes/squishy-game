@@ -73,6 +73,24 @@ for i, s in Squishies.List do
 	Squishies.ById[s.id] = s
 end
 
+-- The time, the same on the server and on every phone (a phone's own clock can be wrong or changed).
+function Squishies.clock()
+	local ok, t = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	return (ok and type(t) == "number" and t > 0) and t or os.time()
+end
+
+-- True while a squishy's set is out of season (Config.Seasons): it does not come out of capsules. It stays in
+-- the Dex and in everyone's collection.
+function Squishies.away(s)
+	local season = Config.Seasons[s.set]
+	if not season then
+		return false
+	end
+	return tonumber(os.date("!%m", math.floor(Squishies.clock()) + Config.SeasonZone * 3600)) ~= season.month
+end
+
 -- The levels of a squishy that count in the Dex: what a capsule (or, for the prize squishy, the ride) can give.
 -- Levels above the home tier made at the Squish Press are extras and do not count.
 function Squishies.levels(s)
@@ -91,7 +109,7 @@ end
 function Squishies.pool(level)
 	local out = {}
 	for _, s in Squishies.List do
-		if not s.prize and (s.tier == level or (level > Config.TopPlain and not s.oneColour)) then
+		if not s.prize and not Squishies.away(s) and (s.tier == level or (level > Config.TopPlain and not s.oneColour)) then
 			table.insert(out, s)
 		end
 	end
@@ -103,6 +121,11 @@ end
 local oddsCache = {}
 function Squishies.odds(chances)
 	local key = chances and table.concat(chances, "/") or "basic"
+	for set in Config.Seasons do -- the odds change when a seasonal set leaves or comes back
+		if Squishies.away({ set = set }) then
+			key ..= "-" .. set
+		end
+	end
 	if oddsCache[key] then
 		return oddsCache[key]
 	end

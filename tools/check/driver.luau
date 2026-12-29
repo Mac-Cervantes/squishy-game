@@ -40,6 +40,14 @@ for key in SOURCES do
 end
 
 print("== server starts")
+-- the play-through runs in the Christmas season whatever day it is run (2026-12-20 18:00 UTC)
+local SEASON_NOW = 1797789600
+do
+	local S0 = envFor(mainServer).require(Shared:FindFirstChild("Squishies"))
+	local realClock = S0.clock
+	check(type(realClock()) == "number" and realClock() > 1.7e9, "the season clock reads the server's time")
+	S0.clock = function() return SEASON_NOW end
+end
 runScript(mainServer)
 pump(0.5)
 local carnival = workspace:FindFirstChild("Carnival")
@@ -1733,5 +1741,41 @@ print("== a save from before the one ladder")
 		end
 	end
 	check(clash == nil, "nothing else stands where the odds board is (" .. tostring(clash) .. ")")
+end)()
+;(function() -- Mac, 2026-12-29: "Christmas stuff end on the new year"
+	local function xmasIn(S)
+		local n, chance = 0, 0
+		for _, row in S.odds(nil) do
+			for _, item in row.items do
+				if S.ById[item.id].set == "Christmas" then n += 1 chance += item.chance end
+			end
+		end
+		return n, chance
+	end
+	local function total(S)
+		local sum = 0
+		for _, row in S.odds(nil) do for _, item in row.items do sum += item.chance end end
+		return sum
+	end
+	local MIDNIGHT = 1798783200 -- 2027-01-01 00:00 Central = 06:00 UTC
+	SEASON_NOW = MIDNIGHT - 1
+	local before = xmasIn(Squishies)
+	check(before == 9 + 9 * 3 and not Squishies.away(Squishies.ById.Santa), "one second before midnight on January 1 (Central) all nine Christmas squishies are in capsules (" .. before .. ")")
+	SEASON_NOW = MIDNIGHT
+	local after, chance = xmasIn(Squishies)
+	local picked
+	for level = 1, 6 do
+		for i = 0, 199 do
+			if Squishies.pick(level, i / 200).set == "Christmas" then picked = level end
+		end
+	end
+	check(after == 0 and chance == 0 and picked == nil and Squishies.away(Squishies.ById.Santa) and not Squishies.away(Squishies.ById.Carrot), "at midnight they leave the capsules and the Odds list, and nothing else does (" .. after .. ")")
+	check(math.abs(total(Squishies) - 100) < 1e-6, "the odds still add up to 100% without them (" .. total(Squishies) .. ")")
+	check(Squishies.Total == 143 and Squishies.dexCount({ Santa = { 0, 0, 1, 0, 0, 0 }, Snowman = { 1, 0, 0, 1, 0, 0 } }) == 3, "the Dex keeps them: same total, and the ones a player has still count")
+	SEASON_NOW = 1827640800 - 1 -- 2027-12-01 00:00 Central, less a second
+	check(xmasIn(Squishies) == 0, "they stay away all year")
+	SEASON_NOW = 1827640800
+	check(xmasIn(Squishies) == before, "and come back on December 1")
+	SEASON_NOW = 1797789600
 end)()
 print(string.format("== done: %d failures, %d warnings", FAILS, WARNED))

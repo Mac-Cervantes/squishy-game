@@ -114,7 +114,7 @@ function Panels.showDex(playerGui, state, onPick, onLook)
 		Builder.place(obj, CFrame.new(0, 0, 0), 1 / obj.baseScale)
 		obj.model.Parent = view
 		table.insert(built, obj)
-		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or "???", TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
+		Ui.new("TextLabel", { Size = UDim2.fromScale(0.92, 0.17), Position = UDim2.fromScale(0.04, 0.65), Text = best > 0 and sq.id or (Squishies.away(sq) and "❄ December" or "???"), TextColor3 = best > 0 and Ui.Ink or Color3.fromRGB(190, 180, 215) }, cell)
 		if sq.fire then -- the dragons, the chase squishies
 			Ui.new("TextLabel", { Name = "ChaseMark", Size = UDim2.fromScale(0.26, 0.2), Position = UDim2.fromScale(0.02, 0.02), Text = "✨" }, cell)
 		end
