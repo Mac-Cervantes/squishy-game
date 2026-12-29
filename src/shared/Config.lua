@@ -84,6 +84,7 @@ end
 -- tent, one at a time, in this order. They are for looks only and earn no Coins. Prices are in Decor.List.
 Config.TentPads = { "Flag", "Mailbox", "PoleLights", "FancyRoom", "Helper", "Customers", "Carousel" }
 -- Tent stars, shown over the name board for the whole plaza: TentStars[n] = pads bought for n stars.
+Config.PadShow = 1.5 -- seconds from stepping on the pad to the present bursting and the piece being built
 Config.TentStars = { 1, 2, 4, 6, 7 }
 -- the next pad piece for a player who owns `decor` (nil = all bought)
 function Config.nextPad(decor)

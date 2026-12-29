@@ -48,7 +48,7 @@ local CollectJar = remote("RemoteEvent", "CollectJar") -- client: I tapped Colle
 local CollectDaily = remote("RemoteEvent", "CollectDaily") -- client: I tapped Collect on the Daily Prizes card
 local PrizeReveal = remote("RemoteEvent", "PrizeReveal") -- server: you just won this squishy outside a capsule; play its reveal card
 local CollectGoal = remote("RemoteEvent", "CollectGoal") -- client: I tapped Collect on a goal's prize card
-local PadBought = remote("RemoteEvent", "PadBought") -- server: your step on the pad out front built a tent piece (name, stars or nil)
+local PadBought = remote("RemoteEvent", "PadBought") -- server, to everyone: this player's pad just bought a tent piece (userId, id, name, stars or false, tent cf, tent colour)
 local SpotBought = remote("RemoteEvent", "SpotBought") -- server: your step on the pad opened shelf spot N
 local ShowOff = remote("RemoteEvent", "ShowOff") -- client: my reveal closed, hold my new squishy up for everyone
 
@@ -835,11 +835,17 @@ local function buyPad(player)
 	data.coins -= item.coins
 	data.decor[id] = true
 	economy(player, data, false, item.coins, Enum.AnalyticsEconomyTransactionType.Shop, "Tent pad: " .. id)
-	showDecor(player)
 	showSpots(tent, data)
 	local stars = Config.tentStars(data.decor)
-	PadBought:FireClient(player, item.name, stars > before and stars or nil)
+	-- Everyone near sees the show: a present drops in front of the tent, wobbles and bursts, and the piece
+	-- is built at the burst (Mac, 2026-12-29: a big buying moment with sounds of its own).
+	PadBought:FireAllClients(player.UserId, id, item.name, stars > before and stars or false, tent.cf, Config.TentColours[data.colour] or tent.colour)
 	push(player)
+	task.delay(Config.PadShow, function()
+		if tentOf[player] == tent then
+			showDecor(player)
+		end
+	end)
 end
 for _, tent in world.tents do
 	tent.tpad.Touched:Connect(function(hit)

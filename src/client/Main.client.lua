@@ -833,10 +833,114 @@ goalPill.MouseButton1Click:Connect(function()
 		Ui.popIn(goalPill, goalPill.Size, 0.25)
 	end
 end)
--- the pad out the front of your tent just built the next piece
-Remotes:WaitForChild("PadBought").OnClientEvent:Connect(function(name, stars)
-	Audio.play("bell")
-	toast(name .. " is yours!" .. (stars and (" Your tent has " .. tostring(stars) .. (stars == 1 and " star!" or " stars!")) or ""), Ui.Green)
+-- Someone's pad out the front just bought a tent piece. A striped present whistles down in front of the
+-- tent, lands, rattles and bursts into confetti as the server builds the piece (Config.PadShow later).
+-- Everyone near sees it; only the buyer gets the words. Its three sounds are used nowhere else (Mac).
+local function presentPart(folder, size, colour, material)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Size = size
+	p.Color = colour
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Parent = folder
+	return p
+end
+local function padShow(cf, colour, mine)
+	local spot = cf * CFrame.new(-5, 0, -13) -- left of the lane, across from the pad
+	local folder = Instance.new("Folder")
+	folder.Name = "PadPresent"
+	folder.Parent = workspace
+	local W = 5
+	local parts = { -- { part, offset from the middle of the box's base }
+		{ presentPart(folder, Vector3.new(W, W, W), colour), CFrame.new(0, W / 2, 0) },
+		{ presentPart(folder, Vector3.new(W + 0.5, 1.1, W + 0.5), Color3.new(1, 1, 1)), CFrame.new(0, W + 0.3, 0) },
+		{ presentPart(folder, Vector3.new(1, W + 0.2, W + 0.2), Ui.Gold), CFrame.new(0, W / 2, 0) },
+		{ presentPart(folder, Vector3.new(W + 0.2, W + 0.2, 1), Ui.Gold), CFrame.new(0, W / 2, 0) },
+		{ presentPart(folder, Vector3.new(2.6, 1.3, 0.8), Ui.Gold), CFrame.new(-1.1, W + 1.3, 0) * CFrame.Angles(0, 0, math.rad(-25)) },
+		{ presentPart(folder, Vector3.new(2.6, 1.3, 0.8), Ui.Gold), CFrame.new(1.1, W + 1.3, 0) * CFrame.Angles(0, 0, math.rad(25)) },
+	}
+	local function place(base, squash)
+		for _, rec in parts do
+			local o = rec[2]
+			rec[1].CFrame = base * CFrame.new(o.Position.X, o.Position.Y * squash, o.Position.Z) * o.Rotation
+		end
+	end
+	local puff = presentPart(folder, Vector3.new(1, 1, 1), colour)
+	puff.Transparency = 1
+	puff.CFrame = spot * CFrame.new(0, W / 2, 0)
+	local function emitter(props)
+		local e = Instance.new("ParticleEmitter")
+		e.Enabled = false
+		for k, v in props do
+			e[k] = v
+		end
+		e.Parent = puff
+		return e
+	end
+	local dust = emitter({
+		Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(7, 12), SpreadAngle = Vector2.new(180, 180),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 3) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(Color3.fromRGB(245, 235, 215)),
+	})
+	local confetti = emitter({
+		Lifetime = NumberRange.new(1.4, 2.4), Speed = NumberRange.new(22, 38), SpreadAngle = Vector2.new(70, 70), Size = NumberSequence.new(0.8),
+		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colour), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Ui.Gold) }),
+		LightEmission = 0.4, Acceleration = Vector3.new(0, -34, 0), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-260, 260),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	local vol = mine and 1 or 0.45 -- quieter when it is somebody else's
+	local FALL, HIGH = 0.6, 46
+	local start = os.clock()
+	local landed = false
+	Audio.play("slide", 1, 0.5 * vol)
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		if t < FALL then
+			local k = t / FALL
+			place(spot * CFrame.new(0, HIGH * (1 - k * k), 0) * CFrame.Angles(0, (1 - k) * 2, 0), 1)
+		elseif t < Config.PadShow then
+			if not landed then
+				landed = true
+				Audio.play("knock", 1, 0.5 * vol)
+				dust:Emit(18)
+			end
+			-- a squash on landing, then a rattle that grows until it bursts
+			local u = t - FALL
+			local squash = 1 - 0.3 * math.exp(-u * 9) * math.cos(u * 22)
+			local shake = math.min(u / (Config.PadShow - FALL), 1) * 0.12
+			place(spot * CFrame.Angles(math.sin(t * 41) * shake, 0, math.cos(t * 37) * shake), squash)
+		else
+			conn:Disconnect()
+			for _, rec in parts do
+				rec[1]:Destroy()
+			end
+			Audio.play("glock", 1, 0.55 * vol)
+			confetti:Emit(mine and 90 or 50)
+			dust:Emit(10)
+			task.delay(3, function()
+				folder:Destroy()
+			end)
+		end
+	end)
+end
+Remotes:WaitForChild("PadBought").OnClientEvent:Connect(function(userId, _id, name, stars, cf, colour)
+	local mine = userId == player.UserId
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if typeof(cf) == "CFrame" and (mine or (root and (root.Position - cf.Position).Magnitude < 110)) then
+		pcall(function()
+			padShow(cf, typeof(colour) == "Color3" and colour or Ui.Pink, mine)
+		end)
+	end
+	if mine then
+		task.delay(Config.PadShow, function()
+			toast(name .. " is yours!" .. (stars and (" Your tent has " .. tostring(stars) .. (stars == 1 and " star!" or " stars!")) or ""), Ui.Green)
+		end)
+	end
 end)
 -- the pad in your tent just opened a shelf spot
 Remotes:WaitForChild("SpotBought").OnClientEvent:Connect(function(n)

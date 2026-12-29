@@ -363,7 +363,14 @@ do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the
 	check(ReplicatedStorage.Remotes.BuyDecor.OnServerInvoke(me, "Flag").error ~= nil and d.decor.Flag == nil, "the Gift Shop refuses a pad piece")
 	local earnBefore = state().earn
 	tpad.Touched:Fire(hrp)
-	check(d.decor.Flag == true and d.coins == 0 and find(tent, function(x) return x._props.Name == "Flag" end) ~= nil and textOf(tname) == "Mailbox", "500 Coins builds the flag and the pad moves on to the Mailbox")
+	check(d.decor.Flag == true and d.coins == 0 and textOf(tname) == "Mailbox", "500 Coins buys the flag and the pad moves on to the Mailbox")
+	pump(0.3)
+	local present = workspace:FindFirstChild("PadPresent")
+	check(present ~= nil and #present:GetChildren() >= 6 and find(tent, function(x) return x._props.Name == "Flag" end) == nil, "a present drops in front of the tent, and the flag is not up yet")
+	pump(1.5)
+	check(find(tent, function(x) return x._props.Name == "Flag" end) ~= nil and #present:GetChildren() == 1, "the present bursts and the flag is built")
+	pump(3.5)
+	check(workspace:FindFirstChild("PadPresent") == nil, "the present is cleared away")
 	check(textOf(find(tpad, function(x) return x._props.Name == "Price" end)) == "1,500 Coins" and (tpad.CFrame.Rotation * tpad:FindFirstChild("Tag").StudsOffsetWorldSpace).Y > 4 and (pad.CFrame.Rotation * pad:FindFirstChild("Tag").StudsOffsetWorldSpace).Y > 3, "the pad's tag shows the price in words, 1,500 Coins, and both pads' tags stand up off the ground")
 	do local e = ECONOMY_LOG[#ECONOMY_LOG] check(e ~= nil and e.flow == "Sink" and e.amount == 500 and e.sku == "Tent pad: Flag", "the flag was reported as 500 Coins spent") end
 	check(C.tentStars(d.decor) == 1 and find(tent, function(x) return x._props.Name == "Stars" end) ~= nil, "one piece is one star, and the star board is up")
@@ -375,6 +382,7 @@ do -- Mac, 2026-12-27: a shelf starts with three spots and a green pad sells the
 	check(d.decor.Carousel == true and d.coins == 1000000 - 158500 and C.tentStars(d.decor) == 5, "the other six pieces cost 158,500 Coins in all and make five stars")
 	check(tpad.Transparency == 1 and tpad.CanTouch == false and tpad:FindFirstChild("Tag").Enabled == false, "with everything built the pad is gone")
 	check(state().earn == earnBefore, "the pieces earn no Coins (" .. tostring(earnBefore) .. " a payout before and after)")
+	pump(2) -- the last present bursts
 	local movers = 0
 	for _, x in tent:GetDescendants() do
 		if x.ClassName == "Folder" and x:GetAttribute("Kind") ~= nil then movers += 1 end

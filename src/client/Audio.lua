@@ -59,6 +59,11 @@ local IDS = {
 	whoops = 9114015257, -- Crowd Whoops And Screams 1 (4 s)
 	screams = 9114013719, -- Crowd Scream 1 (7 s)
 	zap = 9114277757, -- Electric Zaps 12 (ProSoundEffects, 1 s): squishing a Legendary
+	-- the tent pad's present (Mac: "make it original not like the sounds we have already because it cheapens
+	-- the other moments"); used nowhere else, picked by name, unheard
+	slide = 9119198150, -- Slide Whistle 6 (ProSoundEffects, 1 s): the present falling
+	knock = 9114756156, -- Hammer Nail Into Wood 9 (ProSoundEffects, 1 s): it lands and rattles
+	glock = 1842312835, -- Glockenspiel Sounds (a) (APMOfficial, 5 s): it bursts open
 	stamp = 9114026047,
 	chime = 9116394545,
 	register = 9113728625,
@@ -72,7 +77,7 @@ local IDS = {
 	squeak5 = 9119536579,
 }
 -- squeaks were at the default 0.7 (Mac: "The intro squish noise is loud turn it down")
-local VOLUME = { squeak1 = 0.3, squeak2 = 0.3, squeak3 = 0.3, squeak4 = 0.3, squeak5 = 0.3, music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, sparkle = 0.45, fire = 0.5, spray = 0.5, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45 }
+local VOLUME = { squeak1 = 0.3, squeak2 = 0.3, squeak3 = 0.3, squeak4 = 0.3, squeak5 = 0.3, music1 = 0.2, music2 = 0.2, music3 = 0.2, cheer = 0.5, drumroll = 0.6, fireworks = 0.5, zap = 0.35, sparkle = 0.45, fire = 0.5, spray = 0.5, jingle = 0.4, click = 0.4, whoosh = 0.4, coins = 0.5, register = 0.45, slide = 0.5, knock = 0.5, glock = 0.55 }
 
 local folder = Instance.new("Folder")
 folder.Name = "SquishyAudio"
